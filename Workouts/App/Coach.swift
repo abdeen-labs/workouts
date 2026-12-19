@@ -33,6 +33,9 @@ final class Coach {
 
     /// The one asked last comes first.
     private(set) var chats: [Chat] = []
+    /// The chat on screen. Nil is a new one, which begins with the review.
+    var current: UUID?
+    var currentChat: Chat? { chats.first { $0.id == current } }
     /// By chat.
     private(set) var arriving: [UUID: Arriving] = [:]
 
@@ -139,9 +142,10 @@ final class Coach {
 
     // MARK: The review
 
-    /// Called when the tab is opened. Writes at most once in seven days.
+    /// Called when the tab is opened. Writes at most once in seven days, and shows what it writes.
     func open() {
         guard isReady, hasRecentTraining, !isWriting, ReviewSchedule.isDue(lastTry: lastTry, now: library.now()) else { return }
+        current = nil
         write()
     }
 
@@ -175,14 +179,17 @@ final class Coach {
 
     /// How many questions and answers a chat carries along.
     private static let memory = 20
+    private static let reviewQuestion = "How was my week, and what should I do in the next session?"
 
-    /// Starts a chat with its first question, which is also its name until the user changes it.
+    /// Starts a chat under the review. Its first question is also its name until the user changes it.
     func startChat(_ text: String) -> Chat? {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, isReady else { return nil }
         let chat = Chat(title: Chat.title(for: question), createdAt: library.now())
+        chat.opening = review
         library.context.insert(chat)
         chats.insert(chat, at: 0)
+        current = chat.id
         ask(question, in: chat)
         return chat
     }
@@ -190,7 +197,9 @@ final class Coach {
     func ask(_ text: String, in chat: Chat) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, arriving[chat.id] == nil, let choice else { return }
-        let earlier = Array(chat.exchanges.filter { !$0.isUnanswered }.suffix(Self.memory))
+        var earlier = Array(chat.exchanges.filter { !$0.isUnanswered }.suffix(Self.memory))
+        // A question can be about the review, so it goes along as an answer like any other.
+        if let opening = chat.opening { earlier.insert(Exchange(question: Self.reviewQuestion, answer: opening.text, model: ""), at: 0) }
         var exchange = Exchange(question: question, model: choice.model.name)
         let access = access()
         if access == nil { exchange.problem = KeychainError().localizedDescription }
@@ -239,6 +248,7 @@ final class Coach {
         answering[id] = nil
         arriving[id] = nil
         chats.removeAll { $0.id == id }
+        if current == id { current = nil }
         library.context.delete(chat)
         library.save()
     }

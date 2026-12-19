@@ -460,6 +460,47 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(saved.exchanges.map(\.model) == ["One", "One", "Shared"])
     }
 
+    /// The review is the first thing said in a chat, so it can be asked about, and it stays as it was read.
+    @Test func aChatGoesOnFromTheReview() async throws {
+        train()
+        let coach = try await ready()
+        coach.open(); await settle(coach)
+        let chat = try #require(coach.startChat("Why?"))
+        await settle(coach)
+        #expect(service.asked[0].earlier.map(\.answer) == ["Review 1"])
+        await coach.refresh()
+        #expect(coach.review?.review == "Review 2")
+        coach.ask("And now?", in: chat)
+        await settle(coach)
+        #expect(service.asked[1].earlier.map(\.answer) == ["Review 1", "Re: Why?"])
+        _ = world.relaunch()
+        #expect(self.coach().chats.first?.opening?.review == "Review 1")
+    }
+
+    @Test func oneChatIsOnScreenAndANewReviewOpensANewOne() async throws {
+        train()
+        let coach = try await ready()
+        #expect(coach.currentChat == nil)
+        coach.open(); await settle(coach)
+        let first = try #require(coach.startChat("First"))
+        #expect(coach.currentChat === first)
+        await settle(coach)
+        // Coming back to the tab finds it as it was left.
+        world.advance(24 * 3600)
+        coach.open(); await settle(coach)
+        #expect(coach.currentChat === first)
+        world.advance(7 * 24 * 3600)
+        coach.open()
+        #expect(coach.currentChat == nil)
+        await settle(coach)
+        let second = try #require(coach.startChat("Second"))
+        await settle(coach)
+        coach.delete(first)
+        #expect(coach.currentChat === second)
+        coach.delete(second)
+        #expect(coach.currentChat == nil)
+    }
+
     @Test func theChatAskedLastComesFirst() async throws {
         let coach = try await ready()
         let first = try #require(coach.startChat("First\nwith a second line"))

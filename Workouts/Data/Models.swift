@@ -155,6 +155,13 @@ final class Chat {
     /// When the last question was asked.
     var askedAt: Date
     private var exchangesData: Data
+    private var openingData: Data?
+
+    /// The review the chat began under. It is the first thing said in it.
+    var opening: SavedReview? {
+        get { openingData.flatMap { try? JSONDecoder().decode(SavedReview.self, from: $0) } }
+        set { openingData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
 
     var exchanges: [Exchange] {
         get { (try? JSONDecoder().decode([Exchange].self, from: exchangesData)) ?? [] }

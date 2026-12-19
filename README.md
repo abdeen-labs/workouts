@@ -62,7 +62,7 @@ It uses an iPhone 18 Pro simulator. Set `SIMULATOR` to use another.
 To ship different art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
 
 Debug builds have a "Sample data" row at the bottom of Profile. It swaps your log for a year of training, a first week or
-nothing at all, and back. Each sample has its own store, so your log is never touched. The Coach keeps using your keys.
+nothing at all, and back. Each sample has its own store, so your log is never touched.
 
 To picture a single screen, use launch arguments instead, for example `-demo today -tab progress`.
 `Workouts/Debug/DebugLaunch.swift` lists them. Sample data lives in memory and never touches your own log.

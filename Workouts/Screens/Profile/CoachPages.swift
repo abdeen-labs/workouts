@@ -50,11 +50,11 @@ struct CoachPage: View {
                 .padding(.vertical, 8).frame(minHeight: 64).hairline()
             Group {
                 if !sends {
-                    Explanation("Lets the Coach see your lifts in relation to your weight. It is read from Apple Health and goes to your model's provider with your log.")
+                    Explanation("Read from Apple Health and sent with your log.")
                 } else if let weight {
-                    Explanation("\(weight.text(app.settings.units.weight)), from \(Format.dayAndMonth(weight.day)) in Apple Health, is sent with your log.")
+                    Explanation("\(weight.text(app.settings.units.weight)), from \(Format.dayAndMonth(weight.day)) in Apple Health.")
                 } else if hasLooked {
-                    Explanation("Nothing is sent: Workouts finds no body weight in Apple Health. Add one in the Health app, or allow Workouts to read it there under your profile and Apps.")
+                    Explanation("No body weight found. Add one in the Health app, or allow Workouts to read it there under your profile and Apps.")
                 }
             }
             .padding(.top, 16)
@@ -77,7 +77,6 @@ struct ProviderPage: View {
 
     var body: some View {
         SettingsFrame(title: String(localized: "API keys"), canGoBack: canGoBack) {
-            Explanation("Add a key for each provider you want to use, then pick any of their models. You pay them directly.").padding(.bottom, 14)
             ForEach(CoachProvider.allCases) { provider in
                 Button { route.path.append(.key(provider)) } label: {
                     SheetRow(title: provider.name) { RowValue(value: app.coach.providers.contains(provider) ? String(localized: "Key saved") : nil) }
@@ -118,7 +117,7 @@ struct KeyPage: View {
                 .padding(.top, 8)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 12) }
             Explanation("You can make one at \(provider.keyPage). It is kept in this iPhone's Keychain.").padding(.top, 16)
-            Explanation("While one of \(provider.name)'s models is chosen, it gets a summary of your last four weeks of training, the chat you are asking in and, if you turn that on, your body weight. Nothing else is sent, and nothing goes anywhere else.")
+            Explanation("\(provider.name) gets a summary of your last four weeks of training and the chat you are in.")
                 .padding(.top, 10)
             Button(isChecking ? "Checking…" : "Save", action: save).buttonStyle(.wide)
                 .disabled(isChecking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -203,7 +202,7 @@ private struct ProviderModels: View {
                 Explanation("\(problem)").padding(.top, 8)
                 Button { Task { await load() } } label: { Text("Try again").type(15, .medium).frame(minHeight: Metric.touch) }.buttonStyle(.quiet)
             } else {
-                Explanation("Asking which models your key can use…").padding(.top, 8)
+                Explanation("Loading models…").padding(.top, 8)
             }
         }
         .task { await load() }

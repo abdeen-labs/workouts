@@ -85,8 +85,6 @@ struct SampleDataPage: View {
     var body: some View {
         let current = SampleData.current
         SettingsFrame(title: "Sample data") {
-            Text(verbatim: "Only in debug builds. Your own log is kept apart and comes back when you pick it. The Coach uses your real API keys.")
-                .type(15).lineSpacing(4).foregroundStyle(Palette.secondary).padding(.bottom, 10)
             ChoiceRow(title: "My log", isOn: current == nil) { if current != nil { SampleData.choose(nil) } }
             ForEach(SampleData.allCases, id: \.self) { sample in
                 ChoiceRow(title: sample.title, detail: sample.detail, isOn: current == sample) { if current != sample { SampleData.choose(sample) } }

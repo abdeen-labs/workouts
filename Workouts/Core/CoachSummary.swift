@@ -82,6 +82,9 @@ struct SavedReview: Codable, Sendable, Equatable {
     var week: DayKey
     var review: String
     var suggestions: [Suggestion]
+
+    /// All of it, as the Coach said it.
+    var text: String { ([review] + suggestions.map { "\($0.title): \($0.detail)" }).joined(separator: "\n\n") }
 }
 
 enum ReviewSchedule {

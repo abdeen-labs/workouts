@@ -212,17 +212,11 @@ struct DemoCoach: CoachService {
     }
 }
 
-/// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat|chats` opens that page of
-/// the Coach tab.
+/// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
+/// in the Coach tab, `-open chats` the list of them too.
 @MainActor
 enum DebugPages {
-    static func coachPage(_ coach: Coach) -> CoachScreen.Page? {
-        switch UserDefaults.standard.string(forKey: "open") {
-        case "chat": coach.chats.first.map { .chat($0.id) }
-        case "chats": .chats
-        default: nil
-        }
-    }
+    static var coachPage: String? { UserDefaults.standard.string(forKey: "open") }
 
     static var page: [SettingsPage]? {
         switch UserDefaults.standard.string(forKey: "page") {

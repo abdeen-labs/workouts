@@ -152,11 +152,28 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
                       #"{"type":"content_block_stop","index":0}"#,
                       #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}"#, #"{"type":"message_stop"}"#]
         let transport = FakeTransport(events.map { "event: \($0.split(separator: "\"")[3])\ndata: \($0)\n\n" }.joined())
-        let talk = ProviderService(transport: transport).conversation(access(.anthropic), summary: "SUMMARY-TEXT")
         var seen: [String] = []
-        for try await text in talk.ask("How am I doing?") { seen.append(text) }
+        for try await text in ProviderService(transport: transport).answer(access(.anthropic), summary: "SUMMARY-TEXT", earlier: [], question: "How am I doing?") { seen.append(text) }
         #expect(seen.last == "Keep going.")
         #expect((transport.requests[0].body["system"] as? String)?.contains("SUMMARY-TEXT") == true)
+    }
+
+    /// A chat can be picked up by any provider's model, so each must get all of it, in order.
+    @Test(arguments: CoachProvider.allCases) func aChatGoesOnWithWhatWasSaid(provider: CoachProvider) async throws {
+        let transport = FakeTransport("")
+        let earlier = [Exchange(question: "FIRST-QUESTION", answer: "FIRST-ANSWER", model: "a"), Exchange(question: "SECOND-QUESTION", answer: "SECOND-ANSWER", model: "b")]
+        // Only what is sent matters here: the empty answer is refused.
+        await #expect(throws: (any Error).self) {
+            for try await _ in ProviderService(transport: transport).answer(access(provider), summary: "SUMMARY-TEXT", earlier: earlier, question: "THIRD-QUESTION") {}
+        }
+        let body = try #require(transport.requests.first?.body)
+        let turns = try #require(body["messages"] ?? body["input"] ?? body["contents"])
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: turns), as: UTF8.self)
+        let places = ["FIRST-QUESTION", "FIRST-ANSWER", "SECOND-QUESTION", "SECOND-ANSWER", "THIRD-QUESTION"].map { text.range(of: $0)?.lowerBound }
+        #expect(!places.contains(nil))
+        #expect(places.compactMap { $0 } == places.compactMap { $0 }.sorted())
+        #expect(String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self).contains("SUMMARY-TEXT"))
+        #expect(text.contains("assistant") || text.contains("model"))
     }
 }
 
@@ -190,45 +207,80 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(text(History(sessions)).utf8.count < 12_000)
     }
 
+    @Test func theBodyWeightIsOnlyThereWhenGiven() {
+        let log = DayLog(firstDay: day("2026-11-01"), today: day("2026-12-19"))
+        func text(_ mass: BodyMass?, _ units: UnitPreference) -> String {
+            CoachSummary.text(history: History(), catalog: catalog, log: log, plans: [:], units: units, bodyMass: mass)
+        }
+        #expect(!text(nil, lb).localizedCaseInsensitiveContains("body weight"))
+        let mass = BodyMass(kg: 78.2, day: day("2026-12-16"))
+        #expect(text(mass, lb).contains("Body weight: 172.4 lb, weighed on 2026-12-16."))
+        #expect(text(mass, kg).contains("Body weight: 78.2 kg, weighed on 2026-12-16."))
+    }
+
     @Test func namesWhatIsPlanned() {
         #expect(text(History(), plans: [day("2026-12-20"): ["rest day"], day("2026-12-18"): ["Old"]]).contains("2026-12-20 Sun: rest day"))
     }
 }
 
-/// Counts calls and answers at once.
+/// Counts calls and answers at once, or when told to.
 private final class FakeService: CoachService, @unchecked Sendable {
     var reviews = 0
     var failure: CoachError?
+    var summaries: [String] = []
+    var asked: [(access: CoachAccess, earlier: [Exchange], question: String)] = []
+    /// Keeps answers open until it is turned off.
+    var holds = false
+
     func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
         if key == "bad" { throw CoachError.refused(provider, status: 401) }
-        return [CoachModel(id: "one", name: "One")]
+        return [CoachModel(id: "\(provider.rawValue)-one", name: "One"), CoachModel(id: "shared", name: "Shared")].filter { key != "small" || $0.id == "shared" }
     }
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
         reviews += 1
+        summaries.append(summary)
         if let failure { throw failure }
         return ("Review \(reviews)", [])
     }
-    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation { Echo() }
-    struct Echo: CoachConversation {
-        func ask(_ question: String) -> AsyncThrowingStream<String, any Error> {
-            AsyncThrowingStream { $0.yield("Re: \(question)"); $0.finish() }
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
+        asked.append((access, earlier, question))
+        summaries.append(summary)
+        return AsyncThrowingStream { continuation in
+            continuation.yield("Re:")
+            if let failure { return continuation.finish(throwing: failure) }
+            Task {
+                while holds { await Task.yield() }
+                continuation.yield("Re: \(question)")
+                continuation.finish()
+            }
         }
     }
 }
 
-@MainActor @Suite(.serialized) struct CoachStateTests {
+@MainActor @Suite(.serialized) final class CoachStateTests {
     private let service = FakeService()
     private let keys = KeyStore(service: "tests.coach.\(UUID().uuidString)")
     private let name = "tests.\(UUID().uuidString)"
     private let world = World(at("2026-12-19", 18))
+    private var mass: BodyMass?
+    private lazy var defaults = UserDefaults(suiteName: name)!
+    private lazy var settings = Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name))
 
+    deinit { for provider in CoachProvider.allCases { keys.remove(provider) } }
+
+    /// The second call is what a relaunch finds.
     private func coach() -> Coach {
-        let defaults = UserDefaults(suiteName: name)!
-        return Coach(service: service, keys: keys, defaults: defaults, library: world.library,
-                     settings: Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name)))
+        Coach(service: service, keys: keys, defaults: defaults, library: world.library, settings: settings, bodyMass: { [unowned self] in mass })
     }
 
-    private func settle(_ coach: Coach) async { while coach.isWriting || coach.isAnswering { await Task.yield() } }
+    private func ready() async throws -> Coach {
+        let coach = coach()
+        try await coach.useKey("good", for: .anthropic)
+        coach.choose(CoachModel(id: "anthropic-one", name: "One"), from: .anthropic)
+        return coach
+    }
+
+    private func settle(_ coach: Coach) async { while coach.isWriting || !coach.arriving.isEmpty { await Task.yield() } }
 
     private func train() { world.log(world.workout(["incline-db-press"]), on: "2026-12-18", [[weighted(60, 10)]]) }
 
@@ -237,35 +289,116 @@ private final class FakeService: CoachService, @unchecked Sendable {
         let coach = coach()
         coach.open()
         await coach.refresh()
-        coach.ask("Hello?")
+        #expect(coach.startChat("Hello?") == nil)
         #expect(service.reviews == 0)
-        #expect(coach.exchanges.isEmpty)
+        #expect(service.asked.isEmpty)
+        #expect(coach.chats.isEmpty)
     }
+
+    // MARK: Keys and models
 
     @Test func onlyAWorkingKeyIsKept() async throws {
         let coach = coach()
         await #expect(throws: CoachError.refused(.google, status: 401)) { try await coach.useKey("bad", for: .google) }
-        #expect(coach.provider == nil)
+        #expect(coach.providers.isEmpty)
         #expect(keys.key(for: .google) == nil)
-        _ = try await coach.useKey("  good\n", for: .google)
+        try await coach.useKey("  good\n", for: .google)
         #expect(keys.key(for: .google) == "good")
-        // One key at a time.
-        _ = try await coach.useKey("other", for: .openAI)
-        #expect(keys.key(for: .google) == nil)
-        #expect(keys.key(for: .openAI) == "other")
+        // A bad one does not replace it.
+        await #expect(throws: CoachError.refused(.google, status: 401)) { try await coach.useKey("bad", for: .google) }
+        #expect(keys.key(for: .google) == "good")
         // Not in the preferences.
-        #expect(!UserDefaults(suiteName: name)!.dictionaryRepresentation().values.contains { "\($0)".contains("other") })
-        coach.removeKey()
-        #expect(keys.key(for: .openAI) == nil)
+        try await coach.useKey("very-secret", for: .openAI)
+        #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)".contains("very-secret") })
     }
+
+    /// As after restoring a backup to another iPhone.
+    @Test func aKeyThatIsGoneIsAskedForAgain() async throws {
+        let coach = try await ready()
+        try await coach.useKey("other", for: .google)
+        keys.remove(.anthropic)
+        let again = self.coach()
+        #expect(again.providers == [.google])
+        #expect(again.choice == nil)
+        #expect(!again.isReady)
+    }
+
+    @Test func openingTheAppOnOtherDataLeavesTheKeysAlone() async throws {
+        _ = try await ready()
+        _ = world.app()
+        #expect(keys.key(for: .anthropic) == "good")
+    }
+
+    @Test func eachProviderKeepsItsOwnKey() async throws {
+        let coach = try await ready()
+        try await coach.useKey("other", for: .deepSeek)
+        try await coach.useKey("third", for: .openAI)
+        #expect(coach.providers == [.anthropic, .openAI, .deepSeek])
+        #expect(CoachProvider.allCases.map(keys.key) == ["good", "third", nil, "other"])
+        // Adding keys changes nothing about the model in use, and each provider's models are there to pick from.
+        #expect(coach.choice?.model.id == "anthropic-one")
+        #expect(coach.lists.keys.count == 3)
+        coach.choose(CoachModel(id: "shared", name: "Shared"), from: .deepSeek)
+        _ = coach.startChat("Hi")
+        await settle(coach)
+        #expect(service.asked[0].access.provider == .deepSeek)
+        #expect(service.asked[0].access.key == "other")
+        // All of it is there after a relaunch.
+        let again = self.coach()
+        #expect(again.providers == [.anthropic, .openAI, .deepSeek])
+        #expect(again.choice == ModelChoice(provider: .deepSeek, model: CoachModel(id: "shared", name: "Shared")))
+        #expect(keys.key(for: .anthropic) == "good")
+    }
+
+    @Test func removingAKeyTouchesOnlyThatProvider() async throws {
+        train()
+        let coach = try await ready()
+        try await coach.useKey("other", for: .google)
+        coach.open(); await settle(coach)
+        coach.removeKey(for: .google)
+        #expect(coach.isReady)
+        #expect(keys.key(for: .google) == nil)
+        try await coach.useKey("other", for: .google)
+        coach.removeKey(for: .anthropic)
+        #expect(!coach.isReady, "its model was the one in use")
+        #expect(coach.providers == [.google])
+        #expect(keys.key(for: .google) == "other")
+        #expect(coach.review != nil)
+        coach.removeKey(for: .google)
+        #expect(coach.review == nil)
+    }
+
+    @Test func aNewKeyThatCannotUseTheModelAsksForAnother() async throws {
+        let coach = try await ready()
+        try await coach.useKey("another", for: .anthropic)
+        #expect(coach.isReady)
+        try await coach.useKey("small", for: .anthropic)
+        #expect(!coach.isReady)
+        #expect(coach.providers == [.anthropic])
+    }
+
+    @Test func theKeyFromBeforeThereCouldBeSeveralIsKept() throws {
+        #expect(keys.save("mine", for: .anthropic))
+        #expect(keys.save("forgotten", for: .google))
+        defaults.set("anthropic", forKey: "coachProvider")
+        defaults.set(try JSONEncoder().encode(CoachModel(id: "m", name: "M")), forKey: "coachModel")
+        let coach = coach()
+        #expect(coach.providers == [.anthropic])
+        #expect(coach.choice == ModelChoice(provider: .anthropic, model: CoachModel(id: "m", name: "M")))
+        #expect(keys.key(for: .anthropic) == "mine")
+        // Left over from a deleted app.
+        #expect(keys.key(for: .google) == nil)
+    }
+
+    // MARK: The review
 
     @Test func writesByItselfOnceAWeekAndAlwaysWhenPulled() async throws {
         train()
         let coach = coach()
-        _ = try await coach.useKey("good", for: .anthropic)
+        try await coach.useKey("good", for: .anthropic)
         coach.open()
         #expect(service.reviews == 0, "no model chosen yet")
-        coach.choose(CoachModel(id: "one", name: "One"))
+        coach.choose(CoachModel(id: "anthropic-one", name: "One"), from: .anthropic)
         coach.open(); await settle(coach)
         #expect(coach.review?.review == "Review 1")
         world.advance(6 * 24 * 3600)
@@ -278,14 +411,11 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(service.reviews == 3)
         // Kept for the next launch.
         #expect(self.coach().review?.review == "Review 3")
-        coach.removeKey()
     }
 
     @Test func aFailureKeepsTheOldReviewAndIsNotRetriedByItself() async throws {
         train()
-        let coach = coach()
-        _ = try await coach.useKey("good", for: .anthropic)
-        coach.choose(CoachModel(id: "one", name: "One"))
+        let coach = try await ready()
         coach.open(); await settle(coach)
         service.failure = .offline
         await coach.refresh()
@@ -293,29 +423,150 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(coach.reviewError == CoachError.offline.localizedDescription)
         coach.open(); await settle(coach)
         #expect(service.reviews == 2)
-        coach.removeKey()
     }
 
-    @Test func withNothingLoggedNothingIsSent() async throws {
-        let coach = coach()
-        _ = try await coach.useKey("good", for: .anthropic)
-        coach.choose(CoachModel(id: "one", name: "One"))
+    @Test func withNothingLoggedNoReviewIsAsked() async throws {
+        let coach = try await ready()
         coach.open()
         await coach.refresh()
         #expect(service.reviews == 0)
-        coach.removeKey()
     }
 
-    @Test func questionsAreAnswered() async throws {
-        train()
-        let coach = coach()
-        _ = try await coach.useKey("good", for: .anthropic)
-        coach.choose(CoachModel(id: "one", name: "One"))
-        coach.ask("  More legs? ")
+    // MARK: Chats
+
+    @Test func aChatIsSavedWithItsAnswers() async throws {
+        let coach = try await ready()
+        let chat = try #require(coach.startChat("  More legs? "))
+        #expect(chat.title == "More legs?")
+        #expect(chat.exchanges.map(\.question) == ["More legs?"], "saved before the answer is there")
         await settle(coach)
-        #expect(coach.exchanges.map(\.answer) == ["Re: More legs?"])
-        coach.ask("   ")
-        #expect(coach.exchanges.count == 1)
-        coach.removeKey()
+        world.advance(60)
+        coach.ask("And arms?", in: chat)
+        await settle(coach)
+        coach.ask("   ", in: chat)
+        #expect(chat.exchanges.map(\.answer) == ["Re: More legs?", "Re: And arms?"])
+        #expect(service.asked.map(\.earlier.count) == [0, 1])
+        #expect(service.asked[1].earlier[0].answer == "Re: More legs?")
+        // After a relaunch it goes on, with another model too.
+        _ = world.relaunch()
+        let again = self.coach(), saved = try #require(again.chats.first)
+        #expect(again.chats.count == 1)
+        #expect(saved.exchanges.map(\.question) == ["More legs?", "And arms?"])
+        try await again.useKey("other", for: .google)
+        again.choose(CoachModel(id: "shared", name: "Shared"), from: .google)
+        again.ask("Third", in: saved)
+        await settle(again)
+        #expect(service.asked[2].earlier.count == 2)
+        #expect(saved.exchanges.map(\.model) == ["One", "One", "Shared"])
+    }
+
+    @Test func theChatAskedLastComesFirst() async throws {
+        let coach = try await ready()
+        let first = try #require(coach.startChat("First\nwith a second line"))
+        world.advance(60)
+        let second = try #require(coach.startChat("Second"))
+        await settle(coach)
+        #expect(coach.chats.map(\.title) == ["Second", "First"])
+        world.advance(60)
+        coach.ask("More", in: first)
+        await settle(coach)
+        #expect(coach.chats.map(\.id) == [first.id, second.id])
+    }
+
+    @Test func chatsCanBeRenamedAndDeleted() async throws {
+        let coach = try await ready()
+        let first = try #require(coach.startChat("First")), second = try #require(coach.startChat("Second"))
+        await settle(coach)
+        coach.rename(first, to: "  Leg day  ")
+        coach.rename(second, to: "   ")
+        #expect(Set(coach.chats.map(\.title)) == ["Leg day", "Second"])
+        coach.delete(second)
+        #expect(coach.chats.map(\.title) == ["Leg day"])
+        _ = world.relaunch()
+        #expect(self.coach().chats.map(\.title) == ["Leg day"])
+    }
+
+    @Test func aChatCanBeDeletedWhileItIsAnswered() async throws {
+        let coach = try await ready()
+        service.holds = true
+        let chat = try #require(coach.startChat("Long one")), other = try #require(coach.startChat("Other"))
+        while coach.arriving[chat.id]?.text.isEmpty != false { await Task.yield() }
+        coach.delete(chat)
+        service.holds = false
+        await settle(coach)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(coach.chats.map(\.title) == ["Other"])
+        #expect(other.exchanges.map(\.answer) == ["Re: Other"], "the two were answered at the same time")
+    }
+
+    @Test func aFailedQuestionStaysAndCanBeAskedAgain() async throws {
+        let coach = try await ready()
+        service.failure = .offline
+        let chat = try #require(coach.startChat("Hello?"))
+        await settle(coach)
+        #expect(chat.exchanges.map(\.problem) == [CoachError.offline.localizedDescription])
+        #expect(chat.exchanges[0].answer == "Re:", "what did arrive is kept")
+        service.failure = nil
+        coach.askAgain(in: chat)
+        await settle(coach)
+        #expect(chat.exchanges.map(\.answer) == ["Re: Hello?"])
+        #expect(chat.exchanges[0].problem == nil)
+        #expect(service.asked.last?.earlier.isEmpty == true, "a half answer is not built on")
+        // There is nothing left to ask again.
+        coach.askAgain(in: chat)
+        #expect(service.asked.count == 2)
+    }
+
+    @Test func chatsOutliveTheKey() async throws {
+        let coach = try await ready()
+        let chat = try #require(coach.startChat("Hello?"))
+        await settle(coach)
+        coach.removeKey(for: .anthropic)
+        #expect(coach.chats.count == 1)
+        coach.ask("Anyone?", in: chat)
+        #expect(chat.exchanges.count == 1)
+    }
+
+    // MARK: Body weight
+
+    @Test func theBodyWeightIsSentOnlyWhenTurnedOn() async throws {
+        train()
+        mass = BodyMass(kg: 80, day: day("2026-12-10"))
+        let coach = try await ready()
+        #expect(!settings.sendsBodyWeight)
+        await coach.refresh()
+        let chat = try #require(coach.startChat("Am I strong?"))
+        await settle(coach)
+        #expect(service.summaries.count == 2)
+        #expect(!service.summaries.contains { $0.contains("Body weight") })
+        #expect(await coach.bodyWeight() == nil)
+        settings.sendsBodyWeight = true
+        coach.ask("And now?", in: chat)
+        await settle(coach)
+        #expect(service.summaries.last?.contains("Body weight: ") == true)
+        #expect(Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name)).sendsBodyWeight)
+        // On, but Health has none.
+        mass = nil
+        coach.ask("And now?", in: chat)
+        await settle(coach)
+        #expect(service.summaries.last?.contains("Body weight") == false)
+    }
+}
+
+@MainActor @Suite struct SettingsRouteTests {
+    @Test func savingAKeyLeadsToTheModels() {
+        func after(_ path: [SettingsPage], startsAtModels: Bool = false) -> [SettingsPage] {
+            let route = SettingsRoute(startsAtModels: startsAtModels) { _ in }
+            route.path = path
+            route.showModels()
+            return route.path
+        }
+        // From Profile: the first key, another one, and another one from the list of models.
+        #expect(after([.provider, .key(.google)]) == [.model])
+        #expect(after([.coach, .provider, .key(.google)]) == [.coach, .model])
+        #expect(after([.coach, .model, .provider, .key(.google)]) == [.coach, .model])
+        // From the Coach tab.
+        #expect(after([.key(.google)]) == [.model])
+        #expect(after([.provider, .key(.google)], startsAtModels: true) == [])
     }
 }

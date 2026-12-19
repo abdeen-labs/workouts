@@ -22,11 +22,17 @@ enum DebugLaunch {
 
         let container = try Store.container(inMemory: true), catalog = try Catalog.bundled()
         if demo != "empty" { Seed(context: container.mainContext, catalog: catalog, today: today).fill() }
-        if UserDefaults.standard.string(forKey: "coach") != nil {
-            defaults.set(CoachProvider.anthropic.rawValue, forKey: "coachProvider")
-            defaults.set(try JSONEncoder().encode(DemoCoach.list[0]), forKey: "coachModel")
-            _ = KeyStore(service: "demo.coach").save("demo", for: .anthropic)
+        // `-coach 1` has a key for one provider, `-coach 2` for two. `-chats 5` adds that many chats.
+        if let count = UserDefaults.standard.string(forKey: "coach").flatMap(Int.init) {
+            let providers = [CoachProvider.anthropic, .google].prefix(count)
+            defaults.set(providers.map(\.rawValue), forKey: "coachKeys")
+            defaults.set(providers[0].rawValue, forKey: "coachProvider")
+            defaults.set(try JSONEncoder().encode(DemoCoach.models(of: providers[0])[0]), forKey: "coachModel")
+            for provider in providers { _ = KeyStore(service: "demo.coach").save("demo", for: provider) }
         }
+        DemoCoach.chats(UserDefaults.standard.integer(forKey: "chats")).forEach(container.mainContext.insert)
+        // `-weight 78.2` stands in for the one in Apple Health.
+        let weight = UserDefaults.standard.string(forKey: "weight").flatMap(Double.init)
         if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
         let clock = Clock()
         // `-art none` shows what a build without any art looks like.
@@ -34,6 +40,7 @@ enum DebugLaunch {
         let app = AppModel(container: container, catalog: catalog, media: media, defaults: defaults,
                            presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
                            health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
+                           bodyMass: { weight.map { BodyMass(kg: $0, day: today.adding(-3)) } },
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
         app.answerLiveActivity()
         // "+1" or "~2": a leading minus would read as another argument.
@@ -152,12 +159,33 @@ enum DebugLaunch {
 
 /// Answers with the artboard's words and never touches the network. The key "wrong" is refused.
 struct DemoCoach: CoachService {
-    static let list = [CoachModel(id: "demo-large", name: "Demo Large", maxOutput: 8000), CoachModel(id: "demo-small", name: "Demo Small", maxOutput: 8000)]
+    static func models(of provider: CoachProvider) -> [CoachModel] {
+        ["Large", "Small"].map { CoachModel(id: "\(provider.rawValue.lowercased())-\($0.lowercased())", name: "\(provider.name) \($0)", maxOutput: 8000) }
+    }
+
+    /// Newest first.
+    @MainActor static func chats(_ count: Int) -> [Chat] {
+        let talks: [(String, [(String, String)])] = [
+            ("Is my incline press stalling?", [
+                ("Is my incline press stalling?", "Not yet. You went from 60 × 9 to 60 × 10 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
+                ("What should I change?", "Rest a full three minutes before the second set for the next two sessions. If it still stops at 8, take 55 for the last set and aim for 12."),
+            ]),
+            ("Why did leg volume drop?", [("Why did leg volume drop?", "Friday's Lower Body ended after two exercises. The other sessions match the week before.")]),
+            ("Calf raises: how often?", [("How often should I train calves?", "You have left them out for two weeks. Two short sessions a week, after squats, would bring them back.")]),
+            ("Rows or pull ups first?", [("Should I do rows or pull ups first?", "Pull ups. They drop fastest when you are tired.")]),
+            ("A four day split", [("Can you fit my training into four days?", "Yes. Upper, lower, rest, upper, lower covers everything you do now.")]),
+        ]
+        return talks.prefix(count).enumerated().map { index, talk in
+            let chat = Chat(title: talk.0, createdAt: Date() - Double(index) * 30 * 3600)
+            chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: "Anthropic Large") }
+            return chat
+        }
+    }
 
     func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
         try await Task.sleep(for: .seconds(0.6))
         if key == "wrong" { throw CoachError.refused(provider, status: 401) }
-        return Self.list
+        return Self.models(of: provider)
     }
 
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
@@ -168,27 +196,35 @@ struct DemoCoach: CoachService {
         ])
     }
 
-    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation { Talk() }
-
-    private struct Talk: CoachConversation {
-        func ask(_ question: String) -> AsyncThrowingStream<String, any Error> {
-            AsyncThrowingStream { continuation in
-                Task {
-                    var text = ""
-                    for word in "You asked: \(question) This demo answers without a network, one word at a time.".split(separator: " ") {
-                        text += (text.isEmpty ? "" : " ") + word
-                        continuation.yield(text)
-                        try? await Task.sleep(for: .seconds(0.05))
-                    }
-                    continuation.finish()
+    /// A question with "fail" in it loses the connection halfway.
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                var text = ""
+                for word in "\(access.model.name) was asked “\(question)” after \(earlier.count) earlier answers. This demo answers without a network, one word at a time.".split(separator: " ") {
+                    text += (text.isEmpty ? "" : " ") + word
+                    continuation.yield(text)
+                    try? await Task.sleep(for: .seconds(0.05))
+                    if question.contains("fail"), text.count > 60 { return continuation.finish(throwing: CoachError.offline) }
                 }
+                continuation.finish()
             }
         }
     }
 }
 
-/// `-page units|health|coach|provider|key|model|sources` opens Profile on that page.
+/// `-page units|health|coach|provider|key|model|sources` opens Profile on that page. `-open chat|chats` opens that page of
+/// the Coach tab.
+@MainActor
 enum DebugPages {
+    static func coachPage(_ coach: Coach) -> CoachScreen.Page? {
+        switch UserDefaults.standard.string(forKey: "open") {
+        case "chat": coach.chats.first.map { .chat($0.id) }
+        case "chats": .chats
+        default: nil
+        }
+    }
+
     static var page: [SettingsPage]? {
         switch UserDefaults.standard.string(forKey: "page") {
         case "units": [.units]

@@ -75,7 +75,7 @@
         "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.healthcare-fitness",
-        "INFOPLIST_KEY_NSHealthShareUsageDescription": "Workouts reads your body weight to estimate the energy of each workout. It never leaves your iPhone.",
+        "INFOPLIST_KEY_NSHealthShareUsageDescription": "Workouts reads your body weight to estimate the energy of each workout. It leaves your iPhone only if you choose to send it to your Coach.",
         "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "Workouts saves each workout you finish to Apple Health, with its time, distance and estimated energy.",
         "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",

@@ -42,7 +42,7 @@
     "%@ lifted" : {
 
     },
-    "%@ no longer offers this model. Pick another one in Profile." : {
+    "%@ no longer offers this model. Pick another one." : {
 
     },
     "%@ offers no model for this key." : {
@@ -60,6 +60,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, from %@ in Apple Health, is sent with your log." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, from %2$@ in Apple Health, is sent with your log."
           }
         }
       }
@@ -274,10 +284,16 @@
     "Add %lld" : {
 
     },
+    "Add a key for each provider you want to use, then pick any of their models. You pay them directly." : {
+
+    },
     "Add a workout or a rest day." : {
 
     },
     "Add an API key for a written weekly review and questions. Your log is sent only to the provider you pick." : {
+
+    },
+    "Add another API key" : {
 
     },
     "Add another workout to this day." : {
@@ -307,6 +323,9 @@
     "All" : {
 
     },
+    "All chats" : {
+
+    },
     "Allow Workouts in the Health app, under your profile and Apps, then turn this on again." : {
 
     },
@@ -314,6 +333,9 @@
 
     },
     "API key" : {
+
+    },
+    "API keys" : {
 
     },
     "Apple Health" : {
@@ -391,6 +413,9 @@
     "Changes the length" : {
 
     },
+    "Chats" : {
+
+    },
     "Checking…" : {
 
     },
@@ -401,6 +426,9 @@
 
     },
     "Choose a model" : {
+
+    },
+    "Choose a model for a written weekly review and questions." : {
 
     },
     "Clear" : {
@@ -433,7 +461,13 @@
     "Delete %@?" : {
 
     },
+    "Delete chat" : {
+
+    },
     "Delete set" : {
+
+    },
+    "Delete this chat?" : {
 
     },
     "Delete workout" : {
@@ -630,6 +664,9 @@
     "Lats" : {
 
     },
+    "Lets the Coach see your lifts in relation to your weight. It is read from Apple Health and goes to your model's provider with your log." : {
+
+    },
     "Level" : {
 
     },
@@ -667,6 +704,9 @@
 
     },
     "Model" : {
+
+    },
+    "More" : {
 
     },
     "most reps" : {
@@ -729,6 +769,9 @@
     "Nothing highlighted" : {
 
     },
+    "Nothing is sent: Workouts finds no body weight in Apple Health. Add one in the Health app, or allow Workouts to read it there under your profile and Apps." : {
+
+    },
     "Nothing logged" : {
 
     },
@@ -763,6 +806,9 @@
         }
       }
     },
+    "Paste a new key to replace yours" : {
+
+    },
     "Paste your key" : {
 
     },
@@ -773,9 +819,6 @@
 
     },
     "Photo" : {
-
-    },
-    "Pick whose model writes your reviews. You use your own API key and pay them directly." : {
 
     },
     "Planned" : {
@@ -800,9 +843,6 @@
 
     },
     "Progress" : {
-
-    },
-    "Provider" : {
 
     },
     "Pull down for a review of your week." : {
@@ -830,6 +870,12 @@
 
     },
     "Remove the API key?" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename chat" : {
 
     },
     "Reorder %@" : {
@@ -889,9 +935,6 @@
     "Save workouts" : {
 
     },
-    "Saved" : {
-
-    },
     "Saved to Apple Health · %@" : {
 
     },
@@ -947,6 +990,9 @@
       }
     },
     "Send" : {
+
+    },
+    "Send body weight" : {
 
     },
     "Serratus" : {
@@ -1056,7 +1102,7 @@
     "The API key could not be read from the Keychain. Add it again in Profile." : {
 
     },
-    "The saved review goes too." : {
+    "The app was closed before the answer arrived." : {
 
     },
     "They will be deleted." : {
@@ -1122,7 +1168,7 @@
     "Weight" : {
 
     },
-    "When you use the Coach, a summary of your last four weeks of training and the questions you ask go to %@. Nothing else is sent, and nothing goes anywhere else." : {
+    "While one of %@'s models is chosen, it gets a summary of your last four weeks of training, the chat you are asking in and, if you turn that on, your body weight. Nothing else is sent, and nothing goes anywhere else." : {
 
     },
     "workout" : {
@@ -1147,6 +1193,12 @@
 
     },
     "You can make one at %@. It is kept in this iPhone's Keychain." : {
+
+    },
+    "Your chats stay." : {
+
+    },
+    "Your chats stay. The weekly review goes." : {
 
     },
     "Your first review appears here once you have logged a workout." : {

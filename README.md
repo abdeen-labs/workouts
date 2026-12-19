@@ -10,10 +10,12 @@ Exercise data by RepDB ([repdb.co](https://repdb.co)).
 Nothing, unless you set up the Coach.
 
 - There is no account, no analytics, no crash reporting and no remote configuration.
-- The Coach is off until you enter your own API key for Anthropic, OpenAI, Google or DeepSeek. From then on, and only while its
-  tab or its settings are open, the app talks to the provider you picked and to no one else. It sends a summary of your
-  last four weeks of training and the questions you ask. Your name, photo and body weight are never sent.
-- The key is kept in the iPhone's Keychain.
+- The Coach is off until you enter your own API key for Anthropic, OpenAI, Google or DeepSeek. You can add a key for each
+  and switch between all of their models. The app asks a provider which models your key can use. When the Coach writes or
+  answers, only the provider of the model you picked gets a summary of your last four weeks of training and the chat you
+  are asking in. All of this happens only from the Coach's tab and its settings.
+- Your body weight is sent along only if you turn that on under Profile > Coach. Your name and photo are never sent.
+- The keys are kept in the iPhone's Keychain, your chats in the app. Neither is part of the data export.
 - Workouts go to Apple Health only if you turn that on in Profile.
 
 ## Build it
@@ -49,7 +51,7 @@ It uses an iPhone 18 Pro simulator. Set `SIMULATOR` to use another.
 | Folder | What is in it |
 |---|---|
 | `Workouts/Core` | The rules, as plain Swift with no storage or screens: exercise types, grays, volume, streak, rest, insights |
-| `Workouts/Data` | SwiftData models, the exercise catalog, the running session, export |
+| `Workouts/Data` | SwiftData models, the exercise catalog, the running session, saved chats, export |
 | `Workouts/Media` | The only place that knows about artwork. `ExerciseMedia` picks the best source there is |
 | `Workouts/Services` | Apple Health, notifications, the Live Activity, the Coach's providers, the Keychain |
 | `Workouts/Screens` | One folder per part of the app |

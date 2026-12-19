@@ -12,12 +12,21 @@ enum SettingsPage: Hashable {
 @MainActor @Observable
 final class SettingsRoute {
     var path: [SettingsPage]
+    /// The list of models is the page under the path.
+    let startsAtModels: Bool
     /// Where choosing a model leads.
     let finish: (SettingsRoute) -> Void
 
-    init(_ path: [SettingsPage] = [], finish: @escaping (SettingsRoute) -> Void) {
-        self.path = path
+    init(startsAtModels: Bool = false, finish: @escaping (SettingsRoute) -> Void) {
+        path = []
+        self.startsAtModels = startsAtModels
         self.finish = finish
+    }
+
+    /// After a key is saved. The pages it was entered on are done with, so Back skips them.
+    func showModels() {
+        let rest = path.filter { if case .key = $0 { false } else { $0 != .provider } }
+        path = rest.last == .model || (rest.isEmpty && startsAtModels) ? rest : rest + [.model]
     }
 }
 

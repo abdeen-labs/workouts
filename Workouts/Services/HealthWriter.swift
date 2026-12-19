@@ -25,16 +25,23 @@ final class HealthWriter: Sendable {
         return canWrite
     }
 
+    /// For the Coach. Health never says whether reading was allowed: without it, there is simply no weight.
+    func requestBodyMass() async throws {
+        try await store.requestAuthorization(toShare: [], read: [HKQuantityType(.bodyMass)])
+    }
+
     var canWrite: Bool { store.authorizationStatus(for: .workoutType()) == .sharingAuthorized }
 
-    func bodyMassKg() async -> Double? {
+    /// The newest one.
+    func bodyMass() async -> BodyMass? {
         let newest = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
                                              sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
-        return try? await newest.result(for: store).first?.quantity.doubleValue(for: .gramUnit(with: .kilo))
+        guard let sample = try? await newest.result(for: store).first else { return nil }
+        return BodyMass(kg: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), day: DayKey(sample.endDate))
     }
 
     func save(_ session: LoggedSession, catalog: Catalog) async throws -> HealthPlan.Activity {
-        let plan = HealthPlan(session: session, catalog: catalog, bodyMassKg: await bodyMassKg())
+        let plan = HealthPlan(session: session, catalog: catalog, bodyMassKg: await bodyMass()?.kg)
         // A session shorter than a second would be refused.
         let end = max(plan.end, plan.start + 1)
         // Every sample carries the session's id, so a correction can find and replace exactly these.

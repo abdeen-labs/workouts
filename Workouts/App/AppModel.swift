@@ -43,9 +43,9 @@ final class AppModel {
 
     var catalog: Catalog { library.catalog }
 
-    init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults = .standard,
+    init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
          presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
-         keys: KeyStore = KeyStore(), folder: URL = .applicationSupportDirectory, now: @escaping () -> Date = { Date() }) {
+         keys: KeyStore, bodyMass: (() async -> BodyMass?)? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
@@ -55,7 +55,8 @@ final class AppModel {
         self.today = today
         settings = Settings(defaults: defaults, today: today, folder: folder)
         library = Library(context: container.mainContext, catalog: catalog, firstUse: settings.firstUse, now: now)
-        self.coach = Coach(service: coach, keys: keys, defaults: defaults, library: library, settings: settings)
+        self.coach = Coach(service: coach, keys: keys, defaults: defaults, library: library, settings: settings,
+                           bodyMass: bodyMass ?? { await health?.bodyMass() })
         if let session = library.active { engine = SessionEngine(session: session, library: library, units: settings.units) }
         if let engine { follow(engine) } else { presence?.clear() }
     }
@@ -131,6 +132,12 @@ final class AppModel {
             settings.healthIsOn = try await health.requestAccess()
         } catch { return String(localized: "Apple Health could not be reached.") }
         return settings.healthIsOn ? nil : String(localized: "Allow Workouts in the Health app, under your profile and Apps, then turn this on again.")
+    }
+
+    /// Turning it on is when iOS asks for permission to read it.
+    func setSendsBodyWeight(_ isOn: Bool) async {
+        if isOn { try? await health?.requestBodyMass() }
+        settings.sendsBodyWeight = isOn
     }
 
     private func saveToHealth(_ session: LoggedSession) {

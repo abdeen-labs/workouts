@@ -16,13 +16,8 @@ struct CoachAccess: Sendable {
 protocol CoachService: Sendable {
     func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel]
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion])
-    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation
-}
-
-/// Questions and answers that remember what came before.
-protocol CoachConversation: Sendable {
-    /// The answer so far, growing.
-    func ask(_ question: String) -> AsyncThrowingStream<String, any Error>
+    /// The answer so far, growing. `earlier` is what was said before in the same chat, whichever model said it.
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error>
 }
 
 /// The real thing. Hugging Face's AnyLanguageModel speaks to all four providers.
@@ -58,32 +53,32 @@ struct ProviderService: CoachService {
         return (review, draft.suggestions.prefix(3).map { SavedReview.Suggestion(title: $0.title, detail: $0.detail) })
     }
 
-    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation {
-        Conversation(provider: access.provider, options: options(access),
-                     session: LanguageModelSession(model: model(access), instructions: "\(Self.instructions)\n\nTheir training log:\n\(summary)"))
-    }
-
-    private struct Conversation: CoachConversation {
-        let provider: CoachProvider
-        let options: GenerationOptions
-        let session: LanguageModelSession
-
-        func ask(_ question: String) -> AsyncThrowingStream<String, any Error> {
-            AsyncThrowingStream { continuation in
-                let work = Task {
-                    do {
-                        var text = ""
-                        for try await part in session.streamResponse(to: question, options: options) {
-                            text = part.content
-                            continuation.yield(text)
-                        }
-                        // A provider that declines ends the stream without a word.
-                        if text.isEmpty { throw CoachError.declined(provider) }
-                        continuation.finish()
-                    } catch { continuation.finish(throwing: explain(error, provider)) }
-                }
-                continuation.onTermination = { _ in work.cancel() }
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
+        func segments(_ text: String) -> [Transcript.Segment] { [.text(.init(content: text))] }
+        // Built anew for every question, so it always carries today's log and any model can pick up the chat.
+        var entries: [Transcript.Entry] = [
+            .instructions(.init(segments: segments("\(Self.instructions)\n\nTheir training log:\n\(summary)"), toolDefinitions: [])),
+        ]
+        for exchange in earlier {
+            entries.append(.prompt(.init(segments: segments(exchange.question))))
+            entries.append(.response(.init(assetIDs: [], segments: segments(exchange.answer))))
+        }
+        let session = LanguageModelSession(model: model(access), transcript: Transcript(entries: entries))
+        let options = options(access), provider = access.provider
+        return AsyncThrowingStream { continuation in
+            let work = Task {
+                do {
+                    var text = ""
+                    for try await part in session.streamResponse(to: question, options: options) {
+                        text = part.content
+                        continuation.yield(text)
+                    }
+                    // A provider that declines ends the stream without a word.
+                    if text.isEmpty { throw CoachError.declined(provider) }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: explain(error, provider)) }
             }
+            continuation.onTermination = { _ in work.cancel() }
         }
     }
 

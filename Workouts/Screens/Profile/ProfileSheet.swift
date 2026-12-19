@@ -45,7 +45,8 @@ struct ProfileSheet: View {
                 SectionLabel(String(localized: "Settings")).padding(.top, 26).padding(.bottom, 4)
                 row("Units", "\(settings.units.weight.rawValue) · \(Format.unit(settings.units.distance))", .units)
                 row("Apple Health", settings.healthIsOn ? String(localized: "On") : String(localized: "Off"), .health)
-                row("Coach", app.coach.provider?.name ?? String(localized: "Add API key"), app.coach.provider == nil ? .provider : .coach)
+                let hasKey = !app.coach.providers.isEmpty
+                row("Coach", app.coach.choice?.model.name ?? (hasKey ? String(localized: "Choose a model") : String(localized: "Add API key")), hasKey ? .coach : .provider)
                 ShareLink(item: ExportedLog(library: app.library), preview: SharePreview(String(localized: "Workouts export"))) {
                     SheetRow(title: String(localized: "Export data")) { RowValue() }
                 }

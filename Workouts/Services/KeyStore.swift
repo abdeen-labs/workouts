@@ -5,10 +5,13 @@
 import Foundation
 import Security
 
-/// The API key, in the Keychain and nowhere else. It stays on this phone: not synced, and not in backups that are
-/// restored to another one.
+/// The API keys, one for each provider, in the Keychain and nowhere else. They stay on this phone: not synced, and not
+/// in backups that are restored to another one.
 struct KeyStore: Sendable {
-    var service = "com.abdeen.workouts.coach"
+    /// The user's keys. Unit tests and demos run inside the same app, so they must name a service of their own.
+    static let app = KeyStore(service: "com.abdeen.workouts.coach")
+
+    let service: String
 
     private func query(_ provider: CoachProvider) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: provider.rawValue]
@@ -21,17 +24,21 @@ struct KeyStore: Sendable {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Saves this key and forgets any other. False when the Keychain refuses.
-    func save(_ key: String, for provider: CoachProvider) -> Bool {
-        removeAll()
-        let item = query(provider).merging([
-            kSecValueData: Data(key.utf8),
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        ]) { $1 }
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    /// There is certainly no key. False while the Keychain is locked.
+    func lacks(_ provider: CoachProvider) -> Bool {
+        SecItemCopyMatching(query(provider) as CFDictionary, nil) == errSecItemNotFound
     }
 
-    func removeAll() {
-        for provider in CoachProvider.allCases { SecItemDelete(query(provider) as CFDictionary) }
+    /// Replaces the provider's key if there is one. False when the Keychain refuses.
+    func save(_ key: String, for provider: CoachProvider) -> Bool {
+        let value: [CFString: Any] = [
+            kSecValueData: Data(key.utf8),
+            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(query(provider) as CFDictionary, value as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        return SecItemAdd(query(provider).merging(value) { $1 } as CFDictionary, nil) == errSecSuccess
     }
+
+    func remove(_ provider: CoachProvider) { SecItemDelete(query(provider) as CFDictionary) }
 }

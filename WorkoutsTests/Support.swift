@@ -58,6 +58,13 @@ final class World {
 
     func advance(_ seconds: TimeInterval) { now += seconds }
 
+    /// The whole app on this data. Tests run inside the real app, so its settings, keys and files are none of the user's.
+    func app() -> AppModel {
+        let name = "tests.\(UUID().uuidString)"
+        return AppModel(container: container, catalog: catalog, defaults: UserDefaults(suiteName: name)!, keys: KeyStore(service: name),
+                        folder: .temporaryDirectory.appending(path: name), now: { [unowned self] in now })
+    }
+
     func workout(_ ids: [String]) -> Workout { workout("Upper Body", ids) }
 
     func workout(_ name: String, _ ids: [String]) -> Workout {

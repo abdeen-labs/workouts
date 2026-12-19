@@ -5,20 +5,22 @@
 import Foundation
 
 /// What the Coach sends to the provider: the last four weeks worked out on the phone, as short lines of text.
-/// No name, no photo, no body weight, and no dates older than the window apart from each exercise's best.
+/// No name, no photo, and nothing older than the window apart from each exercise's best. The body weight is in it only
+/// when the user has turned that on.
 enum CoachSummary {
     static let days = 28
 
-    static func text(history: History, catalog: Catalog, log: DayLog, plans: [DayKey: [String]], units: UnitPreference) -> String {
+    static func text(history: History, catalog: Catalog, log: DayLog, plans: [DayKey: [String]], units: UnitPreference,
+                     bodyMass: BodyMass? = nil) -> String {
         let today = log.today
         let first = today.adding(1 - days)
         let recent = history.sessions.filter { $0.day >= first && $0.day <= today }
         var lines = [
             "Today: \(today) (\(weekday(today))). Units: \(units.weight.rawValue), \(units.distance.rawValue).",
             "Current streak: \(log.currentStreak()) days. Workouts ever: \(history.sessions.count).",
-            "",
-            "WEEKS (seven days each, newest first)",
         ]
+        if let bodyMass { lines.append("Body weight: \(bodyMass.text(units.weight)), weighed on \(bodyMass.day).") }
+        lines += ["", "WEEKS (seven days each, newest first)"]
         for week in 0..<(days / 7) {
             let end = today.adding(-7 * week), start = end.adding(-6)
             let span = (0..<7).map { start.adding($0) }

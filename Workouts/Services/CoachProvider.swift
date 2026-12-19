@@ -36,6 +36,12 @@ struct CoachModel: Codable, Sendable, Equatable, Identifiable {
     var maxOutput: Int?
 }
 
+/// The model that answers, and whose it is.
+struct ModelChoice: Sendable, Equatable {
+    var provider: CoachProvider
+    var model: CoachModel
+}
+
 /// Asks a provider which models the user's key can use. The chat library does not list models, so this is the one
 /// request the app makes itself.
 enum ModelList {
@@ -139,7 +145,7 @@ enum CoachError: LocalizedError, Equatable {
         case .refused(let provider, 401), .refused(let provider, 403): String(localized: "\(provider.name) did not accept this API key.")
         // Google answers 400 for a key it does not know.
         case .refused(.google, 400): String(localized: "Google did not accept the request. Check the API key and the model.")
-        case .refused(let provider, 404): String(localized: "\(provider.name) no longer offers this model. Pick another one in Profile.")
+        case .refused(let provider, 404): String(localized: "\(provider.name) no longer offers this model. Pick another one.")
         case .refused(let provider, 402), .refused(let provider, 429):
             String(localized: "\(provider.name) says this key is out of credit or over its limit.")
         case .refused(let provider, let status): String(localized: "\(provider.name) could not answer (error \(status)).")

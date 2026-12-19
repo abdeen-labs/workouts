@@ -5,7 +5,10 @@
 import SwiftUI
 
 struct CoachScreen: View {
+    enum Page: Hashable { case chat(UUID), chats }
+
     @Environment(AppModel.self) private var app
+    @State private var path: [Page] = []
     @State private var isSettingUp = false
     @State private var question = ""
     @FocusState private var isAsking: Bool
@@ -13,112 +16,114 @@ struct CoachScreen: View {
     private var coach: Coach { app.coach }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Coach").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
-                        if coach.isReady { written } else { insights }
+        NavigationStack(path: $path) {
+            overview
+                .swipeBack()
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .navigationDestination(for: Page.self) { page in
+                    Group {
+                        switch page {
+                        case .chat(let id): ChatPage(id: id)
+                        case .chats: ChatsPage { path.append(.chat($0)) }
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Metric.margin)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
-                    .contentShape(.rect)
-                    .onTapGesture { isAsking = false }
+                    .swipeBack()
+                    .toolbarVisibility(.hidden, for: .navigationBar)
                 }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .pullToRefresh(isOn: coach.isReady) { await coach.refresh() }
-                .onChange(of: coach.exchanges.last) {
-                    if let id = coach.exchanges.last?.id { withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) } }
+        }
+        .task { coach.open() }
+        .onDisappear { app.isTyping = false }
+        #if DEBUG
+        .onAppear { if let page = DebugPages.coachPage(coach) { path = [page] } }
+        #endif
+    }
+
+    private var overview: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 16) {
+                        Text("Coach").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 0)
+                        if coach.isReady { ModelButton() }
+                    }
+                    .frame(minHeight: Metric.touch)
+                    if coach.isReady { written } else { insights }
+                    chats
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metric.margin)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
+                .contentShape(.rect)
+                .onTapGesture { isAsking = false }
             }
-            Group { if coach.isReady { askField } else { invitation } }.padding(.horizontal, Metric.margin)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .pullToRefresh(isOn: coach.isReady) { await coach.refresh() }
+            Group {
+                if coach.isReady { AskField(text: $question, isFocused: $isAsking, isBusy: false, send: start) } else { invitation }
+            }
+            .padding(.horizontal, Metric.margin)
         }
         .background(Palette.background)
-        .task { coach.open() }
-        .onChange(of: isAsking) { app.isTyping = isAsking }
-        .onDisappear { app.isTyping = false }
         .sheet(isPresented: $isSettingUp, onDismiss: coach.open) { CoachSetupSheet() }
+    }
+
+    private func start() {
+        guard let chat = coach.startChat(question) else { return }
+        question = ""
+        isAsking = false
+        path.append(.chat(chat.id))
     }
 
     // MARK: With a key
 
     @ViewBuilder private var written: some View {
         if let review = coach.review {
-            SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week))")).padding(.top, 22).padding(.bottom, 4)
+            SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week))")).padding(.top, 18).padding(.bottom, 4)
             Prose(review.review).padding(.top, 6)
             if !review.suggestions.isEmpty {
                 SectionLabel(String(localized: "Next session")).padding(.top, 24).padding(.bottom, 4)
                 ForEach(review.suggestions, id: \.self) { Note(title: $0.title, detail: $0.detail) }
             }
         } else if !coach.hasRecentTraining {
-            Text("Your first review appears here once you have logged a workout.").type(17).lineSpacing(6).foregroundStyle(Palette.secondary).padding(.top, 22)
+            Text("Your first review appears here once you have logged a workout.").type(17).lineSpacing(6).foregroundStyle(Palette.secondary).padding(.top, 18)
         } else if coach.isWriting {
-            Text("Writing your review…").type(17).foregroundStyle(Palette.secondary).padding(.top, 22)
+            Text("Writing your review…").type(17).foregroundStyle(Palette.secondary).padding(.top, 18)
         } else if coach.reviewError == nil {
-            Text("Pull down for a review of your week.").type(17).foregroundStyle(Palette.secondary).padding(.top, 22)
+            Text("Pull down for a review of your week.").type(17).foregroundStyle(Palette.secondary).padding(.top, 18)
         }
         if let error = coach.reviewError {
             Text("\(error) Pull down to try again.").type(14).foregroundStyle(Palette.secondary).padding(.top, 16)
         }
-        ForEach(coach.exchanges) { exchange in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(exchange.question).type(16, .medium)
-                if !exchange.answer.isEmpty { Prose(exchange.answer) }
-                if let error = exchange.error {
-                    Text(error).type(14).foregroundStyle(Palette.secondary)
-                } else if exchange.answer.isEmpty, exchange.isAnswering {
-                    Text("Thinking…").type(17).foregroundStyle(Palette.secondary)
-                }
-            }
-            .padding(.vertical, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) {
-                // The suggestions above already end in a line.
-                if exchange.id != coach.exchanges.first?.id { Color.clear.frame(height: 0).hairline(.top) }
-            }
-            .id(exchange.id)
-        }
     }
 
-    private var askField: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField("Ask about your training", text: $question, prompt: Text("Ask about your training").foregroundStyle(Palette.placeholder), axis: .vertical)
-                    .type(16)
-                    .lineLimit(1...4)
-                    .focused($isAsking)
-                    .padding(.vertical, 14)
-                    .frame(minHeight: 52)
-                let canSend = !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !coach.isAnswering
-                Button(action: send) {
-                    Icon("arrow.up", size: 16).fontWeight(.semibold).foregroundStyle(Palette.background)
-                        .frame(width: 40, height: 40).background(Palette.primary, in: .circle)
-                        .frame(width: Metric.touch, height: 52)
+    // MARK: Chats
+
+    /// The last few here, the rest one tap away. They can be read without a key too.
+    private static let shown = 3
+
+    @ViewBuilder private var chats: some View {
+        if !coach.chats.isEmpty {
+            SectionLabel(String(localized: "Chats")).padding(.top, 28).padding(.bottom, 4)
+            ForEach(coach.chats.prefix(Self.shown)) { chat in
+                ChatRow(chat: chat, title: chat.title, day: DayKey(chat.askedAt)) { path.append(.chat($0)) }
+            }
+            if coach.chats.count > Self.shown {
+                Button { path.append(.chats) } label: {
+                    SheetRow(title: String(localized: "All chats"), isQuiet: true) { RowValue(value: coach.chats.count.formatted()) }
                 }
                 .buttonStyle(.quiet)
-                .disabled(!canSend)
-                .accessibilityLabel(Text("Send"))
             }
-            .padding(.leading, 18).padding(.trailing, 4)
-            .background(Palette.sheet, in: .rect(cornerRadius: 26, style: .continuous))
-            Text("AI can make mistakes.").type(11).foregroundStyle(Palette.footnote).padding(.top, 10).padding(.bottom, 12)
         }
-    }
-
-    private func send() {
-        coach.ask(question)
-        question = ""
-        isAsking = false
     }
 
     // MARK: Without a key
 
     @ViewBuilder private var insights: some View {
         let insights = Insights.all(history: app.library.history, catalog: app.catalog, today: app.today, units: app.settings.units)
-        SectionLabel(String(localized: "This week")).padding(.top, 22).padding(.bottom, 4)
+        SectionLabel(String(localized: "This week")).padding(.top, 18).padding(.bottom, 4)
         if insights.isEmpty {
             Text("Nothing stands out yet. Keep logging and what changes shows up here.").type(15).lineSpacing(4)
                 .foregroundStyle(Palette.secondary).padding(.top, 10)
@@ -128,9 +133,10 @@ struct CoachScreen: View {
 
     private var invitation: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add an API key for a written weekly review and questions. Your log is sent only to the provider you pick.")
+            Text(coach.providers.isEmpty ? "Add an API key for a written weekly review and questions. Your log is sent only to the provider you pick."
+                 : "Choose a model for a written weekly review and questions.")
                 .type(15).lineSpacing(5).foregroundStyle(Palette.secondary)
-            Button(coach.provider == nil ? "Add API key" : "Choose a model") { isSettingUp = true }.buttonStyle(.wide(.outline))
+            Button(coach.providers.isEmpty ? "Add API key" : "Choose a model") { isSettingUp = true }.buttonStyle(.wide(.outline))
         }
         .padding(.top, 12).padding(.bottom, 16)
     }
@@ -150,22 +156,6 @@ private struct Note: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairline()
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// What a model wrote. Bold and italic are shown as such if it uses them anyway.
-private struct Prose: View {
-    let text: AttributedString
-
-    init(_ text: String) {
-        self.text = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    }
-
-    var body: some View {
-        Text(text).type(17, digits: true).lineSpacing(5).frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
-            // A link the model made up is not followed.
-            .environment(\.openURL, OpenURLAction { _ in .discarded })
     }
 }
 

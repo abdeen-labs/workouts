@@ -81,7 +81,7 @@ import Testing
     }
 
     @Test func keepChangesIsOnAndCanBeTurnedBack() throws {
-        let app = AppModel(container: world.container, catalog: world.library.catalog, defaults: UserDefaults(suiteName: "tests")!, now: { world.now })
+        let app = world.app()
         let workout = app.library.saveWorkout(nil, name: "Upper", exerciseIDs: ["incline-db-press", "pull-up"])
         app.library.plan(workout, on: app.today)
         app.start(try #require(app.library.openPlans(on: app.today).first))

@@ -47,7 +47,8 @@ struct WorkoutsApp: App {
         #if DEBUG
         if let demo = try DebugLaunch.model() { return demo }
         #endif
-        let app = AppModel(container: try Store.container(), catalog: try Catalog.bundled(), presence: WorkoutPresence(), health: HealthWriter())
+        let app = AppModel(container: try Store.container(), catalog: try Catalog.bundled(), defaults: .standard, presence: WorkoutPresence(),
+                           health: HealthWriter(), keys: .app, folder: .applicationSupportDirectory)
         app.answerLiveActivity()
         return app
     }

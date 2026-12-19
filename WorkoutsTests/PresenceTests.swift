@@ -60,7 +60,7 @@ import Testing
     }
 
     @Test func buttonsReachTheRunningWorkout() async throws {
-        let app = AppModel(container: world.container, catalog: catalog, defaults: UserDefaults(suiteName: "tests")!, now: { world.now })
+        let app = world.app()
         let workout = app.library.saveWorkout(nil, name: "Upper", exerciseIDs: ["pull-up"])
         app.library.plan(workout, on: app.today)
         app.start(try #require(app.library.openPlans(on: app.today).first))

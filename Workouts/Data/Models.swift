@@ -132,8 +132,51 @@ final class RestLength {
     }
 }
 
+/// One question to the Coach and what came back.
+struct Exchange: Codable, Sendable, Equatable, Identifiable {
+    var id = UUID()
+    var question: String
+    var answer = ""
+    /// Why there is no answer, or only part of one.
+    var problem: String?
+    /// The name of the model that was asked.
+    var model: String
+
+    /// Also true for a question the app was closed on.
+    var isUnanswered: Bool { problem != nil || answer.isEmpty }
+}
+
+/// A conversation with the Coach. It is kept on this phone.
+@Model
+final class Chat {
+    @Attribute(.unique) var id: UUID
+    var title: String
+    var createdAt: Date
+    /// When the last question was asked.
+    var askedAt: Date
+    private var exchangesData: Data
+
+    var exchanges: [Exchange] {
+        get { (try? JSONDecoder().decode([Exchange].self, from: exchangesData)) ?? [] }
+        set { exchangesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
+
+    /// What a chat is called until the user renames it: the first line of its first question.
+    static func title(for question: String) -> String {
+        question.split(whereSeparator: \.isNewline).first.map { String($0.prefix(80)) } ?? question
+    }
+
+    init(title: String, createdAt: Date) {
+        id = UUID()
+        self.title = title
+        self.createdAt = createdAt
+        askedAt = createdAt
+        exchangesData = Data()
+    }
+}
+
 enum Store {
-    static let schema = Schema([Workout.self, PlanItem.self, Session.self, SessionExercise.self, RestLength.self])
+    static let schema = Schema([Workout.self, PlanItem.self, Session.self, SessionExercise.self, RestLength.self, Chat.self])
 
     static func container(inMemory: Bool = false) throws -> ModelContainer {
         try ModelContainer(for: schema, configurations: ModelConfiguration(

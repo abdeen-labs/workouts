@@ -7,7 +7,7 @@ import ImageIO
 import Observation
 import UniformTypeIdentifiers
 
-/// The few things the user can set. The API key is not here: it lives in the Keychain.
+/// The few things the user can set. The API keys are not here: they live in the Keychain.
 @MainActor @Observable
 final class Settings {
     @ObservationIgnored private let defaults: UserDefaults
@@ -16,17 +16,20 @@ final class Settings {
     var units: UnitPreference { didSet { save(units, "units") } }
     var name: String { didSet { defaults.set(name, forKey: "name") } }
     var healthIsOn: Bool { didSet { defaults.set(healthIsOn, forKey: "healthIsOn") } }
+    /// Whether the Coach's provider gets the user's body weight. Off until they say so.
+    var sendsBodyWeight: Bool { didSet { defaults.set(sendsBodyWeight, forKey: "sendsBodyWeight") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
     let firstUse: DayKey
 
-    init(defaults: UserDefaults = .standard, today: DayKey, folder: URL = .applicationSupportDirectory) {
+    init(defaults: UserDefaults, today: DayKey, folder: URL) {
         self.defaults = defaults
         photoFile = folder.appending(path: "profile.jpg")
         photo = (try? Data(contentsOf: photoFile)).flatMap { Self.image($0) }
         units = defaults.data(forKey: "units").flatMap { try? JSONDecoder().decode(UnitPreference.self, from: $0) } ?? .standard()
         name = defaults.string(forKey: "name") ?? ""
         healthIsOn = defaults.bool(forKey: "healthIsOn")
+        sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved
         } else {

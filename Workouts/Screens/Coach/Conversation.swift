@@ -189,8 +189,15 @@ struct AskField: View {
 struct Prose: View {
     let text: AttributedString
 
-    init(_ text: String) {
-        self.text = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    init(_ text: String) { self.text = Self.styled(text) }
+
+    private static func styled(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+
+    /// The words alone, in one paragraph.
+    static func plain(_ text: String) -> String {
+        String(styled(text).characters).split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
     var body: some View {

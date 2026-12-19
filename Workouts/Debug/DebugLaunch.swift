@@ -177,7 +177,7 @@ struct DemoCoach: CoachService {
             ("A four day split", [("Can you fit my training into four days?", "Yes. Upper, lower, rest, upper, lower covers everything you do now.")]),
         ]
         return talks.prefix(count).enumerated().map { index, talk in
-            let chat = Chat(title: talk.0, createdAt: Date() - Double(index) * 30 * 3600)
+            let chat = Chat(title: talk.0, createdAt: Date() - [0, 26, 75, 100, 820][index] * 3600)
             chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: model) }
             return chat
         }

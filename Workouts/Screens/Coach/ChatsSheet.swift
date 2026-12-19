@@ -10,12 +10,14 @@ struct ChatsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let coach = app.coach
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                Text("Chats").type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
-                ForEach(app.coach.chats) { chat in
-                    ChatRow(chat: chat, title: chat.title, day: DayKey(chat.askedAt)) {
-                        app.coach.current = chat.id
+            LazyVStack(alignment: .leading, spacing: 10) {
+                Text("Chats").type(22, .semibold, em: -0.01).padding(.top, 18).accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 6)
+                ForEach(coach.chats) { chat in
+                    ChatCard(chat: chat, title: chat.title, excerpt: excerpt(of: chat), askedAt: chat.askedAt, isOpen: chat.id == coach.current) {
+                        coach.current = chat.id
                         dismiss()
                     }
                 }
@@ -26,25 +28,50 @@ struct ChatsSheet: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .sheetStyle([.fraction(0.7), .large])
-        .onChange(of: app.coach.chats.isEmpty) { if app.coach.chats.isEmpty { dismiss() } }
+        .onChange(of: coach.chats.isEmpty) { if coach.chats.isEmpty { dismiss() } }
+    }
+
+    /// What the Coach said last, also while it is still saying it.
+    private func excerpt(of chat: Chat) -> String {
+        if let arriving = app.coach.arriving[chat.id] { return arriving.text.isEmpty ? String(localized: "Thinking…") : Prose.plain(arriving.text) }
+        guard let last = chat.exchanges.last else { return "" }
+        return last.answer.isEmpty ? last.problem ?? "" : Prose.plain(last.answer)
     }
 }
 
-private struct ChatRow: View {
+private struct ChatCard: View {
     let chat: Chat
-    /// Copied, so a row on its way out does not read a deleted chat.
+    /// Copied like the rest, so a card on its way out does not read a deleted chat.
     let title: String
-    let day: DayKey
+    let excerpt: String
+    let askedAt: Date
+    let isOpen: Bool
     let open: () -> Void
     @Environment(AppModel.self) private var app
     @State private var renaming: ChatTask?
     @State private var deleting: ChatTask?
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        // The open chat is white, like the selected day.
+        let quiet = isOpen ? Palette.background.opacity(0.65) : Palette.secondary
         Button(action: open) {
-            SheetRow(title: title, detail: day.days(until: app.today) < 2 ? Format.relativeDay(day, today: app.today) : Format.dayAndMonth(day))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(title).type(18, .semibold, em: -0.01).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(Format.moment(askedAt, today: app.today)).type(13, digits: true).foregroundStyle(quiet)
+                }
+                if !excerpt.isEmpty { Text(excerpt).type(15, digits: true).lineSpacing(3).lineLimit(2).foregroundStyle(quiet) }
+            }
+            .foregroundStyle(isOpen ? Palette.background : Palette.primary)
+            .multilineTextAlignment(.leading)
+            .padding(18)
+            .background(isOpen ? Palette.primary : Palette.control, in: shape)
+            .contentShape(shape)
+            .contentShape(.contextMenuPreview, shape)
         }
         .buttonStyle(.quiet)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
         .contextMenu {
             Button("Rename", systemImage: "pencil") { renaming = ChatTask(chat) }
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = ChatTask(chat) }

@@ -124,6 +124,16 @@ enum Format {
         }
     }
 
+    /// Today, Yesterday, "Thu" within the last week, then "6 Dec".
+    static func moment(_ date: Date, today: DayKey) -> String {
+        let day = DayKey(date)
+        return switch day.days(until: today) {
+        case ...1: relativeDay(day, today: today)
+        case 2...6: day.date().formatted(.dateTime.weekday(.abbreviated))
+        default: dayAndMonth(day)
+        }
+    }
+
     /// "Friday" within the last week, then "6 Dec".
     static func lastDone(_ day: DayKey, today: DayKey) -> String {
         switch day.days(until: today) {

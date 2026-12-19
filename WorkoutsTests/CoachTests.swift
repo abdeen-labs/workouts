@@ -594,6 +594,22 @@ private final class FakeService: CoachService, @unchecked Sendable {
     }
 }
 
+@MainActor @Suite struct ChatListTests {
+    @Test func aChatSaysWhenItWasLastUsed() {
+        let today = day("2026-12-19")
+        func text(_ date: String) -> String { Format.moment(at(date, 23, 59), today: today) }
+        #expect(text("2026-12-19") == "Today")
+        #expect(text("2026-12-18") == "Yesterday")
+        #expect(text("2026-12-17") == day("2026-12-17").date().formatted(.dateTime.weekday(.abbreviated)))
+        #expect(text("2026-12-13") == day("2026-12-13").date().formatted(.dateTime.weekday(.abbreviated)))
+        #expect(text("2026-12-12") == Format.dayAndMonth(day("2026-12-12")))
+    }
+
+    @Test func theExcerptIsOneParagraphWithoutMarkdown() {
+        #expect(Prose.plain("Try **65** next.\n\nThen *rest*.") == "Try 65 next. Then rest.")
+    }
+}
+
 @MainActor @Suite struct SettingsRouteTests {
     @Test func savingAKeyLeadsToTheModels() {
         func after(_ path: [SettingsPage], startsAtModels: Bool = false) -> [SettingsPage] {

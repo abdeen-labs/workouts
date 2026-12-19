@@ -46,6 +46,8 @@ These win over convenience. If one seems wrong, ask.
 
 - Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
 - Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
+- Red is for the button behind a swipe, `swipeToDelete`, which every list uses. What cannot be brought back asks there too, not in a
+  pop-up.
 - No chips, no gradients, no cards inside cards. Touch targets are at least 44 points, and every control has a VoiceOver
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.

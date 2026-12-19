@@ -16,7 +16,9 @@ struct ExerciseListSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(engine.session.name).type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
-                ReorderList(items: engine.exercises, handleLeads: true) { engine.move(from: $0, to: $1) } name: { name($0) } row: { exercise in
+                ReorderList(items: engine.exercises, handleLeads: true, move: { engine.move(from: $0, to: $1) },
+                            delete: engine.exercises.count > 1 ? { exercise in withAnimation(.snappy) { engine.remove(exercise) } } : nil,
+                            name: { name($0) }) { exercise in
                     row(exercise)
                 }
                 Button { isPicking = true } label: {
@@ -55,6 +57,5 @@ struct ExerciseListSheet: View {
             .frame(minHeight: 60)
         }
         .buttonStyle(.quiet)
-        .swipeToDelete("Remove exercise") { withAnimation(.snappy) { engine.remove(exercise) } }
     }
 }

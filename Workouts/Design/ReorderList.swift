@@ -10,6 +10,8 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var handleLeads = false
     let move: (_ from: Int, _ to: Int) -> Void
+    /// Nil when the items have to stay.
+    let delete: ((Item) -> Void)?
     let name: (Item) -> String
     @ViewBuilder let row: (Item) -> Row
 
@@ -27,6 +29,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
                     row(item)
                     if !handleLeads { handle(item, index) }
                 }
+                .swipeToDelete("Remove", isEnabled: delete != nil) { delete?(item) }
                 .hairline()
                 .background(dragged == item.id ? Palette.control : .clear)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[item.id] = $0 }

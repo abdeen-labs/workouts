@@ -59,6 +59,8 @@ struct BuilderView: View {
                     }
                     ReorderList(items: entries) { from, to in
                         entries.insert(entries.remove(at: from), at: to)
+                    } delete: { entry in
+                        withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
                     } name: { $0.exercise.name } row: { entry in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.exercise.name).type(16, .medium)
@@ -67,7 +69,6 @@ struct BuilderView: View {
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                         .contentShape(.rect)
-                        .swipeToDelete("Remove") { withAnimation { entries.removeAll { $0.id == entry.id } } }
                     }
                     Button { isPicking = true } label: {
                         HStack(spacing: 10) { Icon("plus", size: 14).frame(width: 20); Text("Add exercise").type(16, .medium) }

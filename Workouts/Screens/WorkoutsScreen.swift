@@ -60,12 +60,12 @@ private struct WorkoutCard: View {
     let status: String?
     let exercises: [Exercise]
     let edit: () -> Void
-    /// Kept by the card, so the question points at it.
-    @State private var deleting: DoomedWorkout?
+    @State private var isDeleting = false
     @Environment(AppModel.self) private var app
 
     @Environment(\.dynamicTypeSize) private var textSize
 
+    private static let radius: CGFloat = 24
     private static let height: CGFloat = 188
     private static let figure: CGFloat = 132
 
@@ -73,7 +73,7 @@ private struct WorkoutCard: View {
         // The largest text needs the whole width.
         let hasFigure = app.media.bodyMap != nil && !textSize.isAccessibilitySize
         let isLegs = BodyMap.crop(MuscleLight.intensities(for: exercises), closeUp: true) == .lower
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         Button(action: edit) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(name).type(22, .semibold, em: -0.01).lineLimit(2)
@@ -103,8 +103,7 @@ private struct WorkoutCard: View {
             .contentShape(shape)
         }
         .buttonStyle(.quiet)
-        .swipeToDelete("Delete workout", asksFirst: true) { deleting = DoomedWorkout(workout) }
-        .confirmsDeletion(of: $deleting)
+        .swipeToDelete("Delete workout", radius: Self.radius, isAsking: $isDeleting) { withAnimation(.snappy) { app.library.delete(workout) } }
     }
 }
 
@@ -135,9 +134,9 @@ private struct DeletionQuestion: ViewModifier {
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete \(doomed?.name ?? "")?", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } },
-                                   titleVisibility: .visible, presenting: doomed) { doomed in
-            Button("Delete workout", role: .destructive) {
+        content.alert("Delete \(doomed?.name ?? "")?", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, presenting: doomed) { doomed in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
                 withAnimation(.snappy) { app.library.delete(doomed.workout) }
                 then()
             }

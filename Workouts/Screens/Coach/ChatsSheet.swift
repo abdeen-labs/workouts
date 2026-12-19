@@ -49,10 +49,12 @@ private struct ChatCard: View {
     let open: () -> Void
     @Environment(AppModel.self) private var app
     @State private var renaming: ChatTask?
-    @State private var deleting: ChatTask?
+    @State private var isDeleting = false
+
+    private static let radius: CGFloat = 22
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         // The open chat is white, like the selected day.
         let quiet = isOpen ? Palette.background.opacity(0.65) : Palette.secondary
         Button(action: open) {
@@ -74,11 +76,10 @@ private struct ChatCard: View {
         .accessibilityAddTraits(isOpen ? .isSelected : [])
         .contextMenu {
             Button("Rename", systemImage: "pencil") { renaming = ChatTask(chat) }
-            Button("Delete", systemImage: "trash", role: .destructive) { deleting = ChatTask(chat) }
+            Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }
         }
-        .swipeToDelete("Delete chat", asksFirst: true) { deleting = ChatTask(chat) }
+        .swipeToDelete("Delete chat", radius: Self.radius, isAsking: $isDeleting) { withAnimation(.snappy) { app.coach.delete(chat) } }
         .renames($renaming)
-        .deletes($deleting)
     }
 }
 
@@ -117,9 +118,9 @@ private struct DeleteQuestion: ViewModifier {
     @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
-        content.confirmationDialog("Delete this chat?", isPresented: Binding { task != nil } set: { if !$0 { task = nil } },
-                                   titleVisibility: .visible, presenting: task) { task in
-            Button("Delete chat", role: .destructive) { withAnimation(.snappy) { app.coach.delete(task.chat) } }
+        content.alert("Delete this chat?", isPresented: Binding { task != nil } set: { if !$0 { task = nil } }, presenting: task) { task in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { withAnimation(.snappy) { app.coach.delete(task.chat) } }
         } message: { Text($0.title) }
     }
 }

@@ -38,8 +38,9 @@ struct ExercisePage: View {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         SetRowView(number: index + 1, row: row, grey: index < grey.count ? grey[index] : SetValues(),
                                    exercise: exercise, fields: fields, controller: controller)
-                            .padding(.horizontal, Metric.margin)
                             .swipeToDelete("Delete set") { withAnimation(.snappy) { controller.deleteRow(row.id, of: exercise) } }
+                            .hairline()
+                            .padding(.horizontal, Metric.margin)
                             .id(row.id)
                     }
                     if let note = lastTimeNote(rows) {
@@ -200,7 +201,6 @@ private struct SetRowView: View {
             }
         }
         .padding(.vertical, 6)
-        .hairline()
         .background(Palette.background)
     }
 

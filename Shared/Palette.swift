@@ -20,6 +20,8 @@ enum Palette {
     static let placeholder = Color(hex: 0x77766F)
     /// Only for what the user did or is doing.
     static let accent = Color(hex: 0xFF6A2B)
+    /// Only for the button that deletes.
+    static let destructive = Color(hex: 0xD63A3F)
     static let control = Color(hex: 0x232326)
     static let key = Color(hex: 0x2A2A2D)
     static let upcoming = Color(hex: 0x2E2E31)

@@ -10,6 +10,15 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/huggingface/AnyLanguageModel.git",
+      "version": {
+        "up-to-next-major-version": "1.5.1",
+      },
+    },
+  ],
   "files": [
     { "path": "README.md" },
     { "kind": "folder", "path": "Workouts", "target-membership": [ "Workouts" ] },
@@ -34,9 +43,6 @@
         { "path": "<PRODUCTS>/WorkoutsTests.xctest", "id": "AB000000000000000000000F", "type": "wrapper.cfbundle" },
       ],
     },
-  ],
-  "packages": [
-    { "kind": "remote", "repository": "https://github.com/huggingface/AnyLanguageModel.git", "version": { "up-to-next-major-version": "1.5.1" } },
   ],
   "targets": [
     {
@@ -66,7 +72,11 @@
         },
       ],
       "package-product-members": [
-        { "package": "AnyLanguageModel", "product-name": "AnyLanguageModel", "build-phase": { "build-phase": "frameworks" } },
+        {
+          "package": "AnyLanguageModel",
+          "product-name": "AnyLanguageModel",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",

@@ -185,9 +185,15 @@ final class Chat {
 enum Store {
     static let schema = Schema([Workout.self, PlanItem.self, Session.self, SessionExercise.self, RestLength.self, Chat.self])
 
+    /// The user's log, in a file of its own: Application Support/Workouts.store. Version 1.4 kept its workouts in
+    /// SwiftData's `default.store`, with other models under the same names. Opening that file fails or empties it, so it
+    /// is left alone.
+    static func configuration(inMemory: Bool = false) -> ModelConfiguration {
+        ModelConfiguration(inMemory ? nil : "Workouts", schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+    }
+
     static func container(inMemory: Bool = false) throws -> ModelContainer {
-        try ModelContainer(for: schema, configurations: ModelConfiguration(
-            schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+        try ModelContainer(for: schema, configurations: configuration(inMemory: inMemory))
     }
 
     static func container(at file: URL) throws -> ModelContainer {

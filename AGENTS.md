@@ -69,6 +69,8 @@ Tests and demos run inside the real app, with the same container and the same Ke
 - `AppModel`, `Settings` and `KeyStore` take their storage as arguments and have no defaults. Keep it that way.
 - In tests, use `World` and `World.app()`. Never use `KeyStore.app`.
 - `Coach.init` removes the keys of providers that its settings do not list. With the wrong settings, that deletes real keys.
+- The log is in `Workouts.store`. A `default.store` next to it is the log of version 1.4 from the App Store, which a later
+  version will import. Never open, move or delete it.
 
 ## Looking at a screen
 

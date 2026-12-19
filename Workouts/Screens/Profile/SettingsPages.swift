@@ -7,6 +7,9 @@ import SwiftUI
 /// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
     case units, health, coach, provider, key(CoachProvider), model, sources, license(String)
+    #if DEBUG
+    case samples
+    #endif
 }
 
 @MainActor @Observable
@@ -54,6 +57,9 @@ struct SettingsStack<Root: View>: View {
                             case .model: ModelPage()
                             case .sources: SourcesPage()
                             case .license(let name): LicensePage(name: name)
+                            #if DEBUG
+                            case .samples: SampleDataPage()
+                            #endif
                             }
                         }
                         .swipeBack()

@@ -16,18 +16,18 @@ final class Coach {
     }
 
     /// The providers with a key in the Keychain.
-    private(set) var providers: [CoachProvider] { didSet { defaults.set(providers.map(\.rawValue), forKey: "coachKeys") } }
+    private(set) var providers: [CoachProvider] { didSet { setup.set(providers.map(\.rawValue), forKey: "coachKeys") } }
     /// The model that answers next, from any of them.
     private(set) var choice: ModelChoice? {
         didSet {
-            defaults.set(choice?.provider.rawValue, forKey: "coachProvider")
-            save(choice?.model, "coachModel")
+            setup.set(choice?.provider.rawValue, forKey: "coachProvider")
+            Self.save(choice?.model, "coachModel", setup)
         }
     }
     /// What each provider said it offers, since the app was opened.
     private(set) var lists: [CoachProvider: [CoachModel]] = [:]
 
-    private(set) var review: SavedReview? { didSet { save(review, "coachReview") } }
+    private(set) var review: SavedReview? { didSet { Self.save(review, "coachReview", defaults) } }
     private(set) var isWriting = false
     private(set) var reviewError: String?
 
@@ -41,25 +41,29 @@ final class Coach {
     @ObservationIgnored private var answering: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private let service: any CoachService
     @ObservationIgnored private let keys: KeyStore
+    /// Which keys there are and which model was chosen. Kept with the keys, apart from what belongs to the log.
+    @ObservationIgnored private let setup: UserDefaults
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let bodyMass: () async -> BodyMass?
 
-    init(service: any CoachService, keys: KeyStore, defaults: UserDefaults, library: Library, settings: Settings,
+    init(service: any CoachService, keys: KeyStore, setup: UserDefaults? = nil, defaults: UserDefaults, library: Library, settings: Settings,
          bodyMass: @escaping () async -> BodyMass? = { nil }) {
         self.service = service
         self.keys = keys
+        let setup = setup ?? defaults
+        self.setup = setup
         self.defaults = defaults
         self.library = library
         self.settings = settings
         self.bodyMass = bodyMass
-        let chosen = defaults.string(forKey: "coachProvider").flatMap(CoachProvider.init)
+        let chosen = setup.string(forKey: "coachProvider").flatMap(CoachProvider.init)
         // Before there could be several keys, the chosen provider was the one with a key.
-        let known = defaults.stringArray(forKey: "coachKeys")?.compactMap(CoachProvider.init) ?? [chosen].compactMap { $0 }
+        let known = setup.stringArray(forKey: "coachKeys")?.compactMap(CoachProvider.init) ?? [chosen].compactMap { $0 }
         // A backup restored to another iPhone brings the settings without the keys.
         providers = known.filter { !keys.lacks($0) }
-        if let chosen, providers.contains(chosen), let model: CoachModel = Self.load("coachModel", defaults) {
+        if let chosen, providers.contains(chosen), let model: CoachModel = Self.load("coachModel", setup) {
             choice = ModelChoice(provider: chosen, model: model)
         }
         review = Self.load("coachReview", defaults)
@@ -245,7 +249,7 @@ final class Coach {
         var errorDescription: String? { String(localized: "The API key could not be read from the Keychain. Add it again in Profile.") }
     }
 
-    private func save(_ value: (some Encodable)?, _ key: String) {
+    private static func save(_ value: (some Encodable)?, _ key: String, _ defaults: UserDefaults) {
         if let value { defaults.set(try? JSONEncoder().encode(value), forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 

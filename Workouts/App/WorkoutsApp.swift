@@ -37,15 +37,37 @@ struct WorkoutsApp: App {
             }
             .preferredColorScheme(.dark)
             .tint(Palette.primary)
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: SampleData.chosen)) { _ in reopen() }
+            #endif
         }
         .onChange(of: phase) { if phase == .active { app?.refreshDay() } }
     }
+
+    #if DEBUG
+    /// Shows the log that was just picked in Profile.
+    private func reopen() {
+        // A sheet would stay up without the screen it came from.
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let root = windows.first?.rootViewController else { return }
+        root.dismiss(animated: true) {
+            if let app { SampleData.retired.append(app) }
+            app = nil
+            Task {
+                do { app = try Self.open() } catch { failure = error.localizedDescription }
+            }
+        }
+    }
+    #endif
 
     private static func open() throws -> AppModel? {
         // Unit tests bring their own data.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return nil }
         #if DEBUG
-        if let demo = try DebugLaunch.model() { return demo }
+        if let demo = try DebugLaunch.model() ?? SampleData.model() {
+            demo.answerLiveActivity()
+            return demo
+        }
         #endif
         let app = AppModel(container: try Store.container(), catalog: try Catalog.bundled(), defaults: .standard, presence: WorkoutPresence(),
                            health: HealthWriter(), keys: .app, folder: .applicationSupportDirectory)

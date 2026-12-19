@@ -45,7 +45,7 @@ final class AppModel {
 
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
          presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
-         keys: KeyStore, bodyMass: (() async -> BodyMass?)? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
+         keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
@@ -55,7 +55,7 @@ final class AppModel {
         self.today = today
         settings = Settings(defaults: defaults, today: today, folder: folder)
         library = Library(context: container.mainContext, catalog: catalog, firstUse: settings.firstUse, now: now)
-        self.coach = Coach(service: coach, keys: keys, defaults: defaults, library: library, settings: settings,
+        self.coach = Coach(service: coach, keys: keys, setup: coachSetup, defaults: defaults, library: library, settings: settings,
                            bodyMass: bodyMass ?? { await health?.bodyMass() })
         if let session = library.active { engine = SessionEngine(session: session, library: library, units: settings.units) }
         if let engine { follow(engine) } else { presence?.clear() }

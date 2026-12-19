@@ -182,6 +182,10 @@ enum Store {
         try ModelContainer(for: schema, configurations: ModelConfiguration(
             schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
     }
+
+    static func container(at file: URL) throws -> ModelContainer {
+        try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: file, cloudKitDatabase: .none))
+    }
 }
 
 extension LoggedSession {

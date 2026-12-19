@@ -52,6 +52,10 @@ struct ProfileSheet: View {
                 }
                 .buttonStyle(.quiet)
                 row("Source and licenses", nil, .sources)
+                #if DEBUG
+                Button { route.path.append(.samples) } label: { SheetRow(title: "Sample data") { RowValue(value: SampleData.current?.title ?? "Off") } }
+                    .buttonStyle(.quiet)
+                #endif
             }
             .padding(.horizontal, Metric.margin)
             .padding(.bottom, 24)

@@ -42,7 +42,6 @@ enum DebugLaunch {
                            health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
                            bodyMass: { weight.map { BodyMass(kg: $0, day: today.adding(-3)) } },
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
-        app.answerLiveActivity()
         // "+1" or "~2": a leading minus would read as another argument.
         if let days = UserDefaults.standard.string(forKey: "day").flatMap({ Int($0.replacingOccurrences(of: "~", with: "-")) }) { app.selectedDay = today.adding(days) }
         for name in UserDefaults.standard.string(forKey: "also")?.split(separator: ",") ?? [] {
@@ -164,7 +163,7 @@ struct DemoCoach: CoachService {
     }
 
     /// Newest first.
-    @MainActor static func chats(_ count: Int) -> [Chat] {
+    @MainActor static func chats(_ count: Int, model: String = "Anthropic Large") -> [Chat] {
         let talks: [(String, [(String, String)])] = [
             ("Is my incline press stalling?", [
                 ("Is my incline press stalling?", "Not yet. You went from 60 × 9 to 60 × 10 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
@@ -177,7 +176,7 @@ struct DemoCoach: CoachService {
         ]
         return talks.prefix(count).enumerated().map { index, talk in
             let chat = Chat(title: talk.0, createdAt: Date() - Double(index) * 30 * 3600)
-            chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: "Anthropic Large") }
+            chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: model) }
             return chat
         }
     }
@@ -213,7 +212,7 @@ struct DemoCoach: CoachService {
     }
 }
 
-/// `-page units|health|coach|provider|key|model|sources` opens Profile on that page. `-open chat|chats` opens that page of
+/// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat|chats` opens that page of
 /// the Coach tab.
 @MainActor
 enum DebugPages {
@@ -234,6 +233,7 @@ enum DebugPages {
         case "key": [.provider, .key(.anthropic)]
         case "model": [.coach, .model]
         case "sources": [.sources]
+        case "samples": [.samples]
         default: nil
         }
     }
@@ -321,6 +321,21 @@ struct Seed {
         for (recent, entry) in days.enumerated() { log(entry.workout, on: entry.day, recent: recent, progress: 1 - Double(recent) / Double(total)) }
         context.insert(PlanItem(day: today, workout: upper, createdAt: Calendar.current.startOfDay(for: today.date())))
         try? context.save()
+    }
+
+    /// Someone who started six days ago.
+    func fillWeek() {
+        let created = today.adding(-6).date()
+        let upper = Workout(name: "Upper Body", exerciseIDs: Self.upper, createdAt: created)
+        let lower = Workout(name: "Lower Body", exerciseIDs: Self.lower.filter { catalog[$0] != nil }, createdAt: created + 1)
+        [upper, lower].forEach(context.insert)
+        log(upper, on: today.adding(-6), recent: 40, progress: 0.1)
+        rest(today.adding(-5))
+        log(lower, on: today.adding(-4), recent: 40, progress: 0.1)
+        rest(today.adding(-3))
+        log(upper, on: today.adding(-2), recent: 40, progress: 0.4)
+        rest(today.adding(-1))
+        context.insert(PlanItem(day: today, workout: lower, createdAt: Calendar.current.startOfDay(for: today.date())))
     }
 
     private func rest(_ day: DayKey) { context.insert(PlanItem(day: day, workout: nil, createdAt: day.date())) }

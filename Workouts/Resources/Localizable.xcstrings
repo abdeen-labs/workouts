@@ -4,6 +4,19 @@
     "%@" : {
 
     },
+    "%@ · last time %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · last time %2$@"
+          }
+        }
+      }
+    },
+    "%@ · not completed" : {
+
+    },
     "%@ API key" : {
 
     },
@@ -37,19 +50,6 @@
           }
         }
       }
-    },
-    "%@ · last time %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · last time %2$@"
-          }
-        }
-      }
-    },
-    "%@ · not completed" : {
-
     },
     "%@, %@" : {
       "localizations" : {
@@ -262,6 +262,9 @@
           }
         }
       }
+    },
+    "© Abdeen Industries · Mozilla Public License 2.0" : {
+
     },
     "15 seconds less" : {
 
@@ -740,6 +743,9 @@
     "Name" : {
 
     },
+    "New best" : {
+
+    },
     "New bests" : {
 
     },
@@ -894,7 +900,13 @@
     "Replace" : {
 
     },
+    "reps" : {
+
+    },
     "Reps" : {
+
+    },
+    "reps each side" : {
 
     },
     "Reps each side" : {
@@ -985,22 +997,22 @@
     "Segment %lld" : {
 
     },
-    "Segment %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Segment %1$lld of %2$lld"
-          }
-        }
-      }
-    },
     "Segment %lld · was %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Segment %1$lld · was %2$@"
+          }
+        }
+      }
+    },
+    "Segment %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Segment %1$lld of %2$lld"
           }
         }
       }
@@ -1014,33 +1026,23 @@
     "Serratus" : {
 
     },
-    "Session" : {
+    "session" : {
 
     },
-    "session" : {
+    "Session" : {
 
     },
     "sessions" : {
 
     },
-    "Set" : {
+    "set" : {
 
     },
-    "set" : {
+    "Set" : {
 
     },
     "Set %lld" : {
 
-    },
-    "Set %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Set %1$lld of %2$lld"
-          }
-        }
-      }
     },
     "Set %lld · was %@" : {
       "localizations" : {
@@ -1048,6 +1050,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Set %1$lld · was %2$@"
+          }
+        }
+      }
+    },
+    "Set %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set %1$lld of %2$lld"
           }
         }
       }
@@ -1124,10 +1136,10 @@
     "This will also remove it from any scheduled days. Your past workout history won't be affected." : {
 
     },
-    "Time" : {
+    "time" : {
 
     },
-    "time" : {
+    "Time" : {
 
     },
     "Time each side" : {
@@ -1181,10 +1193,10 @@
     "Workout name" : {
 
     },
-    "Workouts" : {
+    "workouts" : {
 
     },
-    "workouts" : {
+    "Workouts" : {
 
     },
     "Workouts export" : {
@@ -1206,9 +1218,6 @@
 
     },
     "Your saved chats won't be deleted." : {
-
-    },
-    "© Abdeen Industries · Mozilla Public License 2.0" : {
 
     }
   },

@@ -62,6 +62,12 @@ enum Format {
         }
     }
 
+    /// "0.50 mi", "100 ft".
+    static func distance(_ values: SetValues) -> String? {
+        guard let text = field(.distance, values, kind: .cardio), let unit = values.distanceUnit else { return nil }
+        return "\(text) \(Format.unit(unit))"
+    }
+
     /// "60 × 9", "+25 × 5", "9", "0:50", "0.50 mi", "60 × 100 ft". The unit of a weight is named only when it is not
     /// the one in use, since the column or caption already says it.
     static func set(_ values: SetValues, kind: ExerciseKind, units: UnitPreference) -> String {
@@ -69,10 +75,6 @@ enum Format {
             let text = field(.weight, values, kind: kind) ?? "0"
             guard let unit = values.weightUnit, unit != units.weight, values.weight != 0 else { return text }
             return "\(text) \(unit.rawValue)"
-        }
-        func distance() -> String? {
-            guard let text = field(.distance, values, kind: kind), let unit = values.distanceUnit else { return nil }
-            return "\(text) \(Format.unit(unit))"
         }
         switch kind {
         case .weighted: return "\(weight()) × \(values.reps ?? 0)"
@@ -83,8 +85,8 @@ enum Format {
         case .hold:
             let time = clock(values.seconds ?? 0)
             return values.weight == nil ? time : "\(weight()) × \(time)"
-        case .cardio: return [clock(values.seconds ?? 0), distance()].compactMap { $0 }.joined(separator: ", ")
-        case .carry: return "\(weight()) × \(distance() ?? "0")"
+        case .cardio: return [clock(values.seconds ?? 0), distance(values)].compactMap { $0 }.joined(separator: ", ")
+        case .carry: return "\(weight()) × \(distance(values) ?? "0")"
         }
     }
 

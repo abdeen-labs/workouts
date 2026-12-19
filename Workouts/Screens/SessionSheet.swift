@@ -8,30 +8,103 @@ import SwiftUI
 struct SessionSheet: View {
     let id: UUID
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private static let figure: CGFloat = 124
 
     var body: some View {
         ScrollView {
             if let session = app.library.history[id] {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(session.name).type(22, .semibold, em: -0.01).padding(.top, 18).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "\(Format.longDay(session.day)) · \(Format.minutes(session.duration))")
-                        .type(15, digits: true).foregroundStyle(Palette.secondary).padding(.top, 4).padding(.bottom, 10)
+                let bests = Dictionary(app.library.history.bests(in: session).map { ($0.exerciseID, $0.headline) }) { first, _ in first }
+                VStack(alignment: .leading, spacing: 10) {
+                    header(session)
                     ForEach(session.exercises) { exercise in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID).type(16, .medium)
-                            Text(exercise.sets.map { Format.set($0.values, kind: exercise.kind, units: app.settings.units) }.joined(separator: "   "))
-                                .type(15, digits: true).foregroundStyle(Palette.secondary)
-                        }
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                        .hairline()
-                        .accessibilityElement(children: .combine)
+                        LoggedCard(exercise: exercise, name: app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID,
+                                   best: bests[exercise.exerciseID]?.values, units: app.settings.units)
                     }
                 }
                 .padding(.horizontal, Metric.margin)
                 .padding(.bottom, 24)
             }
         }
+        .scrollIndicators(.hidden)
         .sheetStyle([.fraction(0.7), .large])
+    }
+
+    private func header(_ session: LoggedSession) -> some View {
+        let exercises = session.exercises.compactMap { app.catalog[$0.exerciseID] }
+        let hasFigure = app.media.bodyMap != nil && !textSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(session.name).type(26, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
+            Text(Format.longDay(session.day)).type(15).foregroundStyle(Palette.secondary).padding(.top, 4)
+            Spacer(minLength: 20)
+            HStack(alignment: .top, spacing: 10) {
+                Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"), size: 22)
+                Stat(value: session.setCount.formatted(), label: session.setCount == 1 ? String(localized: "set") : String(localized: "sets"), size: 22)
+                Stat(value: Format.volume(Volume.kg(session), app.settings.units.weight),
+                     label: String(localized: "\(app.settings.units.weight.rawValue) lifted"), size: 22)
+            }
+        }
+        .padding(.vertical, 18)
+        .padding(.trailing, hasFigure ? Self.figure : 0)
+        .frame(minHeight: hasFigure ? 176 : nil)
+        .background(alignment: .bottomTrailing) {
+            // It stands on the first card.
+            if hasFigure { BodyMap(exercises: exercises, height: 168).frame(width: Self.figure).padding(.bottom, -10) }
+        }
+    }
+}
+
+/// An exercise and the sets that were entered. A set that beat everything before it is orange.
+private struct LoggedCard: View {
+    let exercise: LoggedExercise
+    let name: String
+    let best: SetValues?
+    let units: UnitPreference
+    /// Three sets side by side, fewer when the text is large.
+    @ScaledMetric(relativeTo: .title3) private var column: CGFloat = 84
+
+    var body: some View {
+        let bestSet = best.flatMap { best in exercise.sets.first { $0.values == best }?.id }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(name).type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
+                if let caption { Text(caption).type(13).foregroundStyle(Palette.secondary) }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
+                ForEach(exercise.sets) { set(of: $0.values, isBest: $0.id == bestSet) }
+            }
+        }
+        .padding(18)
+        .background(Palette.control, in: .rect(cornerRadius: 22, style: .continuous))
+        // A grid is not combined, so the sets are spoken from here.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text(exercise.sets.map { set in
+            let text = Format.set(set.values, kind: exercise.kind, units: units)
+            return set.id == bestSet ? "\(text), \(String(localized: "New best"))" : text
+        }.joined(separator: ", ")))
+    }
+
+    private func set(of values: SetValues, isBest: Bool) -> some View {
+        let distance = exercise.kind == .cardio ? Format.distance(values) : nil
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(distance == nil ? Format.set(values, kind: exercise.kind, units: units) : Format.clock(values.seconds ?? 0))
+                .type(20, .semibold, em: -0.01, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(isBest ? Palette.accent : Palette.primary)
+            if let distance { Text(distance).type(13, digits: true).foregroundStyle(isBest ? Palette.accent : Palette.secondary) }
+            if isBest { Text("New best").type(13).foregroundStyle(Palette.accent) }
+        }
+    }
+
+    /// What the numbers are, where they do not say it themselves.
+    private var caption: String? {
+        switch exercise.kind {
+        case .weighted:
+            let unit = units.weight.rawValue
+            return exercise.implements > 1 ? String(localized: "\(unit) each") : unit
+        case .bodyweight, .repsOnly: return exercise.isPerSide ? String(localized: "reps each side") : String(localized: "reps")
+        case .hold, .cardio, .carry: return nil
+        }
     }
 }

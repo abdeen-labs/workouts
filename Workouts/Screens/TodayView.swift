@@ -134,8 +134,8 @@ struct TodayView: View {
         switch card {
         case .add: nothingMore
         case .done(let session):
-            CardLayout(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, title: session.name,
-                       detail: "\(Format.exercises(session.exercises.count)) · \(Format.minutes(session.duration))") {
+            CardLayout(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, title: Text(session.name),
+                       detail: Text(verbatim: "\(Format.exercises(session.exercises.count)) · \(Format.minutes(session.duration))")) {
                 Button("View workout") { sheet = .session(session.id) }.buttonStyle(.wide(.outline))
             }
         case .plan(let item): plan(item)
@@ -149,7 +149,7 @@ struct TodayView: View {
             if item.isRest {
                 Message(title: "Rest day", detail: item.day < app.today ? nil : "Rest days count toward your streak.") { EmptyView() }
             } else {
-                CardLayout(exercises: item.exerciseIDs.compactMap { app.catalog[$0] }, title: item.name, detail: detail(item)) {
+                CardLayout(exercises: item.exerciseIDs.compactMap { app.catalog[$0] }, title: Text(item.name), detail: Text(detail(item))) {
                     if canStart { Button("Start") { app.start(item) }.buttonStyle(.wide) }
                 }
             }
@@ -184,30 +184,20 @@ struct TodayView: View {
     }
 }
 
-/// Two centered lines with a button at the bottom.
+/// Two centered lines under the figure, with nothing on it lit, and a button at the bottom.
 struct Message<Action: View>: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey?
     @ViewBuilder var action: Action
 
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                Text(title).type(22, .semibold, em: -0.01)
-                if let detail { Text(detail).type(15).foregroundStyle(Palette.secondary) }
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            action
-        }
-    }
+    var body: some View { CardLayout(exercises: [], title: Text(title), detail: detail.map { Text($0) }) { action } }
 }
 
 /// The body map, the workout's name and one line, with a button at the bottom.
 private struct CardLayout<Action: View>: View {
     let exercises: [Exercise]
-    let title: String
-    let detail: String
+    let title: Text
+    let detail: Text?
     @ViewBuilder var action: Action
 
     var body: some View {
@@ -224,10 +214,10 @@ private struct CardLayout<Action: View>: View {
 
     private func content(map: CGFloat) -> some View {
         VStack(spacing: 20) {
-            BodyMap(exercises: exercises, height: map)
+            BodyMap(exercises: exercises, height: map).accessibilityHidden(exercises.isEmpty)
             VStack(spacing: 6) {
-                Text(title).type(26, .semibold, em: -0.02).lineLimit(2)
-                Text(detail).type(15, digits: true).foregroundStyle(Palette.secondary)
+                title.type(26, .semibold, em: -0.02).lineLimit(2)
+                if let detail { detail.type(15, digits: true).foregroundStyle(Palette.secondary) }
             }
             .multilineTextAlignment(.center)
         }

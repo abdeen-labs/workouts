@@ -1,0 +1,2 @@
+// Copy to Config/Local.xcconfig and fill in your 10-character Apple team ID.
+DEVELOPMENT_TEAM = XXXXXXXXXX

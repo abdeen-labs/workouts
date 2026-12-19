@@ -1,0 +1,102 @@
+import Foundation
+import Testing
+@testable import Workouts
+
+@Suite struct CatalogTests {
+    @Test func everyExerciseLoads() {
+        #expect(catalog.exercises.count == 708)
+        #expect(Set(catalog.exercises.map(\.id)).count == 708)
+        #expect(catalog.exercises.allSatisfy { !$0.name.isEmpty && !$0.instructions.isEmpty && !$0.fields.isEmpty })
+    }
+
+    @Test func everyOverrideNamesARealExercise() throws {
+        struct File: Decodable { let overrides: [String: ExerciseOverride] }
+        let url = try #require(Bundle.main.url(forResource: "ExerciseOverrides", withExtension: "json"))
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        for id in file.overrides.keys { #expect(catalog[id] != nil, "\(id) is not in the dataset") }
+    }
+
+    @Test(arguments: [
+        ("incline-db-press", ExerciseKind.weighted), ("front-squat", .weighted), ("dumbbell-snatch", .weighted),
+        ("pull-up", .bodyweight), ("ring-dips", .bodyweight), ("box-jump", .bodyweight), ("weighted-pull-up", .bodyweight),
+        ("assisted-pull-ups", .bodyweight), ("glute-bridge", .bodyweight),
+        ("band-pull-apart", .repsOnly), ("banded-squat", .repsOnly), ("banded-push-up", .repsOnly), ("cat-cow", .repsOnly),
+        ("high-plank", .hold), ("bench-hamstring-stretch", .hold), ("barbell-zercher-hold", .hold), ("banded-calf-stretch", .hold),
+        ("incline-treadmill-walk", .cardio), ("rowing-machine", .cardio), ("running", .cardio),
+        ("dumbbell-farmers-walk", .carry), ("suitcase-carry", .carry), ("sandbag-carry", .carry),
+        ("burpees", .repsOnly), ("jumping-jacks", .repsOnly), ("high-knees", .hold), ("mountain-climbers", .hold), ("battle-ropes", .hold),
+    ])
+    func kinds(id: String, kind: ExerciseKind) { #expect(catalog[id]?.kind == kind) }
+
+    @Test func noCarryIsLeftAsAHold() {
+        for exercise in catalog.exercises where exercise.name.contains("Carry") || exercise.name.contains("Farmer") {
+            #expect(exercise.kind == .carry, "\(exercise.id)")
+        }
+    }
+
+    @Test func nothingWithoutAWeightIsWeighted() {
+        let unloaded: Set<String> = ["pull_up_bar", "rings", "stability_ball", "bosu_ball", "suspension_trainer", "ab_wheel", "flat_bench"]
+        for exercise in catalog.exercises where exercise.equipment == nil || unloaded.contains(exercise.equipment!) {
+            #expect(exercise.kind != .weighted, "\(exercise.id)")
+        }
+    }
+
+    @Test(arguments: [
+        ("incline-db-press", 2), ("single-arm-db-row", 1), ("db-goblet-squat", 1), ("goblet-squat", 1), ("kettlebell-swing", 1),
+        ("double-kettlebell-clean", 2), ("bulgarian-split-squat", 2), ("front-squat", 1), ("dumbbell-farmers-walk", 2),
+    ])
+    func implements(id: String, count: Int) { #expect(catalog[id]?.implements == count) }
+
+    @Test(arguments: [
+        ("incline-treadmill-walk", [SetField.time, .distance, .incline, .speed]),
+        ("stationary-bike", [.time, .distance, .level]), ("air-bike", [.time, .distance, .level]),
+        ("elliptical-trainer", [.time, .distance, .level]), ("stair-climber", [.time, .distance, .level]),
+        ("rowing-machine", [.time, .distance]), ("ski-erg", [.time, .distance]), ("running", [.time, .distance]),
+        ("high-plank", [.time]), ("barbell-zercher-hold", [.weight, .time]), ("pull-up", [.weight, .reps]),
+        ("dumbbell-farmers-walk", [.weight, .distance]), ("band-pull-apart", [.reps]),
+    ])
+    func fields(id: String, fields: [SetField]) { #expect(catalog[id]?.fields == fields) }
+
+    @Test func swapsStayInTheGroupAndPutSharedMusclesFirst() throws {
+        let press = try #require(catalog["incline-db-press"])
+        let swaps = catalog.swaps(for: press)
+        #expect(swaps.count == 5)
+        #expect(swaps.allSatisfy { $0.variationGroup == press.variationGroup && $0.id != press.id })
+        #expect(swaps.allSatisfy { $0.primaryMuscles.contains("pectoralis_major") })
+        #expect(swaps.prefix(3).contains { $0.id == "incline-bench-press" })
+
+        for exercise in catalog.exercises where exercise.variationGroup != nil {
+            let shares = catalog.swaps(for: exercise).map { !Set($0.primaryMuscles).isDisjoint(with: exercise.primaryMuscles) }
+            #expect(shares == shares.sorted { $0 && !$1 }, "\(exercise.id)")
+        }
+    }
+
+    @Test func swapsWithoutAGroupMatchMuscleAndMechanic() throws {
+        let row = try #require(catalog["kneeling-cable-row"])
+        #expect(row.variationGroup == nil)
+        let swaps = catalog.swaps(for: row)
+        #expect(!swaps.isEmpty && swaps.count <= 5)
+        #expect(swaps.allSatisfy { $0.mechanic == row.mechanic && !Set($0.primaryMuscles).isDisjoint(with: row.primaryMuscles) })
+    }
+
+    @Test func searchMatchesNamesInAnyWordOrder() {
+        #expect(catalog.search("press incline dumb").contains { $0.id == "incline-db-press" })
+        #expect(catalog.search("zzz").isEmpty)
+        #expect(catalog.search("", muscles: [.calves]).allSatisfy { !Set($0.primaryMuscles).isDisjoint(with: ["gastrocnemius", "soleus"]) })
+        #expect(catalog.search("", equipment: ["rower"]).map(\.id) == ["rowing-machine"])
+        #expect(catalog.search("", equipment: [Exercise.noEquipment]).allSatisfy { $0.equipment == nil })
+    }
+
+    @Test func everyMuscleSlugHasAName() {
+        for slug in Set(catalog.exercises.flatMap { $0.primaryMuscles + $0.secondaryMuscles }) {
+            #expect(MuscleGroup(slug: slug) != nil, "\(slug)")
+        }
+    }
+
+    @Test func primaryMusclesOutshineSecondaryAndCardioStaysDark() {
+        let walk = catalog["incline-treadmill-walk"]!, press = catalog["incline-db-press"]!
+        let both = MuscleLight.intensities(for: [walk, press])
+        #expect(both["pectoralis_major"] == 1 && both["anterior_deltoid"] == 0.45 && both["quadriceps"] == nil)
+        #expect(MuscleLight.intensities(for: [walk])["quadriceps"] == 1)
+    }
+}

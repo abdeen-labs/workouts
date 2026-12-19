@@ -1,0 +1,67 @@
+import Foundation
+
+struct LoggedExercise: Sendable, Identifiable, Equatable {
+    var id: UUID
+    var exerciseID: String
+    var kind: ExerciseKind
+    var implements: Int
+    var isPerSide: Bool
+    /// Entered sets only.
+    var sets: [SetRow]
+}
+
+struct LoggedSession: Sendable, Identifiable, Equatable {
+    var id: UUID
+    var workoutID: UUID?
+    var name: String
+    var day: DayKey
+    var start: Date
+    var end: Date
+    var exercises: [LoggedExercise]
+
+    var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+}
+
+/// Everything that was logged, oldest first.
+struct History: Sendable {
+    private(set) var sessions: [LoggedSession] = []
+    /// Indices into `sessions`, oldest first, for each exercise.
+    private var index: [String: [(session: Int, exercise: Int)]] = [:]
+
+    init(_ sessions: [LoggedSession] = []) {
+        self.sessions = sessions.sorted { $0.start < $1.start }
+        for (s, session) in self.sessions.enumerated() {
+            for (e, exercise) in session.exercises.enumerated() where !exercise.sets.isEmpty {
+                index[exercise.exerciseID, default: []].append((s, e))
+            }
+        }
+    }
+
+    subscript(id: UUID) -> LoggedSession? { sessions.first { $0.id == id } }
+
+    func sessions(on day: DayKey) -> [LoggedSession] { sessions.filter { $0.day == day } }
+
+    /// The exercise's entries, oldest first.
+    func entries(for exerciseID: String) -> [(session: LoggedSession, exercise: LoggedExercise)] {
+        (index[exerciseID] ?? []).map { (sessions[$0.session], sessions[$0.session].exercises[$0.exercise]) }
+    }
+
+    /// Last time's sets: the last session in which the user entered any for this exercise.
+    func lastSets(for exerciseID: String) -> [SetValues] {
+        guard let last = index[exerciseID]?.last else { return [] }
+        return sessions[last.session].exercises[last.exercise].sets.map(\.values)
+    }
+
+    /// Exercise ids, most recently done first.
+    var recentExerciseIDs: [String] {
+        index.map { ($0.key, $0.value.last!.session, $0.value.last!.exercise) }
+            .sorted { ($0.1, -$0.2) > ($1.1, -$1.2) }
+            .map(\.0)
+    }
+
+    func last(workoutID: UUID) -> LoggedSession? { sessions.last { $0.workoutID == workoutID } }
+
+    /// With one session left out, to compare it against everything before it.
+    func before(_ session: LoggedSession) -> History { History(sessions.filter { $0.start < session.start && $0.id != session.id }) }
+}

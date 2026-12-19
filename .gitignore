@@ -1,0 +1,13 @@
+# RepDB data and art: never committed. See scripts/fetch-data.sh.
+Vendor/
+
+# Your Apple team ID
+Config/Local.xcconfig
+
+# Xcode
+build/
+build-*.log
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store

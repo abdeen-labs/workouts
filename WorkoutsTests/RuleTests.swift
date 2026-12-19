@@ -1,0 +1,342 @@
+import Foundation
+import Testing
+@testable import Workouts
+
+@Suite struct DayTests {
+    @Test func weeksStartOnTheLocalesFirstDay() {
+        #expect(day("2026-12-19").week(calendar: calendar(firstWeekday: 2)).map(\.day) == [14, 15, 16, 17, 18, 19, 20])
+        #expect(day("2026-12-19").week(calendar: calendar(firstWeekday: 1)).map(\.day) == [13, 14, 15, 16, 17, 18, 19])
+    }
+
+    @Test func daysCrossMonthsAndClockChanges() {
+        let c = calendar()
+        #expect(day("2026-12-31").adding(1, calendar: c) == day("2027-01-01"))
+        #expect(day("2026-10-31").adding(2, calendar: c) == day("2026-11-02"))
+        #expect(day("2026-03-07").days(until: day("2026-03-09"), calendar: c) == 2)
+        #expect(DayKey(day("2026-03-01").date()) == day("2026-03-01"))
+    }
+}
+
+@Suite struct CountingTests {
+    @Test func eachKindCountsOnItsOwnTerms() {
+        #expect(weighted(60, 10).counts(as: .weighted))
+        #expect(!weighted(60, nil).counts(as: .weighted))
+        #expect(!weighted(nil, 10).counts(as: .weighted))
+        #expect(weighted(0, 10).counts(as: .weighted))
+        #expect(weighted(nil, 8).counts(as: .bodyweight))
+        #expect(!weighted(25, nil).counts(as: .bodyweight))
+        #expect(SetValues(reps: 12).counts(as: .repsOnly))
+        #expect(SetValues(seconds: 45).counts(as: .hold))
+        #expect(!weighted(50, nil).counts(as: .hold))
+        #expect(SetValues(seconds: 600).counts(as: .cardio))
+        #expect(!SetValues(distance: 1, distanceUnit: .mi).counts(as: .cardio))
+        #expect(SetValues(weight: 60, weightUnit: .lb, distance: 100, distanceUnit: .ft).counts(as: .carry))
+        #expect(!SetValues(weight: 60, weightUnit: .lb).counts(as: .carry))
+        #expect(!SetValues(distance: 100, distanceUnit: .ft).counts(as: .carry))
+    }
+
+    @Test func volumeCountsImplementsAndSidesAndNeverBodyweight() {
+        func pounds(_ id: String, _ sets: SetValues...) -> Double { (WeightUnit.lb.fromKg(Volume.kg(logged(id, sets))) * 100).rounded() / 100 }
+        #expect(pounds("front-squat", weighted(100, 5)) == 500)
+        #expect(pounds("incline-db-press", weighted(60, 10)) == 1200)
+        #expect(pounds("one-arm-kettlebell-row", weighted(35, 10)) == 700)
+        #expect(pounds("bulgarian-split-squat", weighted(30, 8)) == 960)
+        #expect(pounds("pull-up", weighted(nil, 9)) == 0)
+        #expect(pounds("pull-up", weighted(25, 5)) == 125)
+        #expect(pounds("pull-up", weighted(-40, 8)) == 0)
+        #expect(pounds("high-plank", SetValues(seconds: 60)) == 0)
+    }
+}
+
+@Suite struct GreyValueTests {
+    let last = [weighted(60, 10), weighted(60, 9), weighted(55, 8)]
+
+    @Test func rowsMatchLastTime() {
+        let rows = GreyValues.startingRows(last: last)
+        #expect(rows.count == 3)
+        #expect(rows.allSatisfy { $0.values.isEmpty })
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == last)
+    }
+
+    @Test func neverDoneStartsWithThreeEmptyRows() {
+        let rows = GreyValues.startingRows(last: [])
+        #expect(rows.count == 3)
+        #expect(GreyValues.placeholders(rows: rows, last: [], units: lb).allSatisfy { $0.isEmpty })
+    }
+
+    @Test func aChangedWeightCarriesDownAndAKeptOneDoesNot() {
+        var rows = GreyValues.startingRows(last: last)
+        rows[0].values = weighted(60, 10)
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb).map(\.weight) == [60, 60, 55])
+        rows[0].values = weighted(65, 8)
+        let grey = GreyValues.placeholders(rows: rows, last: last, units: lb)
+        #expect(grey.map(\.weight) == [60, 65, 65])
+        #expect(grey.map(\.reps) == [10, 9, 8])
+        rows[1].values = weighted(50, 8)
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb).map(\.weight) == [60, 65, 50])
+    }
+
+    @Test func addedRowsTakeTheWeightAbove() {
+        var rows = GreyValues.startingRows(last: last)
+        rows.append(SetRow())
+        let grey = GreyValues.placeholders(rows: rows, last: last, units: lb)
+        #expect(grey[3].weight == 55 && grey[3].reps == nil)
+    }
+
+    @Test func deletingARowLeavesTheOthersTheirOwnNumbers() {
+        var rows = GreyValues.startingRows(last: last)
+        rows.remove(at: 1)
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == [last[0], last[2]])
+    }
+
+    @Test func otherUnitsAreConvertedForShowOnly() {
+        let rows = GreyValues.startingRows(last: last)
+        let grey = GreyValues.placeholders(rows: rows, last: last, units: kg)
+        #expect(grey[0].weight == 27 && grey[0].weightUnit == .kg)
+        #expect(last[0].weight == 60 && last[0].weightUnit == .lb)
+        #expect(weighted(60, 10).shown(in: lb) == weighted(60, 10))
+    }
+}
+
+@Suite struct StreakTests {
+    func log(done: [String] = [], rest: [String] = [], planned: [String] = [], active: String? = nil, today: String = "2026-12-19",
+             first: String = "2026-12-01") -> DayLog {
+        DayLog(restDays: Set(rest.map(day)), plannedDays: Set(planned.map(day)), doneDays: Set(done.map(day)),
+               activeDay: active.map(day), firstDay: day(first), today: day(today))
+    }
+
+    @Test func workoutsAndRestDaysBothCount() {
+        let log = log(done: ["2026-12-15", "2026-12-17", "2026-12-18"], rest: ["2026-12-16"])
+        #expect(log.currentStreak() == 4)
+        #expect(log.bestStreak() == 4)
+    }
+
+    @Test func aMissResetsIt() {
+        let log = log(done: ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-18"])
+        #expect(log.currentStreak() == 1)
+        #expect(log.bestStreak() == 3)
+        #expect(log.status(day("2026-12-17")) == .missed)
+    }
+
+    @Test func todayDoesNotBreakItButAddsToIt() {
+        #expect(log(done: ["2026-12-18"]).currentStreak() == 1)
+        #expect(log(done: ["2026-12-18", "2026-12-19"]).currentStreak() == 2)
+        #expect(log(done: ["2026-12-18"], planned: ["2026-12-19"]).currentStreak() == 1)
+        #expect(log(done: ["2026-12-17"]).currentStreak() == 0)
+    }
+
+    @Test func aRestDayPlannedAheadDoesNotCountYet() {
+        let log = log(done: ["2026-12-19"], rest: ["2026-12-20", "2026-12-21"])
+        #expect(log.currentStreak() == 1 && log.bestStreak() == 1)
+    }
+
+    @Test func aWorkoutPlannedButNotDoneIsAMiss() {
+        #expect(log(planned: ["2026-12-18"]).status(day("2026-12-18")) == .missed)
+        #expect(log(planned: ["2026-12-19"]).status(day("2026-12-19")) == .planned)
+        #expect(log(planned: ["2026-12-25"]).status(day("2026-12-25")) == .planned)
+    }
+
+    @Test func aWorkoutRunningPastMidnightIsNotAMissWhileItRuns() {
+        let log = log(done: ["2026-12-17"], active: "2026-12-18")
+        #expect(log.status(day("2026-12-18")) == .inProgress)
+        #expect(log.currentStreak() == 1)
+    }
+
+    @Test func nothingBeforeFirstUseIsJudged() {
+        #expect(log(first: "2026-12-10").status(day("2026-12-09")) == .none)
+        #expect(log(first: "2026-12-10").status(day("2026-12-10")) == .missed)
+    }
+}
+
+@Suite struct RestTimerTests {
+    let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    @Test func readsFromTimestamps() {
+        var rest = RestTimer()
+        #expect(rest.length == 120 && rest.phase(at: start) == .idle)
+        rest.start(length: 120, for: nil, at: start)
+        #expect(rest.phase(at: start + 48) == .running && rest.remaining(at: start + 48) == 72)
+        #expect(abs(rest.fraction(at: start + 48) - 0.6) < 0.001)
+        #expect(rest.phase(at: start + 134) == .over && rest.overtime(at: start + 134) == 14)
+        #expect(rest.endsAt == start + 120)
+    }
+
+    @Test func pausesResumesRestartsAndClears() {
+        var rest = RestTimer()
+        rest.start(length: 120, for: nil, at: start)
+        rest.pause(at: start + 48)
+        #expect(rest.phase(at: start + 5000) == .paused && rest.remaining(at: start + 5000) == 72 && rest.endsAt == nil)
+        rest.resume(at: start + 5000)
+        #expect(rest.remaining(at: start + 5010) == 62)
+        rest.restart(at: start + 6000)
+        #expect(rest.remaining(at: start + 6000) == 120)
+        rest.clear()
+        #expect(rest.phase(at: start + 6001) == .idle && rest.length == 120)
+    }
+
+    @Test func survivesBeingStored() throws {
+        var rest = RestTimer()
+        rest.start(length: 90, for: UUID(), at: start)
+        let back = try JSONDecoder().decode(RestTimer.self, from: JSONEncoder().encode(rest))
+        #expect(back == rest && back.remaining(at: start + 30) == 60)
+    }
+
+    @Test func lengthStaysInRange() {
+        #expect(RestTimer.adjusted(120, by: 15) == 135)
+        #expect(RestTimer.adjusted(15, by: -15) == 15)
+    }
+}
+
+@Suite struct KeypadTests {
+    @Test func opensWithTheGreyValueAndTypingReplacesIt() {
+        var pad = Keypad(field: .weight, loaded: 60)
+        #expect(pad.value == 60 && pad.text == "60" && !pad.wasTyped)
+        pad.digit(6); pad.digit(5)
+        #expect(pad.value == 65 && pad.wasTyped)
+    }
+
+    @Test func stepKeysFollowTheUnit() {
+        var pounds = Keypad(field: .weight, loaded: 60, weightUnit: .lb)
+        pounds.stepBy(1)
+        #expect(pounds.value == 65)
+        var kilos = Keypad(field: .weight, loaded: 60, weightUnit: .kg)
+        kilos.stepBy(-1)
+        #expect(kilos.value == 57.5 && kilos.text == "57.5")
+        var empty = Keypad(field: .weight, loaded: 0)
+        empty.stepBy(-1)
+        #expect(empty.value == 0)
+    }
+
+    @Test func decimalsAndDelete() {
+        var pad = Keypad(field: .weight, loaded: nil)
+        #expect(pad.value == nil)
+        for d in [6, 2] { pad.digit(d) }
+        pad.decimal(); pad.digit(5); pad.decimal()
+        #expect(pad.value == 62.5)
+        pad.delete(); pad.delete()
+        #expect(pad.value == 62)
+        var reps = Keypad(field: .reps, loaded: 9)
+        reps.decimal()
+        #expect(reps.value == 9)
+        reps.delete()
+        #expect(reps.value == nil)
+    }
+
+    @Test func assistanceKeepsItsSign() {
+        var pad = Keypad(field: .weight, loaded: 0, allowsNegative: true)
+        #expect(pad.display == "BW")
+        pad.stepBy(-1)
+        #expect(pad.display == "−5")
+        pad.digit(4); pad.digit(0)
+        #expect(pad.value == -40 && pad.display == "−40")
+        var added = Keypad(field: .weight, loaded: 0, allowsNegative: true)
+        added.digit(2); added.digit(5)
+        #expect(added.value == 25 && added.display == "+25")
+    }
+
+    @Test func timeIsTypedLikeAClock() {
+        var pad = Keypad(field: .time, loaded: 50)
+        #expect(pad.display == "0:50" && pad.value == 50)
+        for d in [1, 3, 0] { pad.digit(d) }
+        #expect(pad.value == 90 && pad.display == "1:30")
+        #expect(Keypad(field: .time, loaded: 3723).value == 3723)
+    }
+}
+
+@Suite struct MeasureTests {
+    @Test func bestSetRanksByEstimatedMaxAndShowsTheSet() throws {
+        let best = try #require(Headline.of(logged("incline-db-press", [weighted(60, 10), weighted(65, 5), weighted(70, 1)])))
+        #expect(best.values == weighted(60, 10))
+        #expect(Format.headline(best) == "60 lb × 10")
+        #expect(abs(WeightUnit.lb.fromKg(best.score) - 80) < 0.001)
+    }
+
+    @Test func eachKindHasItsMeasure() {
+        #expect(Headline.of(logged("pull-up", [weighted(nil, 7), weighted(25, 9)])).map(Format.headline) == "9 reps")
+        #expect(Headline.of(logged("band-pull-apart", [SetValues(reps: 15)])).map(Format.headline) == "15 reps")
+        #expect(Headline.of(logged("high-plank", [SetValues(seconds: 45), SetValues(seconds: 60)])).map(Format.headline) == "1:00")
+        let walk = logged("incline-treadmill-walk", [SetValues(seconds: 900, distance: 0.5, distanceUnit: .mi), SetValues(seconds: 600, distance: 1.1, distanceUnit: .mi)])
+        #expect(Headline.of(walk).map(Format.headline) == "1.10 mi")
+        #expect(Headline.of(logged("incline-treadmill-walk", [SetValues(seconds: 900)])).map(Format.headline) == "15:00")
+    }
+
+    @Test func unitsCompareFairly() {
+        let history = History([session("2026-12-01", [logged("front-squat", [weighted(100, 5, .kg)])]),
+                               session("2026-12-05", [logged("front-squat", [weighted(200, 5, .lb)])])])
+        #expect(history.best(for: "front-squat").map(Format.headline) == "100 kg × 5")
+    }
+
+    @Test func bestYetNeedsSomethingToBeat() {
+        let first = session("2026-12-01", [logged("incline-db-press", [weighted(60, 9)]), logged("pull-up", [weighted(nil, 9)])])
+        let second = session("2026-12-05", [logged("incline-db-press", [weighted(60, 10)]), logged("pull-up", [weighted(nil, 9)]),
+                                            logged("high-plank", [SetValues(seconds: 60)])])
+        let history = History([first, second])
+        #expect(history.bests(in: second).map(\.exerciseID) == ["incline-db-press"])
+        #expect(history.bests(in: first).isEmpty)
+    }
+}
+
+@Suite struct InsightTests {
+    let today = day("2026-12-19")
+
+    @Test func risingNeedsThreeRisesInARow() {
+        func history(_ reps: [Int]) -> History {
+            History(reps.enumerated().map { session("2026-12-\(10 + $0.offset)", [logged("pull-up", [weighted(nil, $0.element)])]) })
+        }
+        #expect(Insights.rising(history: history([6, 7, 8, 9]), catalog: catalog, units: lb).first?.detail == "Reps up three sessions running: 7, 8, 9.")
+        #expect(Insights.rising(history: history([7, 8, 9]), catalog: catalog, units: lb).isEmpty)
+        #expect(Insights.rising(history: history([6, 7, 7, 9]), catalog: catalog, units: lb).isEmpty)
+    }
+
+    @Test func volumeNeedsFifteenPercent() {
+        func history(_ before: Double, _ now: Double) -> History {
+            History([session("2026-12-10", [logged("front-squat", [weighted(before, 10)])]), session("2026-12-17", [logged("front-squat", [weighted(now, 10)])])])
+        }
+        #expect(Insights.volumeChanges(history: history(100, 79), catalog: catalog, today: today).first == Insight(kind: .volume, title: "Lower body", detail: "Volume down 21% from last week."))
+        #expect(Insights.volumeChanges(history: history(100, 115), catalog: catalog, today: today).count == 1)
+        #expect(Insights.volumeChanges(history: history(100, 110), catalog: catalog, today: today).isEmpty)
+    }
+
+    @Test func untrainedMeansFifteenToSixtyDays() {
+        func history(_ on: String) -> History { History([session(on, [logged("standing-calf-raise", [weighted(100, 10)])])]) }
+        #expect(Insights.untrained(history: history("2026-12-03"), catalog: catalog, today: today).contains(Insight(kind: .untrained, title: "Calves", detail: "Not trained in 16 days.")))
+        #expect(Insights.untrained(history: history("2026-12-05"), catalog: catalog, today: today).isEmpty)
+        #expect(Insights.untrained(history: history("2026-10-01"), catalog: catalog, today: today).isEmpty)
+    }
+}
+
+@Suite struct HealthTests {
+    func activity(_ ids: String...) -> HealthPlan.Activity {
+        let one = SetValues(weight: 10, weightUnit: .lb, reps: 5, seconds: 600, distance: 1, distanceUnit: .mi)
+        return HealthPlan.activity(for: session("2026-12-19", ids.map { logged($0, [one]) }), catalog: catalog)
+    }
+
+    @Test func activityFollowsWhatWasDone() {
+        #expect(activity("incline-db-press", "incline-treadmill-walk") == .strength)
+        #expect(activity("pull-up") == .strength)
+        #expect(activity("incline-treadmill-walk") == .walking)
+        #expect(activity("treadmill-running") == .running)
+        #expect(activity("stationary-bike", "air-bike") == .cycling)
+        #expect(activity("rowing-machine") == .rowing)
+        #expect(activity("elliptical-trainer") == .elliptical)
+        #expect(activity("stair-climber") == .stairClimbing)
+        #expect(activity("running", "cycling") == .mixedCardio)
+        #expect(activity("burpees") == .mixedCardio)
+        #expect(activity("cat-cow", "bench-hamstring-stretch") == .flexibility)
+        #expect(activity("running", "cat-cow") == .running)
+    }
+
+    @Test func energyUsesEachShareOfTheTime() throws {
+        let walk = logged("incline-treadmill-walk", [SetValues(seconds: 1200, distance: 1, distanceUnit: .mi)])
+        let press = logged("incline-db-press", [weighted(60, 10), weighted(60, 10)])
+        let done = session("2026-12-19", [walk, press], minutes: 60)
+        let shares = HealthPlan.shares(of: done)
+        #expect(shares.map(\.seconds) == [1200, 2400])
+        let plan = HealthPlan(session: done, catalog: catalog, bodyMassKg: 80)
+        let expected = 8.0 * 80 * 1200 / 3600 + 6.0 * 80 * 2400 / 3600
+        let energy = try #require(plan.kilocalories)
+        #expect(abs(energy - expected) < 0.001)
+        #expect(abs((plan.distances[.walkingRunning] ?? 0) - 1609.344) < 0.001)
+        #expect(HealthPlan(session: done, catalog: catalog, bodyMassKg: nil).kilocalories == nil)
+    }
+}

@@ -1,0 +1,141 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": "Config/Base.xcconfig" },
+    { "name": "Release", "file": "Config/Base.xcconfig" },
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "files": [
+    { "path": "README.md" },
+    { "kind": "folder", "path": "Workouts", "target-membership": [ "Workouts" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "Workouts", "WorkoutsWidget" ] },
+    { "kind": "folder", "path": "WorkoutsWidget", "target-membership": [ "WorkoutsWidget" ] },
+    { "kind": "folder", "path": "WorkoutsTests", "target-membership": [ "WorkoutsTests" ] },
+    {
+      "kind": "group",
+      "path": "Config",
+      "children": [
+        { "path": "Base.xcconfig" },
+        { "path": "Local.xcconfig.example" },
+        { "path": "Workouts.entitlements" },
+        { "path": "Widget-Info.plist" },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/Workouts.app", "id": "AB000000000000000000000D", "type": "wrapper.application" },
+        { "path": "<PRODUCTS>/WorkoutsWidget.appex", "id": "AB000000000000000000000E", "type": "wrapper.app-extension", "target-membership": [ { "build-phase": "Workouts/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/WorkoutsTests.xctest", "id": "AB000000000000000000000F", "type": "wrapper.cfbundle" },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "Workouts",
+      "id": "AB000000000000000000000A",
+      "product": "Products/Workouts.app",
+      "product-type": "application",
+      "dependencies": [
+        "WorkoutsWidget",
+      ],
+      "build-phases": [
+        {
+          "kind": "script",
+          "name": "Bundle exercise data",
+          "log-environment-variables": true,
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "\"$SRCROOT/scripts/bundle-data.sh\"\n",
+        },
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "NO",
+        "CODE_SIGN_ENTITLEMENTS": "Config/Workouts.entitlements",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",
+        "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
+        "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.healthcare-fitness",
+        "INFOPLIST_KEY_NSHealthShareUsageDescription": "Workouts reads your body weight to estimate the energy of each workout. It never leaves your iPhone.",
+        "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "Workouts saves each workout you finish to Apple Health, with its time, distance and estimated energy.",
+        "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
+        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+        "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
+        "INFOPLIST_KEY_UIUserInterfaceStyle": "Dark",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.abdeen.workouts",
+      },
+    }, {
+      "name": "WorkoutsWidget",
+      "id": "AB000000000000000000000B",
+      "product": "Products/WorkoutsWidget.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "INFOPLIST_FILE": "Config/Widget-Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.abdeen.workouts.widget",
+        "SKIP_INSTALL": "YES",
+      },
+    }, {
+      "name": "WorkoutsTests",
+      "id": "AB000000000000000000000C",
+      "product": "Products/WorkoutsTests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "Workouts",
+      "dependencies": [
+        "Workouts",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.abdeen.workouts.tests",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Workouts.app/Workouts",
+      },
+    },
+  ],
+  "build-settings": {
+    "COPY_PHASE_STRIP": "NO",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "GCC_OPTIMIZATION_LEVEL[config=Debug]": "0",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG $(inherited)",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "VALIDATE_PRODUCT[config=Release]": "YES",
+  },
+  "last-upgrade": "27.3",
+  "last-swift-update": "27.3",
+}

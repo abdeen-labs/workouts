@@ -1,0 +1,125 @@
+import Foundation
+
+/// Turning numbers into the text on screen.
+enum Format {
+    static let bodyweight = "BW"
+
+    /// 60, 62.5: no trailing zeros and no grouping.
+    static func plain(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+    }
+
+    static func grouped(_ value: Double) -> String { value.rounded().formatted(.number.precision(.fractionLength(0))) }
+
+    /// 0:45, 10:00, 1:02:03.
+    static func clock(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        return s >= 3600
+            ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+            : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// 3:12 for three hours and twelve minutes.
+    static func hours(_ seconds: TimeInterval) -> String {
+        let minutes = Int(seconds / 60)
+        return String(format: "%d:%02d", minutes / 60, minutes % 60)
+    }
+
+    static func field(_ field: SetField, _ values: SetValues, kind: ExerciseKind) -> String? {
+        switch field {
+        case .weight:
+            guard kind == .bodyweight else { return values.weight.map(plain) }
+            guard let weight = values.weight, weight != 0 else { return bodyweight }
+            return (weight < 0 ? "−" : "+") + plain(abs(weight))
+        case .reps: return values.reps.map { String($0) }
+        case .time: return values.seconds.map(clock)
+        case .distance:
+            return values.distance.map { value in
+                values.distanceUnit?.isShort == true ? plain(value) : value.formatted(.number.precision(.fractionLength(2)).grouping(.never))
+            }
+        case .incline, .level: return values.number(field).map(plain)
+        case .speed: return values.speed.map { $0.formatted(.number.precision(.fractionLength(1)).grouping(.never)) }
+        }
+    }
+
+    static func unit(_ unit: DistanceUnit) -> String {
+        switch unit {
+        case .mi: String(localized: "mi")
+        case .km: String(localized: "km")
+        case .ft: String(localized: "ft")
+        case .m: String(localized: "m")
+        }
+    }
+
+    /// "60 × 9", "+25 × 5", "9", "0:50", "0.50 mi", "60 × 100 ft". The unit of a weight is named only when it is not
+    /// the one in use, since the column or caption already says it.
+    static func set(_ values: SetValues, kind: ExerciseKind, units: UnitPreference) -> String {
+        func weight() -> String {
+            let text = field(.weight, values, kind: kind) ?? "0"
+            guard let unit = values.weightUnit, unit != units.weight, values.weight != 0 else { return text }
+            return "\(text) \(unit.rawValue)"
+        }
+        func distance() -> String? {
+            guard let text = field(.distance, values, kind: kind), let unit = values.distanceUnit else { return nil }
+            return "\(text) \(Format.unit(unit))"
+        }
+        switch kind {
+        case .weighted: return "\(weight()) × \(values.reps ?? 0)"
+        case .bodyweight:
+            guard let added = values.weight, added != 0 else { return "\(values.reps ?? 0)" }
+            return "\(weight()) × \(values.reps ?? 0)"
+        case .repsOnly: return "\(values.reps ?? 0)"
+        case .hold:
+            let time = clock(values.seconds ?? 0)
+            return values.weight == nil ? time : "\(weight()) × \(time)"
+        case .cardio: return [clock(values.seconds ?? 0), distance()].compactMap { $0 }.joined(separator: ", ")
+        case .carry: return "\(weight()) × \(distance() ?? "0")"
+        }
+    }
+
+    /// "60 lb × 10", "9 reps", "1:00", "1.10 mi".
+    static func headline(_ headline: Headline) -> String {
+        let values = headline.values
+        switch headline.measure {
+        case .bestSet: return "\(plain(values.weight ?? 0)) \((values.weightUnit ?? .kg).rawValue) × \(values.reps ?? 0)"
+        case .reps: return String(localized: "\(values.reps ?? 0) reps")
+        case .time: return clock(values.seconds ?? 0)
+        case .distance:
+            return "\(field(.distance, values, kind: .cardio) ?? "0") \(unit(values.distanceUnit ?? .km))"
+        }
+    }
+
+    // MARK: Days
+
+    /// "Saturday 19 Dec" or "Saturday, Dec 19", as the locale writes it.
+    static func longDay(_ day: DayKey) -> String {
+        day.date().formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+    }
+
+    static func shortDay(_ day: DayKey) -> String {
+        day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    static func dayAndMonth(_ day: DayKey) -> String { day.date().formatted(.dateTime.day().month(.abbreviated)) }
+
+    /// The small line above the date: Today, Tomorrow, Yesterday, or nothing nearer than that.
+    static func relativeDay(_ day: DayKey, today: DayKey) -> String {
+        switch today.days(until: day) {
+        case 0: String(localized: "Today")
+        case 1: String(localized: "Tomorrow")
+        case -1: String(localized: "Yesterday")
+        case let days where days > 1: String(localized: "In \(days) days")
+        case let days: String(localized: "\(-days) days ago")
+        }
+    }
+
+    /// "Friday" within the last week, then "6 Dec".
+    static func lastDone(_ day: DayKey, today: DayKey) -> String {
+        switch day.days(until: today) {
+        case 0: String(localized: "Done today")
+        case 1: String(localized: "Last done yesterday")
+        case 2...6: String(localized: "Last done \(day.date().formatted(.dateTime.weekday(.wide)))")
+        default: String(localized: "Last done \(dayAndMonth(day))")
+        }
+    }
+}

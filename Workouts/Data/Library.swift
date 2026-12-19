@@ -1,0 +1,207 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// The saved data and everything the rules allow to be done to it, apart from the running session.
+@MainActor @Observable
+final class Library {
+    @ObservationIgnored let context: ModelContext
+    @ObservationIgnored let catalog: Catalog
+    @ObservationIgnored let now: () -> Date
+
+    private(set) var history = History()
+    private(set) var workouts: [Workout] = []
+    private(set) var plans: [DayKey: [PlanItem]] = [:]
+    /// The running session, if there is one.
+    private(set) var active: Session?
+    /// Plan items that have been started, so the plan gives way to the session.
+    private(set) var startedPlanIDs: Set<UUID> = []
+    private(set) var firstUse: DayKey
+
+    init(context: ModelContext, catalog: Catalog, firstUse: DayKey, now: @escaping () -> Date = { Date() }) {
+        self.context = context
+        self.catalog = catalog
+        self.firstUse = firstUse
+        self.now = now
+        reload()
+    }
+
+    var today: DayKey { DayKey(now()) }
+
+    func save() {
+        do { try context.save() } catch { assertionFailure("Saving failed: \(error)") }
+    }
+
+    func reload() {
+        let sessions = (try? context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
+        history = History(sessions.compactMap(LoggedSession.init))
+        active = sessions.last { $0.endedAt == nil }
+        startedPlanIDs = Set(sessions.compactMap(\.planItemID))
+        reloadWorkouts()
+        reloadPlans()
+    }
+
+    private func reloadWorkouts() {
+        workouts = (try? context.fetch(FetchDescriptor<Workout>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+    }
+
+    private func reloadPlans() {
+        let items = (try? context.fetch(FetchDescriptor<PlanItem>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        plans = Dictionary(grouping: items, by: \.day)
+    }
+
+    // MARK: Days
+
+    var dayLog: DayLog {
+        let all = plans.values.joined()
+        let done = Set(history.sessions.map(\.day))
+        let earliest = ([firstUse] + done + all.map(\.day)).min() ?? firstUse
+        return DayLog(restDays: Set(all.filter(\.isRest).map(\.day)),
+                      plannedDays: Set(all.filter { !$0.isRest && !startedPlanIDs.contains($0.id) }.map(\.day)),
+                      doneDays: done, activeDay: active?.day, firstDay: earliest, today: today)
+    }
+
+    /// Plans for a day that have not been started.
+    func openPlans(on day: DayKey) -> [PlanItem] {
+        (plans[day] ?? []).filter { !startedPlanIDs.contains($0.id) }
+    }
+
+    @discardableResult
+    func plan(_ workout: Workout?, on day: DayKey) -> PlanItem? {
+        guard DayRules.canChangePlan(day, today: today) else { return nil }
+        let existing = openPlans(on: day)
+        if workout == nil {
+            // A rest day means no workouts, so it cannot share a day with one.
+            guard existing.isEmpty, history.sessions(on: day).isEmpty, active?.day != day else { return nil }
+        } else {
+            existing.filter(\.isRest).forEach(context.delete)
+        }
+        let item = PlanItem(day: day, workout: workout, createdAt: now())
+        context.insert(item)
+        save()
+        reloadPlans()
+        return item
+    }
+
+    @discardableResult
+    func remove(_ item: PlanItem) -> Bool {
+        guard DayRules.canChangePlan(item.day, today: today), !startedPlanIDs.contains(item.id) else { return false }
+        context.delete(item)
+        save()
+        reloadPlans()
+        return true
+    }
+
+    @discardableResult
+    func replace(_ item: PlanItem, with workout: Workout?) -> Bool {
+        guard DayRules.canChangePlan(item.day, today: today), !startedPlanIDs.contains(item.id) else { return false }
+        if workout == nil {
+            guard openPlans(on: item.day).count == 1, history.sessions(on: item.day).isEmpty, active?.day != item.day else { return false }
+        }
+        item.isRest = workout == nil
+        item.workoutID = workout?.id
+        item.name = workout?.name ?? ""
+        item.exerciseIDs = workout?.exerciseIDs ?? []
+        save()
+        reloadPlans()
+        return true
+    }
+
+    // MARK: Workouts
+
+    func workout(_ id: UUID?) -> Workout? { workouts.first { $0.id == id } }
+
+    @discardableResult
+    func saveWorkout(_ workout: Workout?, name: String, exerciseIDs: [String]) -> Workout {
+        let saved: Workout
+        if let workout {
+            workout.name = name
+            workout.exerciseIDs = exerciseIDs
+            saved = workout
+        } else {
+            saved = Workout(name: name, exerciseIDs: exerciseIDs, createdAt: now())
+            context.insert(saved)
+        }
+        // Days that have not ended follow the workout. Days that have, do not.
+        for item in plans.values.joined() where item.workoutID == saved.id && item.day >= today && !startedPlanIDs.contains(item.id) {
+            item.name = name
+            item.exerciseIDs = exerciseIDs
+        }
+        save()
+        reloadWorkouts()
+        reloadPlans()
+        return saved
+    }
+
+    func delete(_ workout: Workout) {
+        for item in plans.values.joined() where item.workoutID == workout.id && item.day >= today && !startedPlanIDs.contains(item.id) {
+            context.delete(item)
+        }
+        context.delete(workout)
+        save()
+        reloadWorkouts()
+        reloadPlans()
+    }
+
+    /// Least recently done first; never done comes before everything.
+    var workoutsByLastDone: [Workout] {
+        var lastDone: [UUID: Date] = [:]
+        for workout in workouts { lastDone[workout.id] = history.last(workoutID: workout.id)?.start }
+        return workouts.sorted { a, b in
+            let first = lastDone[a.id] ?? .distantPast, second = lastDone[b.id] ?? .distantPast
+            return first == second ? a.createdAt < b.createdAt : first < second
+        }
+    }
+
+    // MARK: Rest lengths
+
+    func restLength(for exerciseID: String) -> Int {
+        let match = FetchDescriptor<RestLength>(predicate: #Predicate { $0.exerciseID == exerciseID })
+        return (try? context.fetch(match).first?.seconds) ?? RestTimer.standardLength
+    }
+
+    func setRestLength(_ seconds: Int, for exerciseID: String) {
+        let match = FetchDescriptor<RestLength>(predicate: #Predicate { $0.exerciseID == exerciseID })
+        if let existing = try? context.fetch(match).first {
+            existing.seconds = seconds
+        } else {
+            context.insert(RestLength(exerciseID: exerciseID, seconds: seconds))
+        }
+        save()
+    }
+
+    // MARK: Corrections
+
+    /// The one change the past allows: a different value for a number that was already entered. It keeps the unit it
+    /// was entered in, cannot add or empty a number, and cannot turn a set into something that does not count.
+    @discardableResult
+    func correct(session sessionID: UUID, exercise exerciseID: UUID, row rowID: UUID, field: SetField, to value: Double) -> Bool {
+        let match = FetchDescriptor<Session>(predicate: #Predicate { $0.id == sessionID })
+        guard let session = try? context.fetch(match).first, session.endedAt != nil,
+              let exercise = session.exercises.first(where: { $0.id == exerciseID }) else { return false }
+        var rows = exercise.rows
+        guard let i = rows.firstIndex(where: { $0.id == rowID }), rows[i].values.number(field) != nil else { return false }
+        let old = rows[i].values
+        rows[i].values.correct(field, to: value)
+        guard rows[i].values.counts(as: exercise.kind), rows[i].values != old else { return false }
+        exercise.rows = rows
+        save()
+        reload()
+        return true
+    }
+}
+
+extension SetValues {
+    /// Changes a number and nothing about its unit.
+    mutating func correct(_ field: SetField, to value: Double) {
+        switch field {
+        case .weight: weight = value
+        case .reps: reps = Int(value)
+        case .time: seconds = Int(value)
+        case .distance: distance = value
+        case .incline: incline = value
+        case .speed: speed = value
+        case .level: level = value
+        }
+    }
+}

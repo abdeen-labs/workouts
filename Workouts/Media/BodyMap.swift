@@ -6,33 +6,46 @@ import SwiftUI
 
 /// The body with a workout's muscles lit. Cropped from head to hips unless something below the hips is lit.
 struct BodyMap: View {
+    /// Which part of the figure is shown, as shares of its height from the top.
+    enum Crop {
+        case upper, lower, whole
+        var top: CGFloat { self == .lower ? 0.42 : 0 }
+        var bottom: CGFloat { self == .upper ? 0.526 : 1 }
+    }
+
     /// Dataset muscle slugs and how strongly each is lit.
     let muscles: [String: Double]
     let height: CGFloat
+    let crop: Crop
 
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
 
-    /// Head to hips, as a share of the whole figure.
-    private static let crop: CGFloat = 0.526
-
-    init(exercises: [Exercise], height: CGFloat) {
+    /// `closeUp` also leaves out the upper body when the work is all in the legs.
+    init(exercises: [Exercise], height: CGFloat, closeUp: Bool = false) {
         muscles = MuscleLight.intensities(for: exercises)
         self.height = height
+        crop = Self.crop(muscles, closeUp: closeUp)
     }
 
-    private var isCropped: Bool { !muscles.keys.contains { MuscleGroup(slug: $0)?.isBelowHips == true } }
+    static func crop(_ muscles: [String: Double], closeUp: Bool) -> Crop {
+        func isLow(_ slug: String) -> Bool { MuscleGroup(slug: slug)?.isBelowHips == true }
+        if !muscles.keys.contains(where: isLow) { return .upper }
+        let primary = muscles.filter { $0.value == MuscleLight.primary }.keys
+        return closeUp && primary.allSatisfy(isLow) ? .lower : .whole
+    }
 
     private struct Request: Equatable { let muscles: [String: Double]; let pixels: Int }
 
     var body: some View {
         if let kit = app.media.bodyMap {
-            let full = isCropped ? height / Self.crop : height
+            let full = height / (crop.bottom - crop.top)
             let request = Request(muscles: muscles, pixels: Int(full * scale))
             ZStack {
                 if let image {
                     Image(decorative: image, scale: scale).resizable().frame(width: full * kit.aspect, height: full)
+                        .offset(y: -full * crop.top)
                 }
             }
             .frame(height: height, alignment: .top)
@@ -66,7 +79,7 @@ actor BodyMapCache {
         if let hit = images.first(where: { $0.key == key }) { return hit.image }
         guard let image = kit.render(muscles, height: height) else { return nil }
         images.append((key, image))
-        if images.count > 6 { images.removeFirst() }
+        if images.count > 12 { images.removeFirst() }
         return image
     }
 }

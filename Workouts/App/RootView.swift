@@ -53,7 +53,6 @@ private struct TabBar: View {
         }
         .padding(.horizontal, Metric.margin)
         .padding(.top, 10)
-        .hairline(.top)
         .background(Palette.background.ignoresSafeArea())
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .contain)

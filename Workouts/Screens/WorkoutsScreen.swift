@@ -13,28 +13,36 @@ struct WorkoutsScreen: View {
         let workouts = app.library.workouts
         VStack(alignment: .leading, spacing: 0) {
             if workouts.isEmpty {
-                title.padding(.horizontal, Metric.margin)
+                title.padding(.horizontal, Metric.margin).padding(.top, 8)
                 Message(title: "No workouts yet", detail: "Give one a name and pick its exercises.") {
                     Button("New workout") { building = .new }.buttonStyle(.wide(.outline))
                 }
                 .padding(.horizontal, Metric.margin).padding(.bottom, 16)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        title.padding(.bottom, 14)
-                        ForEach(workouts) { workout in
-                            WorkoutRow(workout: workout, name: workout.name, detail: detail(workout)) { building = .edit(workout) }
-                        }
-                        Button { building = .new } label: { SheetRow(icon: "plus", title: String(localized: "New workout"), isQuiet: true) }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            title
+                            Spacer()
+                            Button { building = .new } label: {
+                                Icon("plus", size: 17).frame(width: Metric.touch, height: Metric.touch).background(Palette.sheet, in: .circle)
+                            }
                             .buttonStyle(.quiet)
+                            .accessibilityLabel(Text("New workout"))
+                        }
+                        .padding(.bottom, 8)
+                        ForEach(workouts) { workout in
+                            WorkoutCard(workout: workout, name: workout.name, status: app.library.status(of: workout),
+                                        exercises: workout.exerciseIDs.compactMap { app.catalog[$0] }) { building = .edit(workout) }
+                        }
                     }
                     .padding(.horizontal, Metric.margin)
+                    .padding(.top, 4)
                     .padding(.bottom, 24)
                 }
                 .scrollIndicators(.hidden)
             }
         }
-        .padding(.top, 8)
         .background(Palette.background)
         .fullScreenCover(item: $building) { BuilderView(workout: $0.workout) { _ in } }
     }
@@ -42,24 +50,57 @@ struct WorkoutsScreen: View {
     private var title: some View {
         Text("Workouts").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
     }
-
-    private func detail(_ workout: Workout) -> String {
-        [Format.exercises(workout.exerciseIDs.count), app.library.status(of: workout)].compactMap { $0 }.joined(separator: " · ")
-    }
 }
 
-private struct WorkoutRow: View {
+/// A workout's name, when it is due or was last done, what is in it, and the muscles it works.
+private struct WorkoutCard: View {
     let workout: Workout
-    /// Copied, so a row on its way out does not read a deleted workout.
+    /// Copied, so a card on its way out does not read a deleted workout.
     let name: String
-    let detail: String
+    let status: String?
+    let exercises: [Exercise]
     let edit: () -> Void
-    /// Kept by the row, so the question points at it.
+    /// Kept by the card, so the question points at it.
     @State private var deleting: DoomedWorkout?
+    @Environment(AppModel.self) private var app
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private static let height: CGFloat = 188
+    private static let figure: CGFloat = 132
 
     var body: some View {
+        // The largest text needs the whole width.
+        let hasFigure = app.media.bodyMap != nil && !textSize.isAccessibilitySize
+        let isLegs = BodyMap.crop(MuscleLight.intensities(for: exercises), closeUp: true) == .lower
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         Button(action: edit) {
-            SheetRow(title: name, detail: detail) { RowValue() }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).type(22, .semibold, em: -0.01).lineLimit(2)
+                if let status { Text(status).type(13, digits: true).foregroundStyle(Palette.secondary).padding(.top, 3) }
+                Spacer(minLength: 18)
+                VStack(alignment: .leading, spacing: 3) {
+                    // Four lines at most: the last one counts what did not fit.
+                    let shown = exercises.count > 4 ? 3 : exercises.count
+                    ForEach(Array(exercises.prefix(shown).enumerated()), id: \.offset) { Text($1.name).lineLimit(1) }
+                    if exercises.count > shown { Text("\(exercises.count - shown) more") }
+                }
+                .type(14, digits: true).foregroundStyle(Palette.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(20)
+            .padding(.trailing, hasFigure ? Self.figure : 0)
+            .frame(maxWidth: .infinity, minHeight: hasFigure ? Self.height : nil, alignment: .leading)
+            .background(alignment: isLegs ? .topTrailing : .bottomTrailing) {
+                if hasFigure {
+                    // It runs off the edge of the card, so it does not look cut: a torso at the bottom, legs at both ends.
+                    BodyMap(exercises: exercises, height: isLegs ? Self.height * 1.2 : Self.height - 14, closeUp: true)
+                        .frame(width: Self.figure).padding(.trailing, 14).accessibilityHidden(true)
+                }
+            }
+            .background(Palette.sheet)
+            .clipShape(shape)
+            .contentShape(shape)
         }
         .buttonStyle(.quiet)
         .swipeToDelete("Delete workout", asksFirst: true) { deleting = DoomedWorkout(workout) }

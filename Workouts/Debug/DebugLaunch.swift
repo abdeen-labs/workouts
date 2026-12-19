@@ -29,7 +29,9 @@ enum DebugLaunch {
         }
         if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
         let clock = Clock()
-        let app = AppModel(container: container, catalog: catalog, defaults: defaults,
+        // `-art none` shows what a build without any art looks like.
+        let media = UserDefaults.standard.string(forKey: "art") == "none" ? ExerciseMedia(packs: []) : .bundled()
+        let app = AppModel(container: container, catalog: catalog, media: media, defaults: defaults,
                            presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
                            health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })

@@ -155,6 +155,9 @@
     "%lld min" : {
 
     },
+    "%lld more" : {
+
+    },
     "%lld reps" : {
       "localizations" : {
         "en" : {

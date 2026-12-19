@@ -278,6 +278,15 @@ import Testing
         #expect(world.library.plan(push, on: today) != nil)
     }
 
+    @Test func theFigureShowsWhereTheWorkIs() {
+        func crop(_ ids: [String], closeUp: Bool = true) -> BodyMap.Crop { BodyMap.crop(MuscleLight.intensities(for: ids.map { catalog[$0]! }), closeUp: closeUp) }
+        #expect(crop(["incline-db-press", "pull-up"]) == .upper)
+        #expect(crop(["front-squat", "standing-calf-raise"]) == .lower)
+        #expect(crop(["front-squat", "standing-calf-raise"], closeUp: false) == .whole)
+        #expect(crop(["front-squat", "bench-press"]) == .whole)
+        #expect(crop([]) == .upper)
+    }
+
     @Test func aWorkoutSaysWhenItIsPlannedOrWasDone() {
         let workout = world.workout(["pull-up"])
         #expect(world.library.status(of: workout) == nil)

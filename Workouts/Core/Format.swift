@@ -25,6 +25,13 @@ enum Format {
         return String(format: "%d:%02d", minutes / 60, minutes % 60)
     }
 
+    /// "14,850": whole pounds or kilograms.
+    static func volume(_ kg: Double, _ unit: WeightUnit) -> String { Int(unit.fromKg(kg).rounded()).formatted() }
+
+    static func exercises(_ count: Int) -> String { String(localized: "\(count) exercises") }
+
+    static func minutes(_ seconds: TimeInterval) -> String { String(localized: "\(Int((seconds / 60).rounded())) min") }
+
     static func field(_ field: SetField, _ values: SetValues, kind: ExerciseKind) -> String? {
         switch field {
         case .weight:

@@ -257,6 +257,8 @@ final class SessionEngine {
         var logged: LoggedSession
         /// The workout's exercises before this session changed them. Nil when nothing was changed.
         var listBefore: [String]?
+        /// The list as the session left it.
+        var listAfter: [String] = []
     }
 
     /// The exercise list as it stands, which the workout can be updated to.
@@ -288,7 +290,7 @@ final class SessionEngine {
         guard let logged = library.history[session.id] else { return nil }
         guard list != before, let workout = library.workout(session.workoutID) else { return Ending(logged: logged) }
         library.saveWorkout(workout, name: workout.name, exerciseIDs: list)
-        return Ending(logged: logged, listBefore: before)
+        return Ending(logged: logged, listBefore: before, listAfter: list)
     }
 
     /// Throws the whole session away.

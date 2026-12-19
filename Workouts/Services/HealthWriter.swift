@@ -1,0 +1,100 @@
+import Foundation
+import HealthKit
+
+/// Writes finished workouts to Apple Health and reads body weight, nothing else.
+final class HealthWriter: Sendable {
+    private let store = HKHealthStore()
+
+    static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    private static let energy = HKQuantityType(.activeEnergyBurned)
+    private static let distances: [HealthPlan.DistanceKind: HKQuantityType] = [
+        .walkingRunning: HKQuantityType(.distanceWalkingRunning),
+        .cycling: HKQuantityType(.distanceCycling),
+        .rowing: HKQuantityType(.distanceRowing),
+    ]
+    private static var written: Set<HKSampleType> { Set([HKObjectType.workoutType(), energy] + Array(distances.values)) }
+
+    /// Asks with Apple's own sheet. False when the user did not allow workouts to be saved.
+    func requestAccess() async throws -> Bool {
+        try await store.requestAuthorization(toShare: Self.written, read: [HKQuantityType(.bodyMass)])
+        return canWrite
+    }
+
+    var canWrite: Bool { store.authorizationStatus(for: .workoutType()) == .sharingAuthorized }
+
+    func bodyMassKg() async -> Double? {
+        let newest = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
+                                             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
+        return try? await newest.result(for: store).first?.quantity.doubleValue(for: .gramUnit(with: .kilo))
+    }
+
+    func save(_ session: LoggedSession, catalog: Catalog) async throws -> HealthPlan.Activity {
+        let plan = HealthPlan(session: session, catalog: catalog, bodyMassKg: await bodyMassKg())
+        // A session shorter than a second would be refused.
+        let end = max(plan.end, plan.start + 1)
+        // Every sample carries the session's id, so a correction can find and replace exactly these.
+        let metadata = [HKMetadataKeyExternalUUID: session.id.uuidString]
+
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = plan.activity.healthKit
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        try await builder.beginCollection(at: plan.start)
+        try await builder.addMetadata(metadata)
+        var samples: [HKSample] = []
+        func add(_ type: HKQuantityType, _ quantity: HKQuantity) {
+            guard store.authorizationStatus(for: type) == .sharingAuthorized else { return }
+            samples.append(HKQuantitySample(type: type, quantity: quantity, start: plan.start, end: end, metadata: metadata))
+        }
+        for (kind, meters) in plan.distances { add(Self.distances[kind]!, HKQuantity(unit: .meter(), doubleValue: meters)) }
+        if let kilocalories = plan.kilocalories, kilocalories > 0 { add(Self.energy, HKQuantity(unit: .kilocalorie(), doubleValue: kilocalories)) }
+        if !samples.isEmpty { try await builder.addSamples(samples) }
+        try await builder.endCollection(at: end)
+        try await builder.finishWorkout()
+        return plan.activity
+    }
+
+    /// After a correction. Does nothing for a workout that was never saved to Health.
+    func replace(_ session: LoggedSession, catalog: Catalog) async throws {
+        let mine = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [session.id.uuidString]),
+            HKQuery.predicateForObjects(from: .default()),
+        ])
+        guard try await store.deleteObjects(of: .workoutType(), predicate: mine) > 0 else { return }
+        for type in [Self.energy] + Array(Self.distances.values) where store.authorizationStatus(for: type) == .sharingAuthorized {
+            _ = try await store.deleteObjects(of: type, predicate: mine)
+        }
+        _ = try await save(session, catalog: catalog)
+    }
+}
+
+extension HealthPlan.Activity {
+    var healthKit: HKWorkoutActivityType {
+        switch self {
+        case .strength: .traditionalStrengthTraining
+        case .running: .running
+        case .walking: .walking
+        case .cycling: .cycling
+        case .rowing: .rowing
+        case .elliptical: .elliptical
+        case .stairClimbing: .stairClimbing
+        case .mixedCardio: .mixedCardio
+        case .flexibility: .flexibility
+        }
+    }
+
+    /// As Apple's Fitness app calls it.
+    var name: String {
+        switch self {
+        case .strength: String(localized: "Strength Training")
+        case .running: String(localized: "Running")
+        case .walking: String(localized: "Walking")
+        case .cycling: String(localized: "Cycling")
+        case .rowing: String(localized: "Rowing")
+        case .elliptical: String(localized: "Elliptical")
+        case .stairClimbing: String(localized: "Stair Climbing")
+        case .mixedCardio: String(localized: "Mixed Cardio")
+        case .flexibility: String(localized: "Flexibility")
+        }
+    }
+}

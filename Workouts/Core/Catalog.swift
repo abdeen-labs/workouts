@@ -66,6 +66,15 @@ struct Catalog: Sendable {
     }
 }
 
+extension Catalog {
+    /// Every kind of equipment, most used first, with bodyweight where it falls.
+    var equipment: [String] {
+        var count: [String: Int] = [:]
+        for exercise in exercises { count[exercise.equipment ?? Exercise.noEquipment, default: 0] += 1 }
+        return count.keys.sorted { (count[$1]!, $0) < (count[$0]!, $1) }
+    }
+}
+
 extension Exercise {
     static let noEquipment = "bodyweight"
 }

@@ -1,0 +1,38 @@
+import SwiftUI
+
+/// What happened on a day, the same wherever days are shown.
+struct DayMark: View {
+    let status: DayStatus
+    var scale: CGFloat = 1
+
+    var body: some View {
+        Group {
+            switch status {
+            case .done: Circle().fill(Palette.accent).frame(width: 6 * scale, height: 6 * scale)
+            case .rest: Capsule().fill(Palette.secondary).frame(width: 12 * scale, height: 2 * scale)
+            case .planned, .inProgress: ring(Palette.primary)
+            case .missed: ring(Palette.placeholder)
+            case .none: Color.clear.frame(width: 6 * scale, height: 6 * scale)
+            }
+        }
+        .frame(height: 6 * scale)
+        .accessibilityHidden(true)
+    }
+
+    private func ring(_ color: Color) -> some View {
+        Circle().strokeBorder(color, lineWidth: 1.5 * min(scale, 1.2)).frame(width: 6 * scale, height: 6 * scale)
+    }
+}
+
+extension DayStatus {
+    var spoken: String {
+        switch self {
+        case .done: String(localized: "Done")
+        case .rest: String(localized: "Rest day")
+        case .planned: String(localized: "Planned")
+        case .missed: String(localized: "Missed")
+        case .inProgress: String(localized: "In progress")
+        case .none: String(localized: "Nothing planned")
+        }
+    }
+}

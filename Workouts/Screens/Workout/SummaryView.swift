@@ -1,0 +1,81 @@
+import SwiftUI
+
+/// What was just done, once it is saved.
+struct SummaryView: View {
+    let ending: SessionEngine.Ending
+    @Environment(AppModel.self) private var app
+
+    private var session: LoggedSession { ending.logged }
+
+    var body: some View {
+        let bests = app.library.history.bests(in: session)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Format.longDay(session.day)).type(14, .medium).foregroundStyle(Palette.secondary)
+                    Text(session.name).type(30, .semibold, em: -0.02).padding(.top, 2).accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .top, spacing: 0) {
+                        Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"))
+                        Stat(value: session.setCount.formatted(), label: String(localized: "sets"))
+                        Stat(value: Format.volume(Volume.kg(session), app.settings.units.weight),
+                             label: String(localized: "\(app.settings.units.weight.rawValue) lifted"))
+                    }
+                    .padding(.top, 26)
+                    BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: 260).padding(.top, 22)
+                    if !bests.isEmpty {
+                        SectionLabel(String(localized: "Best yet")).padding(.top, 20).padding(.bottom, 4)
+                        ForEach(bests, id: \.exerciseID) { best in
+                            HStack(spacing: 16) {
+                                Text(app.catalog[best.exerciseID]?.name ?? best.exerciseID).type(15)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(Format.headline(best.headline)).type(15, .semibold, digits: true).foregroundStyle(Palette.accent)
+                            }
+                            .padding(.vertical, 8).frame(minHeight: 48).hairline()
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    if let workout = app.library.workout(session.workoutID), ending.listBefore != nil {
+                        Toggle(isOn: Binding { app.keepsChanges } set: { app.keepsChanges = $0 }) {
+                            Text("Keep these changes in \(workout.name)").type(15)
+                        }
+                        .toggleStyle(PlainSwitch())
+                        .padding(.vertical, 8).frame(minHeight: 56).hairline()
+                    }
+                    if let note = app.healthNote {
+                        HStack(spacing: 8) {
+                            Icon("heart", size: 16).frame(width: 18)
+                            Text(note).type(14)
+                        }
+                        .foregroundStyle(Palette.secondary).padding(.top, 16)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.horizontal, Metric.margin)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            Button("Done") { app.closeSummary() }.buttonStyle(.wide).padding(.horizontal, Metric.margin).padding(.bottom, 8)
+        }
+        .background(Palette.background)
+        .foregroundStyle(Palette.primary)
+    }
+}
+
+/// A big number over a small word.
+struct Stat: View {
+    let value: String
+    let label: String
+    var size: CGFloat = 26
+    var alignment: HorizontalAlignment = .leading
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(value).type(size, .semibold, em: -0.02, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).type(13).foregroundStyle(Palette.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
+        .accessibilityElement(children: .combine)
+    }
+}

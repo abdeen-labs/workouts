@@ -110,7 +110,10 @@ struct Exercise: Identifiable, Sendable, Hashable {
     }
 
     /// The fields of one row, in the order Next visits them.
-    var fields: [SetField] {
+    var fields: [SetField] { fields(as: kind) }
+
+    /// For a set logged before the exercise's type was changed by an update.
+    func fields(as kind: ExerciseKind) -> [SetField] {
         switch kind {
         case .weighted, .bodyweight: [.weight, .reps]
         case .repsOnly: [.reps]

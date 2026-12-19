@@ -1,0 +1,69 @@
+import ActivityKit
+import AppIntents
+import Foundation
+
+/// What the Lock Screen and the Dynamic Island show while a workout runs.
+struct WorkoutAttributes: ActivityAttributes {
+    let sessionID: UUID
+    let startedAt: Date
+
+    struct ContentState: Codable, Hashable {
+        /// Every case holds dates, so the system draws the running time and nothing has to be sent each second.
+        enum Timer: Codable, Hashable {
+            case rest(start: Date, end: Date)
+            case paused(remaining: Int, fraction: Double)
+            /// A hold or a cardio segment being timed.
+            case clock(Date)
+            /// Nothing is being timed but the workout itself.
+            case workout
+        }
+
+        struct Loggable: Codable, Hashable {
+            let row: UUID
+            /// "60 × 9"
+            let values: String
+        }
+
+        var exercise: String
+        /// "Set 2 of 3"
+        var position: String
+        var timer: Timer
+        /// "60 × 9", for the set that comes next.
+        var lastTime: String?
+        /// Set only when last time's numbers can be entered as they are.
+        var loggable: Loggable?
+    }
+}
+
+/// The app sets these at launch. Live Activity buttons run in the app's process, so they reach the running workout.
+@MainActor
+enum WorkoutActions {
+    static var log: ((UUID) -> Void)?
+    static var skipRest: (() -> Void)?
+}
+
+/// Enters last time's numbers for one set. It names the set, so a second tap, or one on an old screen, does nothing.
+struct LogSetIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Log set"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Set") var row: String
+
+    init() {}
+    init(row: UUID) { self.row = row.uuidString }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: row) { WorkoutActions.log?(id) }
+        return .result()
+    }
+}
+
+struct SkipRestIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Skip rest"
+    static let isDiscoverable = false
+
+    @MainActor func perform() async throws -> some IntentResult {
+        WorkoutActions.skipRest?()
+        return .result()
+    }
+}

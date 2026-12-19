@@ -1,0 +1,165 @@
+import SwiftUI
+
+/// The running workout. It covers the app until it is ended or discarded.
+struct WorkoutView: View {
+    private enum Sheet: Identifiable { case list, info(SessionExercise), end
+        var id: String { switch self { case .list: "list"; case .info(let e): e.id.uuidString; case .end: "end" } }
+    }
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var phase
+    @State private var controller: WorkoutController
+    @State private var sheet: Sheet?
+    @State private var drag: CGFloat = 0
+    @State private var width: CGFloat = 400
+    @State private var isAdjusting = false
+    /// Goes up each time a rest runs out with the app in front.
+    @State private var restsOver = 0
+
+    private var engine: SessionEngine { controller.engine }
+
+    init(engine: SessionEngine) { _controller = State(initialValue: WorkoutController(engine: engine)) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header.padding(.horizontal, Metric.margin)
+            pages
+            if controller.keypad != nil {
+                KeypadTray(pad: controller.keypad, hint: controller.hint, action: controller.isLast ? "Done" : "Next",
+                           press: controller.press, next: controller.next)
+                    .transition(.move(edge: .bottom))
+            } else {
+                footer.padding(.horizontal, Metric.margin)
+            }
+        }
+        .background(Palette.background)
+        .foregroundStyle(Palette.primary)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .animation(.snappy(duration: 0.22), value: controller.keypad == nil)
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .list: ExerciseListSheet(engine: engine)
+            case .info(let exercise): FormSheet(exercise: exercise, engine: engine)
+            case .end: EndSheet(engine: engine)
+            }
+        }
+        .task(id: engine.rest.endsAt) {
+            guard let end = engine.rest.endsAt, end > app.now() else { return }
+            try? await Task.sleep(for: .seconds(end.timeIntervalSince(app.now())))
+            // Not when coming back later to a rest that ended while away: the notification said so.
+            if !Task.isCancelled, phase == .active, app.now().timeIntervalSince(end) < 2 { restsOver += 1 }
+        }
+        .sensoryFeedback(.success, trigger: restsOver)
+        .onChange(of: phase) { if phase != .active { controller.close() } }
+        .onChange(of: engine.session.currentExerciseID) { controller.close(); isAdjusting = false }
+    }
+
+    // MARK: Top
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack {
+                TimelineView(.periodic(from: engine.session.startedAt, by: 1)) { _ in
+                    Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt))))
+                        .type(17, .medium, digits: true).foregroundStyle(Palette.secondary)
+                        .accessibilityLabel(Text("Elapsed time"))
+                        .accessibilityValue(Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt)))))
+                }
+                Spacer()
+                Button {
+                    controller.close()
+                    sheet = .end
+                } label: {
+                    Text("End").type(15, .semibold).padding(.horizontal, 18).frame(minHeight: Metric.touch)
+                        .background(Capsule().strokeBorder(Palette.placeholder, lineWidth: 1.5))
+                }
+                .buttonStyle(.quiet)
+            }
+            Button {
+                controller.close()
+                sheet = .list
+            } label: {
+                HStack(spacing: 4) {
+                    ForEach(Array(engine.exercises.enumerated()), id: \.element.id) { index, _ in
+                        Capsule().fill(index == engine.currentIndex ? Palette.accent : index < engine.currentIndex ? Palette.primary : Palette.upcoming)
+                            .frame(height: 4)
+                    }
+                }
+                .padding(.top, 16).padding(.bottom, 20)
+            }
+            .buttonStyle(.quiet)
+            .accessibilityLabel(Text("Exercise \(engine.currentIndex + 1) of \(engine.exercises.count), open list"))
+        }
+    }
+
+    // MARK: Pages
+
+    private var pages: some View {
+        let index = engine.currentIndex
+        return ZStack {
+            ForEach(max(0, index - 1)...min(engine.exercises.count - 1, index + 1), id: \.self) { i in
+                let exercise = engine.exercises[i]
+                ExercisePage(exercise: exercise, controller: controller) {
+                    controller.close()
+                    sheet = .info(exercise)
+                }
+                .frame(width: width)
+                .offset(x: CGFloat(i - index) * width + drag)
+                .id(exercise.id)
+                .accessibilityHidden(i != index)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .clipped()
+        .contentShape(.rect)
+        .gesture(HorizontalPan { phase in
+            switch phase {
+            case .changed(let x):
+                let atEdge = x > 0 ? index == 0 : index == engine.exercises.count - 1
+                drag = atEdge ? x / 4 : x
+            case .ended(let x, let velocity):
+                let step = x < -width / 3 || velocity < -600 ? 1 : x > width / 3 || velocity > 600 ? -1 : 0
+                go(engine.exercises.indices.contains(index + step) ? step : 0)
+            case .cancelled: go(0)
+            }
+        })
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { go(index + 1 < engine.exercises.count ? 1 : 0) }
+            if edge == .leading { go(index > 0 ? -1 : 0) }
+        }
+    }
+
+    private func go(_ step: Int) {
+        withAnimation(.snappy(duration: 0.28)) {
+            drag = 0
+            if step != 0 { engine.show(engine.exercises[engine.currentIndex + step]) }
+        }
+    }
+
+    // MARK: Bottom
+
+    private var footer: some View {
+        VStack(spacing: 0) {
+            if engine.runningClock == nil {
+                RestBar(engine: engine, isAdjusting: $isAdjusting).padding(.bottom, 12)
+            }
+            if let next = engine.next {
+                Button { go(1) } label: {
+                    HStack {
+                        Text("Next").type(15).foregroundStyle(Palette.secondary)
+                        Spacer(minLength: 16)
+                        HStack(spacing: 6) {
+                            Text(engine.info(next)?.name ?? "").type(15, .medium).lineLimit(1)
+                            Icon("chevron.right", size: 11).frame(width: 18).foregroundStyle(Palette.placeholder)
+                        }
+                    }
+                    .frame(minHeight: 56)
+                    .hairline(.top)
+                }
+                .buttonStyle(.quiet)
+            }
+        }
+        .padding(.bottom, engine.next == nil ? 12 : 0)
+    }
+}

@@ -35,6 +35,9 @@
       ],
     },
   ],
+  "packages": [
+    { "kind": "remote", "repository": "https://github.com/huggingface/AnyLanguageModel.git", "version": { "up-to-next-major-version": "1.5.1" } },
+  ],
   "targets": [
     {
       "name": "Workouts",
@@ -61,6 +64,9 @@
           "name": "Embed Foundation Extensions",
           "bundle-base-path": "plugins-directory",
         },
+      ],
+      "package-product-members": [
+        { "package": "AnyLanguageModel", "product-name": "AnyLanguageModel", "build-phase": { "build-phase": "frameworks" } },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "NO",

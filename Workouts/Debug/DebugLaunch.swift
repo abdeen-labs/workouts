@@ -23,11 +23,13 @@ enum DebugLaunch {
         let container = try Store.container(inMemory: true), catalog = try Catalog.bundled()
         if demo != "empty" { Seed(context: container.mainContext, catalog: catalog, today: today).fill() }
         // `-coach 1` has a key for one provider, `-coach 2` for two. `-chats 5` adds that many chats.
+        // `-model "Some Name"` is what the chosen model is called.
         if let count = UserDefaults.standard.string(forKey: "coach").flatMap(Int.init) {
             let providers = [CoachProvider.anthropic, .google].prefix(count)
             defaults.set(providers.map(\.rawValue), forKey: "coachKeys")
             defaults.set(providers[0].rawValue, forKey: "coachProvider")
-            defaults.set(try JSONEncoder().encode(DemoCoach.models(of: providers[0])[0]), forKey: "coachModel")
+            let model = UserDefaults.standard.string(forKey: "model").map { CoachModel(id: $0, name: $0) } ?? DemoCoach.models(of: providers[0])[0]
+            defaults.set(try JSONEncoder().encode(model), forKey: "coachModel")
             for provider in providers { _ = KeyStore(service: "demo.coach").save("demo", for: provider) }
         }
         DemoCoach.chats(UserDefaults.standard.integer(forKey: "chats")).forEach(container.mainContext.insert)

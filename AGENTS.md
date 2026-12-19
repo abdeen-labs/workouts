@@ -1,0 +1,101 @@
+# Working on Workouts
+
+A native iPhone app in Swift and SwiftUI, with SwiftData for storage. iOS 26, portrait and dark only. One package:
+AnyLanguageModel, for the Coach.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `scripts/fetch-data.sh` | Puts RepDB's free dataset into `Vendor/`. Needed once, the build stops without it |
+| `scripts/fetch-data.sh path/to/repdb-preview.zip` | Also unpacks the preview art, for Debug builds |
+| `scripts/test.sh` | Builds the app and runs all tests. Set `SIMULATOR` to a name to use another simulator than iPhone 18 Pro |
+
+Run the tests before every commit. After changing a screen, look at it, also at a large text size.
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `Workouts/Core` | The rules as plain Swift, with no storage and no screens: exercise types, grays, volume, streak, rest, insights |
+| `Workouts/Data` | SwiftData models, the library, the running workout, the export |
+| `Workouts/Services` | Apple Health, notifications, the Live Activity, the Coach's providers, the Keychain |
+| `Workouts/Media` | The only place that knows about artwork. `ExerciseMedia` picks the best source there is |
+| `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read |
+| `Workouts/Screens` | One folder or file per part of the app |
+| `Workouts/Design` | Type, buttons, rows, gestures |
+| `Workouts/Debug` | Sample data. Debug builds only |
+| `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged |
+| `Shared`, `WorkoutsWidget` | Colors and the Live Activity, also used by the widget |
+
+`project.xcproj` is Xcode's JSON project format. Never add a `project.pbxproj`. Folders are read from disk, so a new file
+belongs to its target as soon as it exists. File names must be unique within a target.
+
+## Product rules
+
+These win over convenience. If one seems wrong, ask.
+
+1. The app works offline. The only requests it makes are the Coach's, to the provider the user chose, with the user's own
+   key, from the Coach tab and its settings. No accounts, analytics, crash reporting or remote configuration.
+2. It is free: no purchases, no ads.
+3. Few things on screen. A new control needs a reason to be on a main surface.
+4. A set exists only if the user entered it. Gray numbers are placeholders: never saved, counted or exported.
+5. A day that has ended cannot change, except to correct a number in a set that was entered.
+
+## Look and words
+
+- Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
+- Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
+- No chips, no gradients, no cards inside cards. Touch targets are at least 44 points, and every control has a VoiceOver
+  label.
+- American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.
+- No text that explains what the reader already knows.
+
+## Code
+
+- Talk to AI providers through AnyLanguageModel. Only the list of models is fetched directly. Model names are never
+  hard-coded.
+- API keys live in the Keychain and nowhere else. Do not log them.
+- Do not read a SwiftData model after it was deleted: rows on their way out still redraw. Copy what they show into values,
+  as `ChatRow` and `WorkoutCard` do.
+- Time comes from the `now` that is passed in, not from `Date()`.
+
+## Tests and the user's data
+
+Tests and demos run inside the real app, with the same container and the same Keychain as whoever uses it on that simulator.
+
+- `AppModel`, `Settings` and `KeyStore` take their storage as arguments and have no defaults. Keep it that way.
+- In tests, use `World` and `World.app()`. Never use `KeyStore.app`.
+- `Coach.init` removes the keys of providers that its settings do not list. With the wrong settings, that deletes real keys.
+
+## Looking at a screen
+
+Profile > Sample data swaps the log for a year of training, a first week or nothing, and back. Each has a store of its own.
+
+For one screen, use launch arguments. That data stays in memory.
+
+```bash
+xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -coach 1 -chats 5
+```
+
+| Argument | Values |
+|---|---|
+| `-demo` | `today`, `empty` |
+| `-tab` | `today`, `workouts`, `progress`, `coach` |
+| `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `summary` |
+| `-show`, `-page` | One sheet, or one page of Profile |
+| `-art none` | The app without the preview art, as in Release builds |
+
+`Workouts/Debug/DebugLaunch.swift` has the rest.
+
+## Exercise data and art
+
+- `Vendor/` stays out of the repository. RepDB's licenses do not allow passing its data on.
+- Never bundle anything from the dataset's `premium-samples/`.
+- The preview art is for development. It stays out of Release builds and out of pictures in this repository.
+- None of RepDB's pictures may be used as input for image models.
+- To ship other art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
+
+## Commits
+
+A commit message says what changed for the person using the app. Do not push unless asked.

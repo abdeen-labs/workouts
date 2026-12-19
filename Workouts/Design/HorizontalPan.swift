@@ -50,6 +50,8 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
 /// Drag a row to the left to delete it.
 struct SwipeToDelete: ViewModifier {
     var isEnabled = true
+    /// The row comes back and waits for an answer.
+    var asksFirst = false
     let label: LocalizedStringKey
     let onDelete: () -> Void
     @State private var offset: CGFloat = 0
@@ -69,6 +71,11 @@ struct SwipeToDelete: ViewModifier {
                 switch phase {
                 case .changed(let x): offset = min(0, x)
                 case .ended(let x, let velocity) where x < -90 || velocity < -900:
+                    if asksFirst {
+                        withAnimation(.snappy(duration: 0.25)) { offset = 0 }
+                        onDelete()
+                        return
+                    }
                     withAnimation(.snappy(duration: 0.2)) { offset = -600 } completion: {
                         onDelete()
                         offset = 0
@@ -81,7 +88,7 @@ struct SwipeToDelete: ViewModifier {
 }
 
 extension View {
-    func swipeToDelete(_ label: LocalizedStringKey = "Delete", isEnabled: Bool = true, perform: @escaping () -> Void) -> some View {
-        modifier(SwipeToDelete(isEnabled: isEnabled, label: label, onDelete: perform))
+    func swipeToDelete(_ label: LocalizedStringKey = "Delete", isEnabled: Bool = true, asksFirst: Bool = false, perform: @escaping () -> Void) -> some View {
+        modifier(SwipeToDelete(isEnabled: isEnabled, asksFirst: asksFirst, label: label, onDelete: perform))
     }
 }

@@ -45,7 +45,7 @@ enum DebugLaunch {
             if UserDefaults.standard.string(forKey: "ticking") != nil { clock.release() }
         }
         if let name = UserDefaults.standard.string(forKey: "tab") {
-            app.tab = name == "progress" ? .progress : name == "coach" ? .coach : .today
+            app.tab = AppTab.allCases.first { "\($0)" == name } ?? .today
         }
         return app
     }

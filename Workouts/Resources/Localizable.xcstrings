@@ -1,7 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@" : {},
+    "%@" : {
+
+    },
     "%@ · last time %@" : {
       "localizations" : {
         "en" : {
@@ -12,8 +14,12 @@
         }
       }
     },
-    "%@ · not done" : {},
-    "%@ API key" : {},
+    "%@ · not done" : {
+
+    },
+    "%@ API key" : {
+
+    },
     "%@ could not answer (error %lld)." : {
       "localizations" : {
         "en" : {
@@ -24,14 +30,30 @@
         }
       }
     },
-    "%@ declined to answer that." : {},
-    "%@ did not accept this API key." : {},
-    "%@ each" : {},
-    "%@ lifted" : {},
-    "%@ no longer offers this model. Pick another one in Profile." : {},
-    "%@ offers no model for this key." : {},
-    "%@ Pull down to try again." : {},
-    "%@ says this key is out of credit or over its limit." : {},
+    "%@ declined to answer that." : {
+
+    },
+    "%@ did not accept this API key." : {
+
+    },
+    "%@ each" : {
+
+    },
+    "%@ lifted" : {
+
+    },
+    "%@ no longer offers this model. Pick another one in Profile." : {
+
+    },
+    "%@ offers no model for this key." : {
+
+    },
+    "%@ Pull down to try again." : {
+
+    },
+    "%@ says this key is out of credit or over its limit." : {
+
+    },
     "%@, %@" : {
       "localizations" : {
         "en" : {
@@ -130,7 +152,9 @@
         }
       }
     },
-    "%lld min" : {},
+    "%lld min" : {
+
+    },
     "%lld reps" : {
       "localizations" : {
         "en" : {
@@ -229,84 +253,240 @@
         }
       }
     },
-    "© Abdeen Industries · Mozilla Public License 2.0" : {},
-    "15 seconds less" : {},
-    "15 seconds more" : {},
-    "Abductors" : {},
-    "Add" : {},
-    "Add %lld" : {},
-    "Add a workout or a rest day." : {},
-    "Add an API key for a written weekly review and questions. Your log is sent only to the provider you pick." : {},
-    "Add another workout to this day." : {},
-    "Add API key" : {},
-    "Add exercise" : {},
-    "Add segment" : {},
-    "Add set" : {},
-    "Added %@" : {},
-    "Adductors" : {},
-    "AI can make mistakes." : {},
-    "All" : {},
-    "Allow Workouts in the Health app, under your profile and Apps, then turn this on again." : {},
-    "Anything else?" : {},
-    "API key" : {},
-    "Apple Health" : {},
-    "Apple Health could not be reached." : {},
-    "Apple Health did not save this workout" : {},
-    "Apple Health is not available on this device." : {},
-    "Arms" : {},
-    "Ask about your training" : {},
-    "Asking which models your key can use…" : {},
-    "Assisted pull-up machine" : {},
-    "Back" : {},
-    "Best %@" : {},
-    "Best set %@" : {},
-    "Best set per session" : {},
-    "Best set up three sessions running: %@." : {},
-    "best set, %@" : {},
-    "best set, %@ each" : {},
-    "best streak" : {},
-    "Best yet" : {},
-    "Biceps" : {},
-    "Bodyweight" : {},
-    "Box" : {},
-    "Calves" : {},
-    "Cancel" : {},
-    "Cardio" : {},
-    "Change plan" : {},
-    "Changes the length" : {},
-    "Checking…" : {},
-    "Chest" : {},
-    "Choose" : {},
-    "Choose a model" : {},
-    "Clear" : {},
-    "Coach" : {},
-    "Core" : {},
-    "Could not open your workouts" : {},
-    "Current" : {},
-    "Current streak" : {},
-    "Cycling" : {},
-    "day streak" : {},
-    "Delete" : {},
-    "Delete %@?" : {},
-    "Delete set" : {},
-    "Delete workout" : {},
-    "Discard this workout?" : {},
-    "Discard workout" : {},
-    "Dismiss" : {},
-    "Distance" : {},
-    "Distance up three sessions running: %@." : {},
-    "Done" : {},
-    "Done keeps %@" : {},
-    "Done today" : {},
-    "Each workout you end is saved with its time, its distance and an estimate of its energy. Your body weight is read from Health for that estimate. Without one, no energy is saved." : {},
-    "Edit" : {},
-    "Elapsed time" : {},
-    "Elliptical" : {},
-    "End" : {},
-    "End and save" : {},
-    "End workout?" : {},
-    "Equipment" : {},
-    "Estimated one-rep max" : {},
+    "© Abdeen Industries · Mozilla Public License 2.0" : {
+
+    },
+    "15 seconds less" : {
+
+    },
+    "15 seconds more" : {
+
+    },
+    "Abductors" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add %lld" : {
+
+    },
+    "Add a workout or a rest day." : {
+
+    },
+    "Add an API key for a written weekly review and questions. Your log is sent only to the provider you pick." : {
+
+    },
+    "Add another workout to this day." : {
+
+    },
+    "Add API key" : {
+
+    },
+    "Add exercise" : {
+
+    },
+    "Add segment" : {
+
+    },
+    "Add set" : {
+
+    },
+    "Added %@" : {
+
+    },
+    "Adductors" : {
+
+    },
+    "AI can make mistakes." : {
+
+    },
+    "All" : {
+
+    },
+    "Allow Workouts in the Health app, under your profile and Apps, then turn this on again." : {
+
+    },
+    "Anything else?" : {
+
+    },
+    "API key" : {
+
+    },
+    "Apple Health" : {
+
+    },
+    "Apple Health could not be reached." : {
+
+    },
+    "Apple Health did not save this workout" : {
+
+    },
+    "Apple Health is not available on this device." : {
+
+    },
+    "Arms" : {
+
+    },
+    "Ask about your training" : {
+
+    },
+    "Asking which models your key can use…" : {
+
+    },
+    "Assisted pull-up machine" : {
+
+    },
+    "Back" : {
+
+    },
+    "Best %@" : {
+
+    },
+    "Best set %@" : {
+
+    },
+    "Best set per session" : {
+
+    },
+    "Best set up three sessions running: %@." : {
+
+    },
+    "best set, %@" : {
+
+    },
+    "best set, %@ each" : {
+
+    },
+    "best streak" : {
+
+    },
+    "Best yet" : {
+
+    },
+    "Biceps" : {
+
+    },
+    "Bodyweight" : {
+
+    },
+    "Box" : {
+
+    },
+    "Calves" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Cardio" : {
+
+    },
+    "Change plan" : {
+
+    },
+    "Changes the length" : {
+
+    },
+    "Checking…" : {
+
+    },
+    "Chest" : {
+
+    },
+    "Choose" : {
+
+    },
+    "Choose a model" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Coach" : {
+
+    },
+    "Core" : {
+
+    },
+    "Could not open your workouts" : {
+
+    },
+    "Current" : {
+
+    },
+    "Current streak" : {
+
+    },
+    "Cycling" : {
+
+    },
+    "day streak" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete set" : {
+
+    },
+    "Delete workout" : {
+
+    },
+    "Discard this workout?" : {
+
+    },
+    "Discard workout" : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Distance" : {
+
+    },
+    "Distance up three sessions running: %@." : {
+
+    },
+    "Done" : {
+
+    },
+    "Done keeps %@" : {
+
+    },
+    "Done today" : {
+
+    },
+    "Each workout you end is saved with its time, its distance and an estimate of its energy. Your body weight is read from Health for that estimate. Without one, no energy is saved." : {
+
+    },
+    "Edit" : {
+
+    },
+    "Elapsed time" : {
+
+    },
+    "Elliptical" : {
+
+    },
+    "End" : {
+
+    },
+    "End and save" : {
+
+    },
+    "End workout?" : {
+
+    },
+    "Equipment" : {
+
+    },
+    "Estimated one-rep max" : {
+
+    },
     "Exercise %lld of %lld, open list" : {
       "localizations" : {
         "en" : {
@@ -317,25 +497,66 @@
         }
       }
     },
-    "Exercise data by RepDB (repdb.co)" : {},
-    "Exercises" : {},
-    "Exercises you have done show up here." : {},
-    "Export data" : {},
-    "EZ bar" : {},
-    "farthest" : {},
-    "Farthest %@" : {},
-    "Farthest per session" : {},
-    "Flexibility" : {},
-    "Forearms" : {},
-    "Front delts" : {},
-    "ft" : {},
-    "Full body" : {},
-    "Glutes" : {},
-    "Google did not accept the request. Check the API key and the model." : {},
-    "Hamstrings" : {},
-    "Hip flexors" : {},
-    "hours" : {},
-    "How %@ looks" : {},
+    "Exercise data by RepDB (repdb.co)" : {
+
+    },
+    "Exercises" : {
+
+    },
+    "Exercises you have done show up here." : {
+
+    },
+    "Export data" : {
+
+    },
+    "EZ bar" : {
+
+    },
+    "farthest" : {
+
+    },
+    "Farthest %@" : {
+
+    },
+    "Farthest per session" : {
+
+    },
+    "Flexibility" : {
+
+    },
+    "Forearms" : {
+
+    },
+    "Front delts" : {
+
+    },
+    "ft" : {
+
+    },
+    "Full body" : {
+
+    },
+    "Give one a name and pick its exercises." : {
+
+    },
+    "Glutes" : {
+
+    },
+    "Google did not accept the request. Check the API key and the model." : {
+
+    },
+    "Hamstrings" : {
+
+    },
+    "Hip flexors" : {
+
+    },
+    "hours" : {
+
+    },
+    "How %@ looks" : {
+
+    },
     "In %lld days" : {
       "localizations" : {
         "en" : {
@@ -358,62 +579,177 @@
         }
       }
     },
-    "In progress" : {},
-    "Incl %" : {},
-    "Incline" : {},
-    "It also leaves any day it is planned for. What you have already logged stays." : {},
-    "Keep going" : {},
-    "Keep these changes in %@" : {},
-    "Key saved" : {},
-    "Kilograms" : {},
-    "Kilometers" : {},
-    "km" : {},
-    "km/h" : {},
-    "Last done %@" : {},
-    "Last done yesterday" : {},
-    "last time %@" : {},
-    "Last time %@ on this set" : {},
-    "Lats" : {},
-    "Level" : {},
-    "Log set" : {},
-    "Longest %@" : {},
-    "longest time" : {},
-    "Longest time per session" : {},
-    "Lower back" : {},
-    "Lower body" : {},
-    "m" : {},
-    "mi" : {},
-    "Miles" : {},
-    "Missed" : {},
-    "Mixed Cardio" : {},
-    "Model" : {},
-    "most reps" : {},
-    "Most reps per session" : {},
-    "Move down" : {},
-    "Move up" : {},
-    "mph" : {},
-    "Muscle" : {},
-    "Muscle map" : {},
-    "Name" : {},
-    "New workout" : {},
-    "Next" : {},
-    "Next keeps %@" : {},
-    "Next session" : {},
-    "No connection." : {},
-    "No exercises found" : {},
-    "No sets entered, so there is nothing to save." : {},
-    "Not entered" : {},
-    "Not entered, suggested %@" : {},
-    "Not trained in %lld days." : {},
-    "Nothing highlighted" : {},
-    "Nothing logged" : {},
-    "Nothing planned" : {},
-    "Nothing stands out yet. Keep logging and what changes shows up here." : {},
-    "Nothing to do. It keeps your streak." : {},
-    "Obliques" : {},
-    "Off" : {},
-    "On" : {},
-    "Opens the numbers so you can correct one" : {},
+    "In progress" : {
+
+    },
+    "Incl %" : {
+
+    },
+    "Incline" : {
+
+    },
+    "It also leaves any day it is planned for. What you have already logged stays." : {
+
+    },
+    "Keep going" : {
+
+    },
+    "Keep these changes in %@" : {
+
+    },
+    "Key saved" : {
+
+    },
+    "Kilograms" : {
+
+    },
+    "Kilometers" : {
+
+    },
+    "km" : {
+
+    },
+    "km/h" : {
+
+    },
+    "Last done %@" : {
+
+    },
+    "Last done yesterday" : {
+
+    },
+    "last time %@" : {
+
+    },
+    "Last time %@ on this set" : {
+
+    },
+    "Lats" : {
+
+    },
+    "Level" : {
+
+    },
+    "Log set" : {
+
+    },
+    "Longest %@" : {
+
+    },
+    "longest time" : {
+
+    },
+    "Longest time per session" : {
+
+    },
+    "Lower back" : {
+
+    },
+    "Lower body" : {
+
+    },
+    "m" : {
+
+    },
+    "mi" : {
+
+    },
+    "Miles" : {
+
+    },
+    "Missed" : {
+
+    },
+    "Mixed Cardio" : {
+
+    },
+    "Model" : {
+
+    },
+    "most reps" : {
+
+    },
+    "Most reps per session" : {
+
+    },
+    "Move down" : {
+
+    },
+    "Move up" : {
+
+    },
+    "mph" : {
+
+    },
+    "Muscle" : {
+
+    },
+    "Muscle map" : {
+
+    },
+    "Name" : {
+
+    },
+    "New workout" : {
+
+    },
+    "Next" : {
+
+    },
+    "Next keeps %@" : {
+
+    },
+    "Next session" : {
+
+    },
+    "No connection." : {
+
+    },
+    "No exercises found" : {
+
+    },
+    "No sets entered, so there is nothing to save." : {
+
+    },
+    "No workouts yet" : {
+
+    },
+    "Not entered" : {
+
+    },
+    "Not entered, suggested %@" : {
+
+    },
+    "Not trained in %lld days." : {
+
+    },
+    "Nothing highlighted" : {
+
+    },
+    "Nothing logged" : {
+
+    },
+    "Nothing planned" : {
+
+    },
+    "Nothing stands out yet. Keep logging and what changes shows up here." : {
+
+    },
+    "Nothing to do. It keeps your streak." : {
+
+    },
+    "Obliques" : {
+
+    },
+    "Off" : {
+
+    },
+    "On" : {
+
+    },
+    "Opens the numbers so you can correct one" : {
+
+    },
     "Page %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -424,50 +760,138 @@
         }
       }
     },
-    "Paste your key" : {},
-    "Pause" : {},
-    "Paused" : {},
-    "Photo" : {},
-    "Pick whose model writes your reviews. You use your own API key and pay them directly." : {},
-    "Planned" : {},
-    "Planned for %@" : {},
-    "Planned for today" : {},
-    "Planned for tomorrow" : {},
-    "Plate" : {},
-    "Pounds" : {},
-    "Profile" : {},
-    "Progress" : {},
-    "Provider" : {},
-    "Pull down for a review of your week." : {},
-    "Pull-up bar" : {},
-    "Quads" : {},
-    "Rear delts" : {},
-    "Recent" : {},
-    "Remove" : {},
-    "Remove API key" : {},
-    "Remove exercise" : {},
-    "Remove the API key?" : {},
-    "Reorder %@" : {},
-    "Replace" : {},
-    "Reps" : {},
-    "Reps each side" : {},
-    "Reps up three sessions running: %@." : {},
-    "Rest" : {},
-    "Rest day" : {},
-    "Rest for %@" : {},
-    "Rest for this exercise" : {},
-    "Rest over" : {},
-    "Restart" : {},
-    "Resume" : {},
-    "Rhomboids" : {},
-    "Rotator cuff" : {},
-    "Rowing" : {},
-    "Rowing machine" : {},
-    "Running" : {},
-    "Save" : {},
-    "Save workouts" : {},
-    "Saved" : {},
-    "Saved to Apple Health · %@" : {},
+    "Paste your key" : {
+
+    },
+    "Pause" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Photo" : {
+
+    },
+    "Pick whose model writes your reviews. You use your own API key and pay them directly." : {
+
+    },
+    "Planned" : {
+
+    },
+    "Planned for %@" : {
+
+    },
+    "Planned for today" : {
+
+    },
+    "Planned for tomorrow" : {
+
+    },
+    "Plate" : {
+
+    },
+    "Pounds" : {
+
+    },
+    "Profile" : {
+
+    },
+    "Progress" : {
+
+    },
+    "Provider" : {
+
+    },
+    "Pull down for a review of your week." : {
+
+    },
+    "Pull-up bar" : {
+
+    },
+    "Quads" : {
+
+    },
+    "Rear delts" : {
+
+    },
+    "Recent" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove API key" : {
+
+    },
+    "Remove exercise" : {
+
+    },
+    "Remove the API key?" : {
+
+    },
+    "Reorder %@" : {
+
+    },
+    "Replace" : {
+
+    },
+    "Reps" : {
+
+    },
+    "Reps each side" : {
+
+    },
+    "Reps up three sessions running: %@." : {
+
+    },
+    "Rest" : {
+
+    },
+    "Rest day" : {
+
+    },
+    "Rest for %@" : {
+
+    },
+    "Rest for this exercise" : {
+
+    },
+    "Rest over" : {
+
+    },
+    "Restart" : {
+
+    },
+    "Resume" : {
+
+    },
+    "Rhomboids" : {
+
+    },
+    "Rotator cuff" : {
+
+    },
+    "Rowing" : {
+
+    },
+    "Rowing machine" : {
+
+    },
+    "Running" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save workouts" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved to Apple Health · %@" : {
+
+    },
     "Search %lld exercises" : {
       "localizations" : {
         "en" : {
@@ -490,9 +914,15 @@
         }
       }
     },
-    "Search exercises" : {},
-    "Seg" : {},
-    "Segment %lld" : {},
+    "Search exercises" : {
+
+    },
+    "Seg" : {
+
+    },
+    "Segment %lld" : {
+
+    },
     "Segment %lld · was %@" : {
       "localizations" : {
         "en" : {
@@ -513,14 +943,30 @@
         }
       }
     },
-    "Send" : {},
-    "Serratus" : {},
-    "session" : {},
-    "Session" : {},
-    "sessions" : {},
-    "set" : {},
-    "Set" : {},
-    "Set %lld" : {},
+    "Send" : {
+
+    },
+    "Serratus" : {
+
+    },
+    "session" : {
+
+    },
+    "Session" : {
+
+    },
+    "sessions" : {
+
+    },
+    "set" : {
+
+    },
+    "Set" : {
+
+    },
+    "Set %lld" : {
+
+    },
     "Set %lld · was %@" : {
       "localizations" : {
         "en" : {
@@ -541,59 +987,168 @@
         }
       }
     },
-    "sets" : {},
-    "Sets you have already entered keep the unit they were entered in." : {},
-    "Settings" : {},
-    "Shins" : {},
-    "Shoulders" : {},
-    "Shows how to do it and what to swap it for" : {},
-    "Side delts" : {},
-    "Ski erg" : {},
-    "Skip rest" : {},
-    "Source and licenses" : {},
-    "Speed" : {},
-    "Stair Climbing" : {},
-    "Start" : {},
-    "Start rest" : {},
-    "Stop" : {},
-    "Stop segment" : {},
-    "Stop the clock" : {},
-    "Strength Training" : {},
-    "Swap for" : {},
-    "Tap a number to correct it." : {},
-    "The answer could not be read." : {},
-    "The API key could not be read from the Keychain. Add it again in Profile." : {},
-    "The saved review goes too." : {},
-    "They will be deleted." : {},
-    "Thinking…" : {},
-    "This week" : {},
-    "time" : {},
-    "Time" : {},
-    "Time each side" : {},
-    "Time up three sessions running: %@." : {},
-    "Today" : {},
-    "Today, %@" : {},
-    "Tomorrow" : {},
-    "Traps" : {},
-    "Triceps" : {},
-    "Try again" : {},
-    "Type a value" : {},
-    "Units" : {},
-    "View workout" : {},
-    "Volume down %lld%% from last week." : {},
-    "Volume up %lld%% from last week." : {},
-    "Walking" : {},
-    "Week of %@" : {},
-    "Weight" : {},
-    "When you use the Coach, a summary of your last four weeks of training and the questions you ask go to %@. Nothing else is sent, and nothing goes anywhere else." : {},
-    "workout" : {},
-    "Workout name" : {},
-    "workouts" : {},
-    "Workouts export" : {},
-    "Writing your review…" : {},
-    "Yesterday" : {},
-    "You can make one at %@. It is kept in this iPhone's Keychain." : {},
-    "Your first review appears here once you have logged a workout." : {}
+    "sets" : {
+
+    },
+    "Sets you have already entered keep the unit they were entered in." : {
+
+    },
+    "Settings" : {
+
+    },
+    "Shins" : {
+
+    },
+    "Shoulders" : {
+
+    },
+    "Shows how to do it and what to swap it for" : {
+
+    },
+    "Side delts" : {
+
+    },
+    "Ski erg" : {
+
+    },
+    "Skip rest" : {
+
+    },
+    "Source and licenses" : {
+
+    },
+    "Speed" : {
+
+    },
+    "Stair Climbing" : {
+
+    },
+    "Start" : {
+
+    },
+    "Start rest" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stop segment" : {
+
+    },
+    "Stop the clock" : {
+
+    },
+    "Strength Training" : {
+
+    },
+    "Swap for" : {
+
+    },
+    "Tap a number to correct it." : {
+
+    },
+    "The answer could not be read." : {
+
+    },
+    "The API key could not be read from the Keychain. Add it again in Profile." : {
+
+    },
+    "The saved review goes too." : {
+
+    },
+    "They will be deleted." : {
+
+    },
+    "Thinking…" : {
+
+    },
+    "This week" : {
+
+    },
+    "time" : {
+
+    },
+    "Time" : {
+
+    },
+    "Time each side" : {
+
+    },
+    "Time up three sessions running: %@." : {
+
+    },
+    "Today" : {
+
+    },
+    "Today, %@" : {
+
+    },
+    "Tomorrow" : {
+
+    },
+    "Traps" : {
+
+    },
+    "Triceps" : {
+
+    },
+    "Try again" : {
+
+    },
+    "Type a value" : {
+
+    },
+    "Units" : {
+
+    },
+    "View workout" : {
+
+    },
+    "Volume down %lld%% from last week." : {
+
+    },
+    "Volume up %lld%% from last week." : {
+
+    },
+    "Walking" : {
+
+    },
+    "Week of %@" : {
+
+    },
+    "Weight" : {
+
+    },
+    "When you use the Coach, a summary of your last four weeks of training and the questions you ask go to %@. Nothing else is sent, and nothing goes anywhere else." : {
+
+    },
+    "workout" : {
+
+    },
+    "Workout name" : {
+
+    },
+    "workouts" : {
+
+    },
+    "Workouts" : {
+
+    },
+    "Workouts export" : {
+
+    },
+    "Writing your review…" : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "You can make one at %@. It is kept in this iPhone's Keychain." : {
+
+    },
+    "Your first review appears here once you have logged a workout." : {
+
+    }
   },
   "version" : "1.0"
 }

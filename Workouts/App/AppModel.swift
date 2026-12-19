@@ -6,7 +6,7 @@ import Foundation
 import Observation
 import SwiftData
 
-enum AppTab: CaseIterable { case today, progress, coach }
+enum AppTab: CaseIterable { case today, workouts, progress, coach }
 
 @MainActor @Observable
 final class AppModel {

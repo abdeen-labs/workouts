@@ -10,15 +10,10 @@ struct AddSheet: View {
     /// The plan to replace, or nil to add.
     var replacing: PlanItem?
 
-    private enum Building: Identifiable {
-        case new, edit(Workout)
-        var id: String { if case .edit(let workout) = self { workout.id.uuidString } else { "new" } }
-    }
-
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var building: Building?
-    @State private var deleting: Workout?
+    @State private var building: BuilderTask?
+    @State private var deleting: DoomedWorkout?
 
     private var library: Library { app.library }
 
@@ -40,11 +35,11 @@ struct AddSheet: View {
                     SectionLabel("Workouts").padding(.top, canRest ? 28 : 22).padding(.bottom, 4)
                 }
                 ForEach(library.workoutsByLastDone) { workout in
-                    Button { choose(workout) } label: { SheetRow(title: workout.name, detail: detail(workout)) }
+                    Button { choose(workout) } label: { SheetRow(title: workout.name, detail: library.status(of: workout)) }
                         .buttonStyle(.quiet)
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { building = .edit(workout) }
-                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = workout }
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = DoomedWorkout(workout) }
                         }
                 }
                 Button { building = .new } label: { SheetRow(icon: "plus", title: String(localized: "New workout"), isQuiet: true) }
@@ -55,37 +50,15 @@ struct AddSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .sheetStyle([.fraction(0.7), .large])
-        .fullScreenCover(item: $building) { building in
-            switch building {
-            case .new: BuilderView(workout: nil) { choose($0) }
-            case .edit(let workout): BuilderView(workout: workout) { _ in }
-            }
+        .fullScreenCover(item: $building) { task in
+            BuilderView(workout: task.workout) { if task.workout == nil { choose($0) } }
         }
-        .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
-                            titleVisibility: .visible, presenting: deleting) { workout in
-            Button("Delete workout", role: .destructive) { library.delete(workout) }
-        } message: { _ in
-            Text("It also leaves any day it is planned for. What you have already logged stays.")
-        }
+        .confirmsDeletion(of: $deleting)
     }
 
     private func choose(_ workout: Workout?) {
         if let replacing { library.replace(replacing, with: workout) } else { library.plan(workout, on: day) }
         dismiss()
-    }
-
-    private func detail(_ workout: Workout) -> String? {
-        let planned = library.plans.keys.filter { $0 >= app.today }.sorted()
-            .first { library.openPlans(on: $0).contains { $0.workoutID == workout.id } }
-        if let planned {
-            switch app.today.days(until: planned) {
-            case 0: return String(localized: "Planned for today")
-            case 1: return String(localized: "Planned for tomorrow")
-            case 2...6: return String(localized: "Planned for \(planned.date().formatted(.dateTime.weekday(.wide)))")
-            default: return String(localized: "Planned for \(Format.dayAndMonth(planned))")
-            }
-        }
-        return library.history.last(workoutID: workout.id).map { Format.lastDone($0.day, today: app.today) }
     }
 }
 

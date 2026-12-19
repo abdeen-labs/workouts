@@ -16,6 +16,7 @@ struct BuilderView: View {
     @State private var name: String
     @State private var entries: [Entry] = []
     @State private var isPicking = false
+    @State private var deleting: DoomedWorkout?
     @FocusState private var nameIsFocused: Bool
 
     init(workout: Workout?, onSave: @escaping (Workout) -> Void) {
@@ -29,13 +30,16 @@ struct BuilderView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }.type(16).foregroundStyle(Palette.secondary).frame(minHeight: Metric.touch)
+                Button { dismiss() } label: {
+                    Text("Cancel").type(16).foregroundStyle(Palette.secondary).frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .leading)
+                }
                 Spacer()
-                Button("Save") {
+                Button {
                     onSave(app.library.saveWorkout(workout, name: trimmed, exerciseIDs: entries.map(\.exercise.id)))
                     dismiss()
+                } label: {
+                    Text("Save").type(16, .semibold).frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .trailing)
                 }
-                .type(16, .semibold).frame(minHeight: Metric.touch)
                 .disabled(trimmed.isEmpty || entries.isEmpty)
                 .opacity(trimmed.isEmpty || entries.isEmpty ? 0.35 : 1)
             }
@@ -71,6 +75,14 @@ struct BuilderView: View {
                             .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                     }
                     .buttonStyle(.quiet)
+                    if let workout {
+                        Button { deleting = DoomedWorkout(workout) } label: {
+                            Text("Delete workout").type(16, .medium).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
+                        }
+                        .buttonStyle(.quiet)
+                        .padding(.top, 24)
+                        .confirmsDeletion(of: $deleting) { dismiss() }
+                    }
                 }
                 .padding(.horizontal, Metric.margin)
                 .padding(.bottom, 24)

@@ -263,6 +263,38 @@ import Testing
         #expect(world.library.openPlans(on: day("2026-12-21")).isEmpty)
     }
 
+    @Test func aDayHoldsSeveralWorkouts() throws {
+        let today = day("2026-12-19"), push = world.workout("Push", ["pull-up"]), run = world.workout("Legs", ["front-squat"])
+        let first = try #require(world.library.plan(push, on: today))
+        let second = try #require(world.library.plan(run, on: today))
+        for (workout, item) in [(push, first), (run, second)] {
+            let engine = world.start(workout, plan: item), row = engine.current.rows[0].id
+            engine.enter(.weight, 20, row: row, of: engine.current)
+            engine.enter(.reps, 8, row: row, of: engine.current)
+            _ = engine.end()
+        }
+        #expect(world.library.history.sessions(on: today).map(\.name) == ["Push", "Legs"])
+        #expect(world.library.openPlans(on: today).isEmpty)
+        #expect(world.library.plan(push, on: today) != nil)
+    }
+
+    @Test func aWorkoutSaysWhenItIsPlannedOrWasDone() {
+        let workout = world.workout(["pull-up"])
+        #expect(world.library.status(of: workout) == nil)
+        world.log(workout, on: "2026-12-18", [[weighted(nil, 5)]])
+        #expect(world.library.status(of: workout) == "Last done yesterday")
+        world.library.plan(workout, on: day("2026-12-20"))
+        #expect(world.library.status(of: workout) == "Planned for tomorrow")
+    }
+
+    @Test func deletingAWorkoutKeepsWhatWasLogged() {
+        let workout = world.workout(["pull-up"])
+        world.log(workout, on: "2026-12-18", [[weighted(nil, 5)]])
+        world.library.delete(workout)
+        #expect(world.library.workouts.isEmpty)
+        #expect(world.library.history.sessions(on: day("2026-12-18")).count == 1)
+    }
+
     @Test func aWorkoutAndARestDayDoNotShareADay() {
         let workout = world.workout(["pull-up"])
         world.library.plan(nil, on: day("2026-12-20"))

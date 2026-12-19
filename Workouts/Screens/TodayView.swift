@@ -99,7 +99,6 @@ struct TodayView: View {
 
     @ViewBuilder private var cards: some View {
         let content = content
-        let workouts = content.filter { if case .add = $0 { false } else { true } }
         if content.isEmpty {
             nothing.padding(.horizontal, Metric.margin).padding(.bottom, 16)
         } else {
@@ -118,11 +117,16 @@ struct TodayView: View {
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
             .scrollDisabled(content.count == 1)
+            .onChange(of: content.map(\.id)) { old, new in
+                // Shows what was just added instead of the page it was added from.
+                if let added = new.first(where: { !old.contains($0) && $0 != Card.add.id }) { withAnimation(.snappy) { page = added } }
+            }
             .id(day)
             ZStack {
-                if workouts.count > 1 { PageDots(count: content.count, index: content.firstIndex { $0.id == page } ?? 0) }
+                // Also for one workout and the page that adds another: nothing else says there is more to the side.
+                if content.count > 1 { PageDots(count: content.count, index: content.firstIndex { $0.id == page } ?? 0) }
             }
-            .frame(height: workouts.count > 1 ? 30 : 16)
+            .frame(height: content.count > 1 ? 30 : 16)
         }
     }
 
@@ -181,7 +185,7 @@ struct TodayView: View {
 }
 
 /// Two centered lines with a button at the bottom.
-private struct Message<Action: View>: View {
+struct Message<Action: View>: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey?
     @ViewBuilder var action: Action

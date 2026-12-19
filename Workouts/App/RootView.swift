@@ -30,6 +30,7 @@ struct RootView: View {
             Group {
                 switch app.tab {
                 case .today: TodayView()
+                case .workouts: WorkoutsScreen()
                 case .progress: ProgressScreen()
                 case .coach: CoachScreen()
                 }
@@ -46,6 +47,7 @@ private struct TabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             tab(.today, "Today", "calendar")
+            tab(.workouts, "Workouts", "dumbbell")
             tab(.progress, "Progress", "chart.xyaxis.line")
             tab(.coach, "Coach", "sparkles")
         }

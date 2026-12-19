@@ -22,8 +22,9 @@ enum DebugLaunch {
 
         let container = try Store.container(inMemory: true), catalog = try Catalog.bundled()
         if demo != "empty" { Seed(context: container.mainContext, catalog: catalog, today: today).fill() }
-        // `-coach 1` has a key for one provider, `-coach 2` for two. `-chats 5` adds that many chats.
+        // `-coach 1` has a key for one provider, `-coach 2` for two, `-coach off` is turned off. `-chats 5` adds that many chats.
         // `-model "Some Name"` is what the chosen model is called.
+        if UserDefaults.standard.string(forKey: "coach") == "off" { defaults.set(false, forKey: "coachIsOn") }
         if let count = UserDefaults.standard.string(forKey: "coach").flatMap(Int.init) {
             let providers = [CoachProvider.anthropic, .google].prefix(count)
             defaults.set(providers.map(\.rawValue), forKey: "coachKeys")
@@ -225,8 +226,8 @@ enum DebugPages {
         case "units": [.units]
         case "health": [.health]
         case "coach": [.coach]
-        case "provider": [.provider]
-        case "key": [.provider, .key(.anthropic)]
+        case "provider": [.coach, .provider]
+        case "key": [.coach, .provider, .key(.anthropic)]
         case "model": [.coach, .model]
         case "sources": [.sources]
         case "samples": [.samples]

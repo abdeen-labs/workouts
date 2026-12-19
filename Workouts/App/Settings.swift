@@ -16,6 +16,8 @@ final class Settings {
     var units: UnitPreference { didSet { save(units, "units") } }
     var name: String { didSet { defaults.set(name, forKey: "name") } }
     var healthIsOn: Bool { didSet { defaults.set(healthIsOn, forKey: "healthIsOn") } }
+    /// Off takes the Coach's tab away. Changed through `AppModel.setCoach`, which also stops what it is doing.
+    var coachIsOn: Bool { didSet { defaults.set(coachIsOn, forKey: "coachIsOn") } }
     /// Whether the Coach's provider gets the user's body weight. Off until they say so.
     var sendsBodyWeight: Bool { didSet { defaults.set(sendsBodyWeight, forKey: "sendsBodyWeight") } }
     private(set) var photo: CGImage?
@@ -29,6 +31,7 @@ final class Settings {
         units = defaults.data(forKey: "units").flatMap { try? JSONDecoder().decode(UnitPreference.self, from: $0) } ?? .standard()
         name = defaults.string(forKey: "name") ?? ""
         healthIsOn = defaults.bool(forKey: "healthIsOn")
+        coachIsOn = defaults.object(forKey: "coachIsOn") as? Bool ?? true
         sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved

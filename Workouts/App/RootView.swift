@@ -49,7 +49,7 @@ private struct TabBar: View {
             tab(.today, "Today", "calendar")
             tab(.workouts, "Workouts", "dumbbell")
             tab(.progress, "Progress", "chart.xyaxis.line")
-            tab(.coach, "Coach", "sparkles")
+            if app.settings.coachIsOn { tab(.coach, "Coach", "sparkles") }
         }
         .padding(.horizontal, Metric.margin)
         .padding(.top, 10)

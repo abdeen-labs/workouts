@@ -76,8 +76,8 @@ final class Coach {
         for provider in CoachProvider.allCases where !providers.contains(provider) { keys.remove(provider) }
     }
 
-    /// A key and a model: the Coach can write.
-    var isReady: Bool { choice != nil }
+    /// Turned on, with a key and a model: the Coach can write.
+    var isReady: Bool { settings.coachIsOn && choice != nil }
 
     var hasRecentTraining: Bool {
         let first = library.today.adding(1 - CoachSummary.days)
@@ -122,6 +122,18 @@ final class Coach {
             reviewError = nil
             lastTry = nil
         }
+    }
+
+    /// Drops what is being written, for when the Coach is turned off. The review stays due, and a question left without
+    /// its answer can be asked again.
+    func stop() {
+        if isWriting {
+            writing?.cancel()
+            lastTry = nil
+        }
+        answering.values.forEach { $0.cancel() }
+        answering = [:]
+        arriving = [:]
     }
 
     private func access() -> CoachAccess? {
@@ -196,7 +208,7 @@ final class Coach {
 
     func ask(_ text: String, in chat: Chat) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, arriving[chat.id] == nil, let choice else { return }
+        guard !question.isEmpty, isReady, arriving[chat.id] == nil, let choice else { return }
         var earlier = Array(chat.exchanges.filter { !$0.isUnanswered }.suffix(Self.memory))
         // A question can be about the review, so it goes along as an answer like any other.
         if let opening = chat.opening { earlier.insert(Exchange(question: Self.reviewQuestion, answer: opening.text, model: ""), at: 0) }

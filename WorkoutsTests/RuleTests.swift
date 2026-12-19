@@ -287,23 +287,31 @@ import Testing
         func history(_ reps: [Int]) -> History {
             History(reps.enumerated().map { session("2026-12-\(10 + $0.offset)", [logged("pull-up", [weighted(nil, $0.element)])]) })
         }
-        #expect(Insights.rising(history: history([6, 7, 8, 9]), catalog: catalog, units: lb).first?.detail == "Reps up 3 sessions in a row: 7, 8, 9.")
+        #expect(Insights.rising(history: history([6, 7, 8, 9]), catalog: catalog, units: lb)
+            == [Insight(kind: .rising, title: "Pull-Up", figures: ["7", "8", "9"], caption: "reps, up 3 sessions in a row")])
         #expect(Insights.rising(history: history([7, 8, 9]), catalog: catalog, units: lb).isEmpty)
         #expect(Insights.rising(history: history([6, 7, 7, 9]), catalog: catalog, units: lb).isEmpty)
+    }
+
+    @Test func risingWeightsNameTheirUnitOnce() {
+        let history = History([50, 55, 60, 65].enumerated().map { session("2026-12-\(10 + $0.offset)", [logged("incline-db-press", [weighted($0.element, 8)])]) })
+        let insight = Insights.rising(history: history, catalog: catalog, units: lb).first
+        #expect(insight?.figures == ["55 × 8", "60 × 8", "65 × 8"])
+        #expect(insight?.unit == "lb")
     }
 
     @Test func volumeNeedsFifteenPercent() {
         func history(_ before: Double, _ now: Double) -> History {
             History([session("2026-12-10", [logged("front-squat", [weighted(before, 10)])]), session("2026-12-17", [logged("front-squat", [weighted(now, 10)])])])
         }
-        #expect(Insights.volumeChanges(history: history(100, 79), catalog: catalog, today: today).first == Insight(kind: .volume, title: "Lower body", detail: "Volume down 21% from last week."))
+        #expect(Insights.volumeChanges(history: history(100, 79), catalog: catalog, today: today).first == Insight(kind: .volume, title: "Lower body", figures: ["21%"], caption: "less volume than last week"))
         #expect(Insights.volumeChanges(history: history(100, 115), catalog: catalog, today: today).count == 1)
         #expect(Insights.volumeChanges(history: history(100, 110), catalog: catalog, today: today).isEmpty)
     }
 
     @Test func untrainedMeansFifteenToSixtyDays() {
         func history(_ on: String) -> History { History([session(on, [logged("standing-calf-raise", [weighted(100, 10)])])]) }
-        #expect(Insights.untrained(history: history("2026-12-03"), catalog: catalog, today: today).contains(Insight(kind: .untrained, title: "Calves", detail: "Not trained in 16 days.")))
+        #expect(Insights.untrained(history: history("2026-12-03"), catalog: catalog, today: today).contains(Insight(kind: .untrained, title: "Calves", figures: ["16 days"], caption: "since last trained")))
         #expect(Insights.untrained(history: history("2026-12-05"), catalog: catalog, today: today).isEmpty)
         #expect(Insights.untrained(history: history("2026-10-01"), catalog: catalog, today: today).isEmpty)
     }

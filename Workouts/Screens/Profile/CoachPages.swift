@@ -23,7 +23,7 @@ struct CoachSetupSheet: View {
     }
 }
 
-/// Profile's page once there is a key.
+/// Profile's page. Off leaves only the switch.
 struct CoachPage: View {
     @Environment(AppModel.self) private var app
     @Environment(SettingsRoute.self) private var route
@@ -32,37 +32,51 @@ struct CoachPage: View {
     @State private var hasLooked = false
 
     var body: some View {
-        let coach = app.coach, sends = app.settings.sendsBodyWeight
+        let coach = app.coach, isOn = app.settings.coachIsOn
         SettingsFrame(title: String(localized: "Coach")) {
-            if !coach.providers.isEmpty {
-                row(String(localized: "Model"), coach.choice?.model.name ?? String(localized: "Choose"), .model)
-            }
-            row(String(localized: "API keys"), coach.providers.isEmpty ? String(localized: "Add") : coach.providers.map(\.name).formatted(.list(type: .and, width: .narrow)), .provider)
-            Toggle(isOn: Binding { sends } set: { isOn in
-                guard !isAsking else { return }
-                isAsking = true
-                Task {
-                    await app.setSendsBodyWeight(isOn)
-                    isAsking = false
+            toggle("Use the Coach", Binding { isOn } set: { isOn in withAnimation(.snappy) { app.setCoach(isOn) } })
+            if isOn {
+                if !coach.providers.isEmpty {
+                    row(String(localized: "Model"), coach.choice?.model.name ?? String(localized: "Choose"), .model)
                 }
-            }) { Text("Send body weight").type(17, .medium) }
-                .toggleStyle(PlainSwitch())
-                .padding(.vertical, 8).frame(minHeight: 64).hairline()
-            Group {
-                if !sends {
-                    Explanation("Reads your body weight from Apple Health and includes it with your training log.")
-                } else if let weight {
-                    Explanation("\(weight.text(app.settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)) in Apple Health.")
-                } else if hasLooked {
-                    Explanation("No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps.")
-                }
+                row(String(localized: "API keys"), coach.providers.isEmpty ? String(localized: "Add") : coach.providers.map(\.name).formatted(.list(type: .and, width: .narrow)), .provider)
+                if !coach.providers.isEmpty { bodyWeight }
+            } else if !coach.providers.isEmpty || !coach.chats.isEmpty {
+                Explanation("Your API keys and chats are kept.").padding(.top, 16)
             }
-            .padding(.top, 16)
         }
-        .task(id: sends) {
+        .task(id: app.settings.sendsBodyWeight) {
             weight = await coach.bodyWeight()
             hasLooked = true
         }
+    }
+
+    @ViewBuilder private var bodyWeight: some View {
+        let sends = app.settings.sendsBodyWeight
+        toggle("Send body weight", Binding { sends } set: { isOn in
+            guard !isAsking else { return }
+            isAsking = true
+            Task {
+                await app.setSendsBodyWeight(isOn)
+                isAsking = false
+            }
+        })
+        Group {
+            if !sends {
+                Explanation("Reads your body weight from Apple Health and includes it with your training log.")
+            } else if let weight {
+                Explanation("\(weight.text(app.settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)) in Apple Health.")
+            } else if hasLooked {
+                Explanation("No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps.")
+            }
+        }
+        .padding(.top, 16)
+    }
+
+    private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { Text(title).type(17, .medium) }
+            .toggleStyle(PlainSwitch())
+            .padding(.vertical, 8).frame(minHeight: 64).hairline()
     }
 
     private func row(_ title: String, _ value: String, _ page: SettingsPage) -> some View {

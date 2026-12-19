@@ -102,7 +102,7 @@ private struct ExchangeView: View {
             } else {
                 if showsModel { Text(exchange.model).type(12).foregroundStyle(Palette.footnote) }
                 if exchange.isUnanswered {
-                    Text(exchange.problem ?? String(localized: "The app closed before the reply finished.")).type(14).foregroundStyle(Palette.secondary)
+                    Text(exchange.problem ?? String(localized: "The reply didn't finish.")).type(14).foregroundStyle(Palette.secondary)
                     if let askAgain {
                         Button(action: askAgain) { Text("Try again").type(15, .medium).frame(minHeight: Metric.touch) }.buttonStyle(.quiet).padding(.top, -14)
                     }

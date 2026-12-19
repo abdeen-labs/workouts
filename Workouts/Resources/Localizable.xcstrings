@@ -299,6 +299,9 @@
     "Add exercise" : {
 
     },
+    "Add one to get weekly reviews and ask questions about your training." : {
+
+    },
     "Add segment" : {
 
     },
@@ -359,13 +362,13 @@
     "Best set per session" : {
 
     },
-    "Best set up 3 sessions in a row: %@." : {
-
-    },
     "best set, %@" : {
 
     },
     "best set, %@ each" : {
+
+    },
+    "best set, up 3 sessions in a row" : {
 
     },
     "best streak" : {
@@ -501,7 +504,7 @@
     "Distance" : {
 
     },
-    "Distance up 3 sessions in a row: %@." : {
+    "distance, up 3 sessions in a row" : {
 
     },
     "Done" : {
@@ -677,6 +680,9 @@
     "Lats" : {
 
     },
+    "less volume than last week" : {
+
+    },
     "Level" : {
 
     },
@@ -717,6 +723,9 @@
 
     },
     "Model" : {
+
+    },
+    "more volume than last week" : {
 
     },
     "most reps" : {
@@ -764,6 +773,12 @@
     "Next session" : {
 
     },
+    "No API key" : {
+
+    },
+    "No API key yet" : {
+
+    },
     "No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps." : {
 
     },
@@ -774,6 +789,9 @@
 
     },
     "No internet connection." : {
+
+    },
+    "No model chosen" : {
 
     },
     "No sets have been logged yet, so there's nothing to save." : {
@@ -788,9 +806,6 @@
     "Not entered, suggested %@" : {
 
     },
-    "Not trained in %lld days." : {
-
-    },
     "Nothing highlighted" : {
 
     },
@@ -798,9 +813,6 @@
 
     },
     "Nothing planned" : {
-
-    },
-    "Nothing to highlight yet." : {
 
     },
     "Obliques" : {
@@ -912,7 +924,7 @@
     "Reps each side" : {
 
     },
-    "Reps up 3 sessions in a row: %@." : {
+    "reps, up 3 sessions in a row" : {
 
     },
     "Rest" : {
@@ -1085,6 +1097,9 @@
     "Side delts" : {
 
     },
+    "since last trained" : {
+
+    },
     "Ski erg" : {
 
     },
@@ -1121,7 +1136,7 @@
     "Tap a number to edit it." : {
 
     },
-    "The app closed before the reply finished." : {
+    "The reply didn't finish." : {
 
     },
     "Thinking…" : {
@@ -1145,7 +1160,7 @@
     "Time each side" : {
 
     },
-    "Time up 3 sessions in a row: %@." : {
+    "time, up 3 sessions in a row" : {
 
     },
     "Today" : {
@@ -1169,13 +1184,10 @@
     "Units" : {
 
     },
+    "Use the Coach" : {
+
+    },
     "View workout" : {
-
-    },
-    "Volume down %lld%% from last week." : {
-
-    },
-    "Volume up %lld%% from last week." : {
 
     },
     "Walking" : {
@@ -1209,6 +1221,9 @@
 
     },
     "You can create a key at %@. It's stored in your iPhone's Keychain." : {
+
+    },
+    "Your API keys and chats are kept." : {
 
     },
     "Your first weekly review will appear here after you log a workout." : {

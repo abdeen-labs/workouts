@@ -21,7 +21,7 @@
 - Supports Lock Screen and Dynamic Island Live Activities so you can log the next set or skip rest without opening the app.
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
 - Tracks weekly totals, monthly consistency, and per-exercise progress over time.
-- Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and follow-up questions.
+- Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and follow-up questions, or turn the Coach off to remove its tab.
 - Exports your full history as JSON and can optionally save finished workouts to Apple Health.
 
 <p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>

@@ -119,6 +119,14 @@ final class AppModel {
         refreshDay()
     }
 
+    /// Off takes its tab away and stops it at once. Keys and chats stay for when it is turned on again.
+    func setCoach(_ isOn: Bool) {
+        settings.coachIsOn = isOn
+        guard !isOn else { return }
+        coach.stop()
+        if tab == .coach { tab = .today }
+    }
+
     // MARK: Apple Health
 
     /// Turning it on is when iOS asks for permission. It stays off without it. Returns what to tell the user.

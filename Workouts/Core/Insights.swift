@@ -9,8 +9,13 @@ struct Insight: Sendable, Equatable, Identifiable {
     enum Kind: Sendable, Equatable { case rising, volume, untrained }
     var kind: Kind
     var title: String
-    var detail: String
-    var id: String { title + detail }
+    /// The numbers it is about. Several are one exercise over time, the newest last.
+    var figures: [String]
+    /// The unit of a weight, which the figures leave out.
+    var unit: String?
+    /// Reads on from the figures.
+    var caption: String
+    var id: String { "\(kind) \(title)" }
 }
 
 enum Insights {
@@ -28,14 +33,21 @@ enum Insights {
             let lines = history.headlines(for: id).suffix(4).map(\.headline)
             guard lines.count == 4, zip(lines, lines.dropFirst()).allSatisfy({ $1.score > $0.score + 1e-9 }),
                   let name = catalog[id]?.name else { return nil }
-            let values = lines.suffix(3).map { Format.headline($0) }
-            let detail = switch lines[0].measure {
-            case .bestSet: String(localized: "Best set up 3 sessions in a row: \(values.joined(separator: ", ")).")
-            case .reps: String(localized: "Reps up 3 sessions in a row: \(lines.suffix(3).map { String($0.values.reps ?? 0) }.joined(separator: ", ")).")
-            case .time: String(localized: "Time up 3 sessions in a row: \(values.joined(separator: ", ")).")
-            case .distance: String(localized: "Distance up 3 sessions in a row: \(values.joined(separator: ", ")).")
+            let measure = lines[0].measure
+            let figures = lines.suffix(3).map { line in
+                switch measure {
+                case .bestSet: Format.set(line.values, kind: .weighted, units: units)
+                case .reps: String(line.values.reps ?? 0)
+                case .time, .distance: Format.headline(line)
+                }
             }
-            return Insight(kind: .rising, title: name, detail: detail)
+            let caption = switch measure {
+            case .bestSet: String(localized: "best set, up 3 sessions in a row")
+            case .reps: String(localized: "reps, up 3 sessions in a row")
+            case .time: String(localized: "time, up 3 sessions in a row")
+            case .distance: String(localized: "distance, up 3 sessions in a row")
+            }
+            return Insight(kind: .rising, title: name, figures: figures, unit: measure == .bestSet ? units.weight.rawValue : nil, caption: caption)
         }
     }
 
@@ -55,11 +67,8 @@ enum Insights {
             guard let old = before[region], old > 0, let new = now[region], new > 0 else { return nil }
             let change = (new - old) / old
             guard abs(change) >= 0.15 else { return nil }
-            let percent = Int((abs(change) * 100).rounded())
-            let detail = change > 0
-                ? String(localized: "Volume up \(percent)% from last week.")
-                : String(localized: "Volume down \(percent)% from last week.")
-            return (abs(change), Insight(kind: .volume, title: region.name, detail: detail))
+            let caption = change > 0 ? String(localized: "more volume than last week") : String(localized: "less volume than last week")
+            return (abs(change), Insight(kind: .volume, title: region.name, figures: ["\(Int((abs(change) * 100).rounded()))%"], caption: caption))
         }
         .sorted { $0.0 > $1.0 }.map(\.1)
     }
@@ -78,6 +87,6 @@ enum Insights {
         }
         return last.filter { $0.value > 14 }
             .sorted { ($0.value, $1.key.rawValue) > ($1.value, $0.key.rawValue) }
-            .map { Insight(kind: .untrained, title: $0.key.name, detail: String(localized: "Not trained in \($0.value) days.")) }
+            .map { Insight(kind: .untrained, title: $0.key.name, figures: [String(localized: "\($0.value) days")], caption: String(localized: "since last trained")) }
     }
 }

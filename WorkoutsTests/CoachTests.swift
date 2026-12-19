@@ -568,6 +568,67 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(chat.exchanges.count == 1)
     }
 
+    // MARK: Turned off
+
+    @Test func nothingIsAskedWhileItIsOff() async throws {
+        train()
+        let coach = try await ready()
+        let chat = try #require(coach.startChat("Am I strong?"))
+        await settle(coach)
+        let asked = service.asked.count
+        settings.coachIsOn = false
+        coach.open()
+        await coach.refresh()
+        coach.ask("And now?", in: chat)
+        #expect(coach.startChat("Hello?") == nil)
+        #expect(service.reviews == 0)
+        #expect(service.asked.count == asked)
+        // The key, the model and the chats are there when it is turned on again, also after a relaunch.
+        #expect(!Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name)).coachIsOn)
+        settings.coachIsOn = true
+        let again = self.coach()
+        #expect(again.isReady)
+        #expect(again.chats.count == 1)
+    }
+
+    @Test func stoppingDropsTheAnswerOnItsWay() async throws {
+        train()
+        let coach = try await ready()
+        service.holds = true
+        let chat = try #require(coach.startChat("Am I strong?"))
+        while coach.arriving[chat.id]?.text.isEmpty != false { await Task.yield() }
+        coach.stop()
+        service.holds = false
+        #expect(coach.arriving.isEmpty)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(chat.exchanges.map(\.isUnanswered) == [true])
+        coach.askAgain(in: chat)
+        await settle(coach)
+        #expect(chat.exchanges.map(\.answer) == ["Re: Am I strong?"])
+    }
+
+    @Test func aReviewThatWasStoppedIsStillDue() async throws {
+        train()
+        let coach = try await ready()
+        coach.open()
+        #expect(coach.isWriting)
+        coach.stop()
+        await settle(coach)
+        #expect(coach.review == nil)
+        coach.open()
+        await settle(coach)
+        #expect(coach.review != nil)
+    }
+
+    @Test func turningItOffLeavesItsTab() {
+        let app = world.app()
+        #expect(app.settings.coachIsOn)
+        app.tab = .coach
+        app.setCoach(false)
+        #expect(app.tab == .today)
+        #expect(!app.settings.coachIsOn)
+    }
+
     // MARK: Body weight
 
     @Test func theBodyWeightIsSentOnlyWhenTurnedOn() async throws {

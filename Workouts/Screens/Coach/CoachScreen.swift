@@ -20,17 +20,25 @@ struct CoachScreen: View {
 
     var body: some View {
         let chat = coach.currentChat
+        let insights = chat == nil && !coach.isReady
+            ? Insights.all(history: app.library.history, catalog: app.catalog, today: app.today, units: app.settings.units) : []
         VStack(spacing: 0) {
             header(chat)
-            conversation(chat)
-            Group {
-                if coach.isReady {
-                    AskField(text: $question, isFocused: $isAsking, isBusy: chat.map { coach.arriving[$0.id] != nil } ?? false) { ask(in: chat) }
-                } else {
-                    invitation(isNew: chat == nil)
+            if chat == nil, !coach.isReady, insights.isEmpty {
+                let hasKey = !coach.providers.isEmpty
+                Message(title: hasKey ? "No model chosen" : "No API key yet", detail: hasKey ? nil : "Add one to get weekly reviews and ask questions about your training.") { setUpButton }
+                    .padding(.horizontal, Metric.margin).padding(.bottom, 16)
+            } else {
+                conversation(chat, insights)
+                Group {
+                    if coach.isReady {
+                        AskField(text: $question, isFocused: $isAsking, isBusy: chat.map { coach.arriving[$0.id] != nil } ?? false) { ask(in: chat) }
+                    } else {
+                        invitation(isNew: chat == nil)
+                    }
                 }
+                .padding(.horizontal, Metric.margin)
             }
-            .padding(.horizontal, Metric.margin)
         }
         .background(Palette.background)
         .sheet(isPresented: $isBrowsing) { ChatsSheet() }
@@ -80,13 +88,13 @@ struct CoachScreen: View {
 
     // MARK: The conversation
 
-    private func conversation(_ chat: Chat?) -> some View {
+    private func conversation(_ chat: Chat?, _ insights: [Insight]) -> some View {
         Conversation(exchanges: chat?.exchanges ?? [], arriving: chat.flatMap { coach.arriving[$0.id] }, asked: asked,
                      opensAtEnd: chat != nil && chat?.id != started, askAgain: chat.flatMap { chat in coach.isReady ? { askAgain(in: chat) } : nil },
                      tapped: { isAsking = false }) {
             let review = chat == nil ? coach.isReady ? coach.review : nil : chat?.opening
             if chat == nil || review != nil {
-                VStack(alignment: .leading, spacing: 0) { opening(review, isNew: chat == nil) }.padding(.bottom, 24)
+                VStack(alignment: .leading, spacing: 0) { opening(review, insights, isNew: chat == nil) }.padding(.bottom, 24)
             }
         }
         // Not taken away when the chat starts, because the page would jump.
@@ -94,11 +102,16 @@ struct CoachScreen: View {
         .id(page)
     }
 
-    @ViewBuilder private func opening(_ review: SavedReview?, isNew: Bool) -> some View {
+    @ViewBuilder private func opening(_ review: SavedReview?, _ insights: [Insight], isNew: Bool) -> some View {
         if let review {
             ReviewView(review: review)
         } else if isNew {
-            if coach.isReady { waiting } else { insights }
+            if coach.isReady {
+                waiting
+            } else {
+                SectionLabel(String(localized: "This week")).padding(.top, 18).padding(.bottom, 12)
+                InsightCards(insights: insights)
+            }
         }
         if isNew, coach.isReady, let error = coach.reviewError {
             Text("\(error) Pull down to try again.").type(14).foregroundStyle(Palette.secondary).padding(.top, 16)
@@ -118,24 +131,19 @@ struct CoachScreen: View {
         .type(17).foregroundStyle(Palette.secondary).padding(.top, 18)
     }
 
-    @ViewBuilder private var insights: some View {
-        let insights = Insights.all(history: app.library.history, catalog: app.catalog, today: app.today, units: app.settings.units)
-        SectionLabel(String(localized: "This week")).padding(.top, 18).padding(.bottom, 4)
-        if insights.isEmpty {
-            Text("Nothing to highlight yet.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
-        }
-        ForEach(insights) { Note(title: $0.title, detail: $0.detail) }
-    }
-
     private func invitation(isNew: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if isNew, coach.providers.isEmpty {
                 Text("Add an API key to get weekly reviews and ask questions about your training.")
                     .type(15).lineSpacing(5).foregroundStyle(Palette.secondary)
             }
-            Button(coach.providers.isEmpty ? "Add API key" : "Choose a model") { isSettingUp = true }.buttonStyle(.wide(.outline))
+            setUpButton
         }
         .padding(.top, 12).padding(.bottom, 16)
+    }
+
+    private var setUpButton: some View {
+        Button(coach.providers.isEmpty ? "Add API key" : "Choose a model") { isSettingUp = true }.buttonStyle(.wide(.outline))
     }
 
     // MARK: Asking

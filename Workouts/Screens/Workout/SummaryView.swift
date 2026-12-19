@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 /// What was just done, once it is saved.
@@ -16,7 +20,7 @@ struct SummaryView: View {
                     Text(session.name).type(30, .semibold, em: -0.02).padding(.top, 2).accessibilityAddTraits(.isHeader)
                     HStack(alignment: .top, spacing: 0) {
                         Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"))
-                        Stat(value: session.setCount.formatted(), label: String(localized: "sets"))
+                        Stat(value: session.setCount.formatted(), label: session.setCount == 1 ? String(localized: "set") : String(localized: "sets"))
                         Stat(value: Format.volume(Volume.kg(session), app.settings.units.weight),
                              label: String(localized: "\(app.settings.units.weight.rawValue) lifted"))
                     }

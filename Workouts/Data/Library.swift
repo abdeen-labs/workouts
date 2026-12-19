@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import Foundation
 import Observation
 import SwiftData
@@ -64,6 +68,14 @@ final class Library {
     /// Plans for a day that have not been started.
     func openPlans(on day: DayKey) -> [PlanItem] {
         (plans[day] ?? []).filter { !startedPlanIDs.contains($0.id) }
+    }
+
+    /// What is planned and not started yet, by day.
+    var openPlanNames: [DayKey: [String]] {
+        plans.compactMapValues { items in
+            let names = items.filter { !startedPlanIDs.contains($0.id) }.map { $0.isRest ? "rest day" : $0.name }
+            return names.isEmpty ? nil : names
+        }
     }
 
     @discardableResult

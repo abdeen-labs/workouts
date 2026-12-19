@@ -1,0 +1,165 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
+import AnyLanguageModel
+import Foundation
+
+/// Which model answers, and with whose key.
+struct CoachAccess: Sendable {
+    var provider: CoachProvider
+    var model: CoachModel
+    var key: String
+}
+
+/// Everything the Coach asks of the network. Tests and demos bring their own.
+protocol CoachService: Sendable {
+    func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel]
+    func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion])
+    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation
+}
+
+/// Questions and answers that remember what came before.
+protocol CoachConversation: Sendable {
+    /// The answer so far, growing.
+    func ask(_ question: String) -> AsyncThrowingStream<String, any Error>
+}
+
+/// The real thing. Hugging Face's AnyLanguageModel speaks to all four providers.
+struct ProviderService: CoachService {
+    /// Keeps no cookies and writes no answers to disk.
+    static let session: URLSession = {
+        let setup = URLSessionConfiguration.ephemeral
+        // A model can think for minutes before its first word.
+        setup.timeoutIntervalForRequest = 300
+        setup.httpShouldSetCookies = false
+        return URLSession(configuration: setup)
+    }()
+
+    var transport: any HTTPTransport = Self.session
+
+    func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
+        try await explained(provider) { try await ModelList.fetch(provider, key: key, over: Self.session) }
+    }
+
+    func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
+        let session = LanguageModelSession(model: model(access), instructions: Self.instructions)
+        var request = Self.reviewRequest, options = options(access)
+        if access.provider == .deepSeek {
+            // DeepSeek writes JSON but takes no schema, so the shape goes into the words.
+            request += "\n" + Self.reviewShape
+            options[custom: OpenAILanguageModel.self] = .init(extraBody: ["response_format": ["type": "json_object"]])
+        }
+        let draft = try await explained(access.provider) {
+            try await session.respond(to: "\(request)\n\n\(summary)", generating: ReviewDraft.self, options: options).content
+        }
+        let review = draft.review.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !review.isEmpty else { throw CoachError.unreadable }
+        return (review, draft.suggestions.prefix(3).map { SavedReview.Suggestion(title: $0.title, detail: $0.detail) })
+    }
+
+    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation {
+        Conversation(provider: access.provider, options: options(access),
+                     session: LanguageModelSession(model: model(access), instructions: "\(Self.instructions)\n\nTheir training log:\n\(summary)"))
+    }
+
+    private struct Conversation: CoachConversation {
+        let provider: CoachProvider
+        let options: GenerationOptions
+        let session: LanguageModelSession
+
+        func ask(_ question: String) -> AsyncThrowingStream<String, any Error> {
+            AsyncThrowingStream { continuation in
+                let work = Task {
+                    do {
+                        var text = ""
+                        for try await part in session.streamResponse(to: question, options: options) {
+                            text = part.content
+                            continuation.yield(text)
+                        }
+                        // A provider that declines ends the stream without a word.
+                        if text.isEmpty { throw CoachError.declined(provider) }
+                        continuation.finish()
+                    } catch { continuation.finish(throwing: explain(error, provider)) }
+                }
+                continuation.onTermination = { _ in work.cancel() }
+            }
+        }
+    }
+
+    private func model(_ access: CoachAccess) -> any LanguageModel {
+        let key = access.key, id = access.model.id
+        switch access.provider {
+        case .anthropic: return AnthropicLanguageModel(apiKey: key, model: id, transport: transport)
+        case .openAI: return OpenAILanguageModel(apiKey: key, model: id, apiVariant: .responses, transport: transport)
+        case .google: return GeminiLanguageModel(apiKey: key, model: id, transport: transport)
+        case .deepSeek:
+            return OpenAILanguageModel(baseURL: URL(string: "https://api.deepseek.com/")!, apiKey: key, model: id, apiVariant: .chatCompletions, transport: transport)
+        }
+    }
+
+    private func options(_ access: CoachAccess) -> GenerationOptions {
+        // Thinking counts toward the limit, so it is roomy, but never more than the model allows. A provider that
+        // does not say what its models allow is left to its own default, except Anthropic, which needs a number.
+        let most: Int? = switch access.provider {
+        case .anthropic: access.model.maxOutput.map { min($0, 16_000) } ?? 4_096
+        case .google: access.model.maxOutput.map { min($0, 16_000) }
+        case .openAI, .deepSeek: nil
+        }
+        var options = GenerationOptions(maximumResponseTokens: most)
+        // OpenAI keeps answers for thirty days unless told not to.
+        if access.provider == .openAI { options[custom: OpenAILanguageModel.self] = .init(store: false) }
+        return options
+    }
+
+    private static let instructions = """
+        You coach one person from their own training log. Write to them as "you", in plain American English. \
+        Use only what the log shows and name real exercises, numbers and days from it. When it is too thin to say \
+        something, say that. Weights are as read off the equipment, in the units given. A missed day is a fact, not a \
+        failing. Do not diagnose pain or injury; suggest a professional instead. No headings, lists, emoji or Markdown.
+        """
+
+    private static let reviewRequest = """
+        Review the last seven days against the three weeks before, in one paragraph of three to five sentences: what \
+        went well, what slipped, and what matters most now. Then give two or three suggestions for the next session.
+        """
+
+    private static let reviewShape = """
+        Answer with json only, in exactly this shape: {"review": "the paragraph", "suggestions": [{"title": "the \
+        exercise or workout it is about, as the log names it", "detail": "one short sentence that says what to do"}]}
+        """
+}
+
+@Generable(description: "A review of a week of training")
+struct ReviewDraft {
+    @Guide(description: "One paragraph of three to five sentences")
+    var review: String
+    @Guide(description: "Two or three suggestions for the next session, most useful first")
+    var suggestions: [SuggestionDraft]
+}
+
+@Generable(description: "One thing to do in the next session")
+struct SuggestionDraft {
+    @Guide(description: "The exercise or workout it is about, as the log names it")
+    var title: String
+    @Guide(description: "One short sentence that says what to do")
+    var detail: String
+}
+
+private func explained<T>(_ provider: CoachProvider, _ work: () async throws -> T) async throws -> T {
+    do { return try await work() } catch { throw explain(error, provider) }
+}
+
+private func explain(_ error: any Error, _ provider: CoachProvider) -> any Error {
+    switch error {
+    case is CoachError, is CancellationError: return error
+    case let error as URLError:
+        return error.code == .cancelled ? CancellationError() : CoachError.offline
+    case let error as HTTPTransportError:
+        guard let status = error.response?.status.code else { return CoachError.unreadable }
+        // A stream can fail after it has begun with a good status.
+        return status == 200 ? CoachError.unreadable : CoachError.refused(provider, status: status)
+    case LanguageModelSession.GenerationError.refusal: return CoachError.declined(provider)
+    default: return CoachError.unreadable
+    }
+}

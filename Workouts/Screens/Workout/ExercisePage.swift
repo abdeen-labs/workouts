@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 /// One exercise: its name, its rows, Add set.
@@ -254,7 +258,7 @@ private struct SetRowView: View {
 
     private func spoken(_ entered: String?, _ placeholder: String?) -> Text {
         if let entered { return Text(entered) }
-        if let placeholder { return Text("Not entered, last time \(placeholder)") }
+        if let placeholder { return Text("Not entered, suggested \(placeholder)") }
         return Text("Not entered")
     }
 

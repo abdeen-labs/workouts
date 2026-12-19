@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import Foundation
 
 /// A calendar day in the user's time zone, with no time attached. Everything that "belongs to a day" stores one

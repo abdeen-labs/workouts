@@ -1,0 +1,128 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
+import SwiftUI
+
+struct ProgressScreen: View {
+    @Environment(AppModel.self) private var app
+    @State private var path: [String] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            overview
+                .swipeBack()
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .navigationDestination(for: String.self) { ExerciseHistoryView(exerciseID: $0).swipeBack() }
+        }
+        #if DEBUG
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id] } }
+        #endif
+    }
+
+    private var overview: some View {
+        let history = app.library.history, units = app.settings.units
+        let week = WeekTotals(history: history, week: app.today.week())
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                Text("Progress").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
+                SectionLabel(String(localized: "This week")).padding(.top, 22).padding(.bottom, 4)
+                HStack(alignment: .top, spacing: 0) {
+                    Stat(value: week.workouts.formatted(), label: week.workouts == 1 ? String(localized: "workout") : String(localized: "workouts"), size: 24)
+                    Stat(value: Format.hours(week.seconds), label: String(localized: "hours"), size: 24)
+                    Stat(value: Format.volume(week.kg, units.weight), label: String(localized: "\(units.weight.rawValue) lifted"), size: 24)
+                }
+                .padding(.top, 6)
+                SectionLabel(app.today.date().formatted(.dateTime.month(.wide))).padding(.top, 24).padding(.bottom, 4)
+                MonthGrid(today: app.today, log: app.library.dayLog).padding(.top, 10)
+                SectionLabel(String(localized: "Exercises")).padding(.top, 24).padding(.bottom, 4)
+                let ids = history.recentExerciseIDs
+                if ids.isEmpty {
+                    Text("Exercises you have done show up here.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
+                }
+                ForEach(ids, id: \.self) { id in
+                    if let best = history.best(for: id) {
+                        NavigationLink(value: id) { row(id, best, history) }.buttonStyle(.quiet)
+                    }
+                }
+            }
+            .padding(.horizontal, Metric.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .background(Palette.background)
+    }
+
+    private func row(_ id: String, _ best: Headline, _ history: History) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(app.catalog[id]?.name ?? id).type(16, .medium).lineLimit(2)
+                Text(best.sentence).type(13, digits: true).foregroundStyle(Palette.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Sparkline(values: history.headlines(for: id).suffix(7).map(\.headline.score))
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 60)
+        .hairline()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// This month, one mark a day.
+private struct MonthGrid: View {
+    let today: DayKey
+    let log: DayLog
+
+    var body: some View {
+        let days = today.month()
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 10) {
+            ForEach(today.week(), id: \.self) { day in
+                Text(day.date().formatted(.dateTime.weekday(.narrow))).type(11, .medium).foregroundStyle(Palette.placeholder)
+                    .accessibilityHidden(true)
+            }
+            ForEach(days.indices, id: \.self) { i in
+                if let day = days[i] { mark(day) } else { Color.clear.frame(height: 12).accessibilityHidden(true) }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func mark(_ day: DayKey) -> some View {
+        let status = log.status(day)
+        return Group {
+            switch status {
+            case .done: Circle().fill(Palette.accent).frame(width: 10, height: 10)
+            case .rest: Capsule().fill(Palette.secondary).frame(width: 12, height: 2)
+            case .missed: ring(Palette.placeholder, 1.5)
+            case .planned, .inProgress: ring(Palette.primary, day == today ? 2 : 1.5)
+            // Today with nothing planned still shows where in the month it is.
+            case .none where day == today: ring(Palette.primary, 2)
+            case .none: Circle().fill(Palette.upcoming).frame(width: 4, height: 4)
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: 12)
+        .accessibilityElement()
+        .accessibilityLabel(Text(day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))))
+        .accessibilityValue(Text(day == today ? String(localized: "Today, \(status.spoken)") : status.spoken))
+    }
+
+    private func ring(_ color: Color, _ width: CGFloat) -> some View {
+        Circle().strokeBorder(color, lineWidth: width).frame(width: 10, height: 10)
+    }
+}
+
+extension Headline {
+    /// "Best set 60 lb × 10", "Best 9 reps", "Longest 1:00", "Farthest 1.10 mi".
+    var sentence: String {
+        let value = Format.headline(self)
+        return switch measure {
+        case .bestSet: String(localized: "Best set \(value)")
+        case .reps: String(localized: "Best \(value)")
+        case .time: String(localized: "Longest \(value)")
+        case .distance: String(localized: "Farthest \(value)")
+        }
+    }
+}

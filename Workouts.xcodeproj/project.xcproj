@@ -69,6 +69,7 @@
         { "package": "AnyLanguageModel", "product-name": "AnyLanguageModel", "build-phase": { "build-phase": "frameworks" } },
       ],
       "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "NO",
         "CODE_SIGN_ENTITLEMENTS": "Config/Workouts.entitlements",
         "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",

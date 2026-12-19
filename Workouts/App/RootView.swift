@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 struct RootView: View {
@@ -26,11 +30,12 @@ struct RootView: View {
             Group {
                 switch app.tab {
                 case .today: TodayView()
-                case .progress, .coach: Spacer()
+                case .progress: ProgressScreen()
+                case .coach: CoachScreen()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            TabBar()
+            if !app.isTyping { TabBar() }
         }
     }
 }

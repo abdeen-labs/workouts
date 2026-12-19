@@ -1,0 +1,39 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "+%@" : {
+
+    },
+    "Last time %@" : {
+
+    },
+    "Log %@" : {
+
+    },
+    "Log set" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Rest" : {
+
+    },
+    "Rest over" : {
+
+    },
+    "Set" : {
+
+    },
+    "Skip rest" : {
+
+    },
+    "Time" : {
+
+    },
+    "Workout running" : {
+
+    }
+  },
+  "version" : "1.0"
+}

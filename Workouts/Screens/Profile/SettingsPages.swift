@@ -1,0 +1,205 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
+import SwiftUI
+
+/// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
+enum SettingsPage: Hashable {
+    case units, health, coach, provider, key(CoachProvider), model, sources, license(String)
+}
+
+@MainActor @Observable
+final class SettingsRoute {
+    var path: [SettingsPage]
+    /// Where choosing a model leads.
+    let finish: (SettingsRoute) -> Void
+
+    init(_ path: [SettingsPage] = [], finish: @escaping (SettingsRoute) -> Void) {
+        self.path = path
+        self.finish = finish
+    }
+}
+
+struct SettingsStack<Root: View>: View {
+    @Bindable var route: SettingsRoute
+    @ViewBuilder let root: Root
+
+    var body: some View {
+        // Above the stack, not inset into it: pages do not see an inset from outside.
+        VStack(spacing: 0) {
+            SheetGrabber()
+            NavigationStack(path: $route.path) {
+                root
+                    .swipeBack()
+                    .toolbarVisibility(.hidden, for: .navigationBar)
+                    .containerBackground(Palette.sheet, for: .navigation)
+                    .navigationDestination(for: SettingsPage.self) { page in
+                        Group {
+                            switch page {
+                            case .units: UnitsPage()
+                            case .health: HealthPage()
+                            case .coach: CoachPage()
+                            case .provider: ProviderPage()
+                            case .key(let provider): KeyPage(provider: provider)
+                            case .model: ModelPage()
+                            case .sources: SourcesPage()
+                            case .license(let name): LicensePage(name: name)
+                            }
+                        }
+                        .swipeBack()
+                        .toolbarVisibility(.hidden, for: .navigationBar)
+                        .containerBackground(Palette.sheet, for: .navigation)
+                    }
+            }
+        }
+        .environment(route)
+        .sheetChrome()
+    }
+}
+
+/// A page with a chevron, a title and its rows.
+struct SettingsFrame<Content: View>: View {
+    let title: String
+    var canGoBack = true
+    @ViewBuilder let content: Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if canGoBack { BackButton { dismiss() } }
+                Text(title).type(22, .semibold, em: -0.01).padding(.top, canGoBack ? 2 : 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metric.margin)
+            .padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.sheet)
+        .foregroundStyle(Palette.primary)
+    }
+}
+
+/// One of a few, with a check on the chosen one.
+struct ChoiceRow: View {
+    let title: String
+    var detail: String?
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).type(17, .medium)
+                    if let detail { Text(detail).type(13).foregroundStyle(Palette.secondary) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isOn { Icon("checkmark", size: 16) }
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 56)
+            .hairline()
+        }
+        .buttonStyle(.quiet)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+struct Explanation: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View {
+        Text(text).type(15).lineSpacing(4).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: Units
+
+private struct UnitsPage: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var settings = app.settings
+        SettingsFrame(title: String(localized: "Units")) {
+            SectionLabel(String(localized: "Weight")).padding(.top, 14).padding(.bottom, 4)
+            ChoiceRow(title: String(localized: "Pounds"), isOn: settings.units.weight == .lb) { settings.units.weight = .lb }
+            ChoiceRow(title: String(localized: "Kilograms"), isOn: settings.units.weight == .kg) { settings.units.weight = .kg }
+            SectionLabel(String(localized: "Distance")).padding(.top, 26).padding(.bottom, 4)
+            ChoiceRow(title: String(localized: "Miles"), isOn: settings.units.distance == .mi) { settings.units.distance = .mi }
+            ChoiceRow(title: String(localized: "Kilometers"), isOn: settings.units.distance == .km) { settings.units.distance = .km }
+            Explanation("Sets you have already entered keep the unit they were entered in.").padding(.top, 16)
+        }
+        .sensoryFeedback(.selection, trigger: app.settings.units)
+    }
+}
+
+// MARK: Apple Health
+
+private struct HealthPage: View {
+    @Environment(AppModel.self) private var app
+    @State private var problem: String?
+    @State private var isAsking = false
+
+    var body: some View {
+        SettingsFrame(title: String(localized: "Apple Health")) {
+            Toggle(isOn: Binding { app.settings.healthIsOn } set: { isOn in
+                guard !isAsking else { return }
+                isAsking = true
+                Task {
+                    problem = await app.setHealth(isOn)
+                    isAsking = false
+                }
+            }) { Text("Save workouts").type(17, .medium) }
+                .toggleStyle(PlainSwitch())
+                .padding(.vertical, 8).frame(minHeight: 64).hairline()
+            Explanation("Each workout you end is saved with its time, its distance and an estimate of its energy. Your body weight is read from Health for that estimate. Without one, no energy is saved.")
+                .padding(.top, 16)
+            if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 16) }
+        }
+    }
+}
+
+// MARK: Sources
+
+struct SourcesPage: View {
+    @Environment(SettingsRoute.self) private var route
+    @Environment(\.openURL) private var openURL
+
+    /// What is built into the app, with its license text in the bundle under the same name.
+    private static let packages = [
+        ("AnyLanguageModel", "Hugging Face · Apache 2.0"), ("EventSource", "Mattt · MIT"), ("JSONSchema", "Mattt · MIT"),
+        ("Swift Collections", "Apple · Apache 2.0"), ("Swift HTTP Types", "Apple · Apache 2.0"),
+    ]
+
+    var body: some View {
+        SettingsFrame(title: String(localized: "Source and licenses")) {
+            Button { openURL(URL(string: "https://repdb.co")!) } label: { SheetRow(title: String(localized: "Exercise data by RepDB (repdb.co)")) { RowValue() } }
+                .buttonStyle(.quiet)
+            row("Workouts", String(localized: "© Abdeen Industries · Mozilla Public License 2.0"))
+            ForEach(Self.packages, id: \.0) { row($0.0, $0.1) }
+        }
+    }
+
+    private func row(_ name: String, _ detail: String) -> some View {
+        Button { route.path.append(.license(name)) } label: { SheetRow(title: name, detail: detail) { RowValue() } }.buttonStyle(.quiet)
+    }
+}
+
+private struct LicensePage: View {
+    let name: String
+
+    var body: some View {
+        SettingsFrame(title: name) {
+            Text(text).type(13).lineSpacing(2).foregroundStyle(Palette.secondary).textSelection(.enabled)
+        }
+    }
+
+    private var text: String {
+        Bundle.main.url(forResource: "License \(name)", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+}

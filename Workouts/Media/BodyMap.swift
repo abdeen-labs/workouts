@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 /// The body with a workout's muscles lit. Cropped from head to hips unless something below the hips is lit.
@@ -37,9 +41,12 @@ struct BodyMap: View {
             .task(id: request) {
                 image = await BodyMapCache.shared.image(kit, request.muscles, height: request.pixels)
             }
-            .accessibilityElement()
-            .accessibilityLabel(Text("Muscle map"))
-            .accessibilityValue(spoken)
+            .accessibilityHidden(true)
+            .contentShape(.rect)
+            // Spoken from here, because the picture itself is the whole figure and reaches under what is below it.
+            .overlay {
+                Color.clear.accessibilityElement().accessibilityLabel(Text("Muscle map")).accessibilityValue(spoken).allowsHitTesting(false)
+            }
         }
     }
 

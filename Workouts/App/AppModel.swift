@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import Foundation
 import Observation
 import SwiftData
@@ -10,12 +14,15 @@ final class AppModel {
     let library: Library
     let settings: Settings
     let media: ExerciseMedia
+    let coach: Coach
     let now: () -> Date
     /// The Live Activity and the notification. Nil in tests and demos.
     @ObservationIgnored private let presence: WorkoutPresence?
     @ObservationIgnored let health: HealthWriter?
 
     var tab = AppTab.today
+    /// The keyboard is up on a tab, so the tab bar makes room for it.
+    var isTyping = false
     /// The day picked on Today. Nil follows today.
     var selectedDay: DayKey?
     /// Kept as a value so the screens change when the day does.
@@ -37,7 +44,8 @@ final class AppModel {
     var catalog: Catalog { library.catalog }
 
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults = .standard,
-         presence: WorkoutPresence? = nil, health: HealthWriter? = nil, now: @escaping () -> Date = { Date() }) {
+         presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
+         keys: KeyStore = KeyStore(), folder: URL = .applicationSupportDirectory, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
@@ -45,8 +53,9 @@ final class AppModel {
         self.health = health
         let today = DayKey(now())
         self.today = today
-        settings = Settings(defaults: defaults, today: today)
+        settings = Settings(defaults: defaults, today: today, folder: folder)
         library = Library(context: container.mainContext, catalog: catalog, firstUse: settings.firstUse, now: now)
+        self.coach = Coach(service: coach, keys: keys, defaults: defaults, library: library, settings: settings)
         if let session = library.active { engine = SessionEngine(session: session, library: library, units: settings.units) }
         if let engine { follow(engine) } else { presence?.clear() }
     }
@@ -110,6 +119,19 @@ final class AppModel {
     }
 
     // MARK: Apple Health
+
+    /// Turning it on is when iOS asks for permission. It stays off without it. Returns what to tell the user.
+    func setHealth(_ isOn: Bool) async -> String? {
+        guard isOn else {
+            settings.healthIsOn = false
+            return nil
+        }
+        guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health is not available on this device.") }
+        do {
+            settings.healthIsOn = try await health.requestAccess()
+        } catch { return String(localized: "Apple Health could not be reached.") }
+        return settings.healthIsOn ? nil : String(localized: "Allow Workouts in the Health app, under your profile and Apps, then turn this on again.")
+    }
 
     private func saveToHealth(_ session: LoggedSession) {
         guard settings.healthIsOn, let health else { return }

@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import ImageIO
 import SwiftUI
 
@@ -29,6 +33,7 @@ private struct CrossFade: View {
     let urls: [URL]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var images: [UIImage] = []
+    @State private var backdrop: Color?
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || images.count < 2)) { context in
@@ -40,9 +45,26 @@ private struct CrossFade: View {
                 if images.count > 1 { Image(uiImage: images[1]).resizable().scaledToFit().opacity(peak) }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(backdrop)
         .task(id: urls) {
-            images = await Task.detached { urls.compactMap { UIImage(contentsOfFile: $0.path)?.preparingForDisplay() } }.value
+            (images, backdrop) = await Task.detached {
+                let images = urls.compactMap { UIImage(contentsOfFile: $0.path)?.preparingForDisplay() }
+                return (images, images.first?.cgImage.flatMap(Self.edgeColor))
+            }.value
         }
+    }
+
+    /// A picture with a background of its own gives its color to the box around it. Nil for a cut-out figure.
+    nonisolated private static func edgeColor(_ image: CGImage) -> Color? {
+        guard let edge = image.cropping(to: CGRect(x: 0, y: image.height / 2, width: 1, height: 1)) else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(edge, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        guard pixel[3] == 255 else { return nil }
+        return Color(red: Double(pixel[0]) / 255, green: Double(pixel[1]) / 255, blue: Double(pixel[2]) / 255)
     }
 }
 

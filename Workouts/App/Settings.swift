@@ -1,19 +1,29 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import Foundation
+import ImageIO
 import Observation
+import UniformTypeIdentifiers
 
 /// The few things the user can set. The API key is not here: it lives in the Keychain.
 @MainActor @Observable
 final class Settings {
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let photoFile: URL
 
     var units: UnitPreference { didSet { save(units, "units") } }
     var name: String { didSet { defaults.set(name, forKey: "name") } }
     var healthIsOn: Bool { didSet { defaults.set(healthIsOn, forKey: "healthIsOn") } }
+    private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
     let firstUse: DayKey
 
-    init(defaults: UserDefaults = .standard, today: DayKey) {
+    init(defaults: UserDefaults = .standard, today: DayKey, folder: URL = .applicationSupportDirectory) {
         self.defaults = defaults
+        photoFile = folder.appending(path: "profile.jpg")
+        photo = (try? Data(contentsOf: photoFile)).flatMap { Self.image($0) }
         units = defaults.data(forKey: "units").flatMap { try? JSONDecoder().decode(UnitPreference.self, from: $0) } ?? .standard()
         name = defaults.string(forKey: "name") ?? ""
         healthIsOn = defaults.bool(forKey: "healthIsOn")
@@ -23,6 +33,29 @@ final class Settings {
             firstUse = today
             defaults.set(today.description, forKey: "firstUse")
         }
+    }
+
+    /// Keeps a small copy in the app. False when the picture cannot be read.
+    func setPhoto(_ data: Data) -> Bool {
+        guard let small = Self.image(data) else { return false }
+        let file = NSMutableData()
+        guard let writer = CGImageDestinationCreateWithData(file, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
+        CGImageDestinationAddImage(writer, small, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        guard CGImageDestinationFinalize(writer) else { return false }
+        do {
+            try FileManager.default.createDirectory(at: photoFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try (file as Data).write(to: photoFile, options: .atomic)
+        } catch { return false }
+        photo = small
+        return true
+    }
+
+    private static func image(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 512,
+        ] as CFDictionary)
     }
 
     private func save(_ value: some Encodable, _ key: String) {

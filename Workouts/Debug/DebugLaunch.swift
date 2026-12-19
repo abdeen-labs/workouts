@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 #if DEBUG
 import Foundation
 import SwiftData
@@ -18,13 +22,18 @@ enum DebugLaunch {
 
         let container = try Store.container(inMemory: true), catalog = try Catalog.bundled()
         if demo != "empty" { Seed(context: container.mainContext, catalog: catalog, today: today).fill() }
+        if UserDefaults.standard.string(forKey: "coach") != nil {
+            defaults.set(CoachProvider.anthropic.rawValue, forKey: "coachProvider")
+            defaults.set(try JSONEncoder().encode(DemoCoach.list[0]), forKey: "coachModel")
+            _ = KeyStore(service: "demo.coach").save("demo", for: .anthropic)
+        }
+        if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
         let clock = Clock()
         let app = AppModel(container: container, catalog: catalog, defaults: defaults,
-                           presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(), now: { clock.now })
+                           presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
+                           health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
+                           folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
         app.answerLiveActivity()
-        if let name = UserDefaults.standard.string(forKey: "tab") {
-            app.tab = name == "progress" ? .progress : name == "coach" ? .coach : .today
-        }
         // "+1" or "~2": a leading minus would read as another argument.
         if let days = UserDefaults.standard.string(forKey: "day").flatMap({ Int($0.replacingOccurrences(of: "~", with: "-")) }) { app.selectedDay = today.adding(days) }
         for name in UserDefaults.standard.string(forKey: "also")?.split(separator: ",") ?? [] {
@@ -34,6 +43,9 @@ enum DebugLaunch {
             Live(app: app, clock: clock).play(live)
             // Held still for pictures unless asked to run.
             if UserDefaults.standard.string(forKey: "ticking") != nil { clock.release() }
+        }
+        if let name = UserDefaults.standard.string(forKey: "tab") {
+            app.tab = name == "progress" ? .progress : name == "coach" ? .coach : .today
         }
         return app
     }
@@ -130,7 +142,61 @@ enum DebugLaunch {
             engine.enter(.time, 45, row: plank.rows[2].id, of: plank)
             at(52, 18)
             app.endWorkout()
+            if name == "done" { app.closeSummary() }
             if name == "summary" { app.healthNote = String(localized: "Saved to Apple Health · \(HealthPlan.Activity.strength.name)") }
+        }
+    }
+}
+
+/// Answers with the artboard's words and never touches the network. The key "wrong" is refused.
+struct DemoCoach: CoachService {
+    static let list = [CoachModel(id: "demo-large", name: "Demo Large", maxOutput: 8000), CoachModel(id: "demo-small", name: "Demo Small", maxOutput: 8000)]
+
+    func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
+        try await Task.sleep(for: .seconds(0.6))
+        if key == "wrong" { throw CoachError.refused(provider, status: 401) }
+        return Self.list
+    }
+
+    func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
+        try await Task.sleep(for: .seconds(0.4))
+        return ("Four workouts and no missed days. Your incline press moved from 60 × 9 to 60 × 10, and rows held steady at 35 each side. Leg volume fell by about a fifth because Friday ended two exercises early.", [
+            .init(title: "Incline Dumbbell Press", detail: "You hit 60 × 10. Try 65 for the first set."),
+            .init(title: "Lower Body", detail: "Finish the two leg curl sets you skipped on Friday."),
+        ])
+    }
+
+    func conversation(_ access: CoachAccess, summary: String) -> any CoachConversation { Talk() }
+
+    private struct Talk: CoachConversation {
+        func ask(_ question: String) -> AsyncThrowingStream<String, any Error> {
+            AsyncThrowingStream { continuation in
+                Task {
+                    var text = ""
+                    for word in "You asked: \(question) This demo answers without a network, one word at a time.".split(separator: " ") {
+                        text += (text.isEmpty ? "" : " ") + word
+                        continuation.yield(text)
+                        try? await Task.sleep(for: .seconds(0.05))
+                    }
+                    continuation.finish()
+                }
+            }
+        }
+    }
+}
+
+/// `-page units|health|coach|provider|key|model|sources` opens Profile on that page.
+enum DebugPages {
+    static var page: [SettingsPage]? {
+        switch UserDefaults.standard.string(forKey: "page") {
+        case "units": [.units]
+        case "health": [.health]
+        case "coach": [.coach]
+        case "provider": [.provider]
+        case "key": [.provider, .key(.anthropic)]
+        case "model": [.coach, .model]
+        case "sources": [.sources]
+        default: nil
         }
     }
 }
@@ -164,6 +230,11 @@ struct DebugStage<Content: View>: View {
         case "picker": PickerSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))
+        case "profile": ProfileSheet()
+        case "correct":
+            if let last = app.library.history.entries(for: UserDefaults.standard.string(forKey: "exercise") ?? "incline-db-press").last {
+                CorrectionSheet(session: last.session.id, exercise: last.exercise.id)
+            }
         case "session": if let session = app.library.history.sessions(on: day).first { SessionSheet(id: session.id) }
         default: EmptyView()
         }
@@ -195,6 +266,8 @@ struct Seed {
             let day = today.adding(-back)
             let inBestRun = (120...150).contains(back)
             switch back % 7 {
+            // The day that ends the best run at 31.
+            case 4 where back == 151: break
             case 1, 4: days.append((day, lower))
             case 2, 5: days.append((day, upper))
             case 0 where back == 14: days.append((day, walk))
@@ -223,7 +296,9 @@ struct Seed {
                               startedAt: start, day: day)
         session.endedAt = start + minutes * 60
         context.insert(session)
-        for (order, id) in workout.exerciseIDs.enumerated() {
+        // Yesterday was cut short and calves have been left out for two weeks: the Coach's other two insights.
+        let skipped: Set<String> = recent == 0 ? ["romanian-deadlift", "glute-bridge", "standing-calf-raise"] : recent < 9 ? ["standing-calf-raise"] : []
+        for (order, id) in workout.exerciseIDs.enumerated() where !skipped.contains(id) {
             guard let exercise = catalog[id] else { continue }
             let rows = sets(id, recent: recent, progress: progress).enumerated().map { i, values in
                 SetRow(sourceIndex: i, values: values, enteredAt: start + Double(order * 8 + i * 2 + 2) * 60)
@@ -252,7 +327,8 @@ struct Seed {
             return lifts(40, 59, [9 - dip, 8, 8])
         case "kneeling-cable-row": return lifts(60, 95, [12, 12 - dip, 10])
         case "one-arm-kettlebell-row": return lifts(25, 35.1, [10, 10, 8 - dip])
-        case "pull-up": return [8, 7, 6].map { SetValues(reps: max(1, $0 - Int((1 - progress) * 4) - dip)) }
+        // One more each time lately: the Coach's first insight.
+        case "pull-up": return [8, 7, 6].map { SetValues(reps: max(1, $0 - min(3, recent / 2) - Int((1 - progress) * 2))) }
         case "high-plank": return [55, 50, 45].map { SetValues(seconds: $0 - Int((1 - progress) * 5) * 5 + (recent == 6 ? 5 : 0)) }
         case "front-squat": return lifts(95, 160, [8, 8, 6 - dip])
         case "romanian-deadlift": return lifts(115, 185, [10, 10, 8])

@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 enum Metric {
@@ -40,19 +44,27 @@ extension View {
 
     /// The look every sheet shares: flat dark background, large corners, our own grabber.
     func sheetStyle(_ detents: Set<PresentationDetent> = [.large]) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
-            Capsule().fill(Palette.grabber).frame(width: 36, height: 5).padding(.top, 10).padding(.bottom, 4)
-                .frame(maxWidth: .infinity)
-                .background(Palette.sheet)
-                .accessibilityHidden(true)
-        }
-        .background(Palette.sheet)
+        safeAreaInset(edge: .top, spacing: 0) { SheetGrabber() }.sheetChrome(detents)
+    }
+
+    /// For sheets that place the grabber themselves.
+    func sheetChrome(_ detents: Set<PresentationDetent> = [.large]) -> some View {
+        background(Palette.sheet)
         .presentationDetents(detents)
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(Metric.sheetRadius)
         .presentationBackground(Palette.sheet)
         .foregroundStyle(Palette.primary)
         .preferredColorScheme(.dark)
+    }
+}
+
+struct SheetGrabber: View {
+    var body: some View {
+        Capsule().fill(Palette.grabber).frame(width: 36, height: 5).padding(.top, 10).padding(.bottom, 4)
+            .frame(maxWidth: .infinity)
+            .background(Palette.sheet)
+            .accessibilityHidden(true)
     }
 }
 

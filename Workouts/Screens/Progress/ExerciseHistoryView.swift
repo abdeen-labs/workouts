@@ -1,0 +1,123 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
+import SwiftUI
+
+/// One exercise over time: its best, a line, and what was done lately.
+struct ExerciseHistoryView: View {
+    let exerciseID: String
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var correcting: Entry?
+
+    struct Entry: Identifiable {
+        let session: UUID
+        let exercise: UUID
+        var id: UUID { exercise }
+    }
+
+    private static let charted = 24
+    private static let listed = 12
+
+    var body: some View {
+        let history = app.library.history, units = app.settings.units
+        let entries = history.entries(for: exerciseID)
+        let headlines = history.headlines(for: exerciseID)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                BackButton { dismiss() }
+                Text(app.catalog[exerciseID]?.name ?? exerciseID).type(28, .semibold, em: -0.02).padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .top, spacing: 0) {
+                    if let best = history.best(for: exerciseID) {
+                        Stat(value: best.value, label: label(best, implements: entries.last?.exercise.implements ?? 1))
+                    }
+                    let count = Set(entries.map(\.session.id)).count
+                    Stat(value: count.formatted(), label: count == 1 ? String(localized: "session") : String(localized: "sessions"))
+                }
+                .padding(.top, 22)
+                // One session is a number, not a line.
+                if headlines.count > 1, let measure = headlines.last?.headline.measure {
+                    SectionLabel(title(measure)).padding(.top, 26).padding(.bottom, 4)
+                    TrendChart(points: Array(headlines.suffix(Self.charted)), units: units).padding(.top, 8)
+                }
+                SectionLabel(String(localized: "Recent")).padding(.top, 22).padding(.bottom, 4)
+                ForEach(Array(entries.suffix(Self.listed).reversed()), id: \.exercise.id) { entry in
+                    Button { correcting = Entry(session: entry.session.id, exercise: entry.exercise.id) } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            Text(Format.shortDay(entry.session.day)).foregroundStyle(Palette.secondary)
+                                .fixedSize()
+                            Text(entry.exercise.sets.map { Format.set($0.values, kind: entry.exercise.kind, units: units).joinedByHardSpaces }.joined(separator: " · "))
+                                .fontWeight(.medium)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        .type(15, digits: true)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 52)
+                        .hairline()
+                    }
+                    .buttonStyle(.quiet)
+                    .accessibilityHint(Text("Opens the numbers so you can correct one"))
+                }
+            }
+            .padding(.horizontal, Metric.margin)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .background(Palette.background)
+        .foregroundStyle(Palette.primary)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .sheet(item: $correcting) { CorrectionSheet(session: $0.session, exercise: $0.exercise) }
+    }
+
+    private func title(_ measure: Headline.Measure) -> String {
+        switch measure {
+        case .bestSet: String(localized: "Best set per session")
+        case .reps: String(localized: "Most reps per session")
+        case .time: String(localized: "Longest time per session")
+        case .distance: String(localized: "Farthest per session")
+        }
+    }
+
+    private func label(_ best: Headline, implements: Int) -> String {
+        switch best.measure {
+        case .bestSet:
+            let unit = (best.values.weightUnit ?? .kg).rawValue
+            return implements > 1 ? String(localized: "best set, \(unit) each") : String(localized: "best set, \(unit)")
+        case .reps: return String(localized: "most reps")
+        case .time: return String(localized: "longest time")
+        case .distance: return String(localized: "farthest")
+        }
+    }
+}
+
+extension Headline {
+    /// The number without what its caption already says: "60 × 10", "9", "1:00", "1.10 mi".
+    var value: String {
+        switch measure {
+        case .bestSet: "\(Format.plain(values.weight ?? 0)) × \(values.reps ?? 0)"
+        case .reps: "\(values.reps ?? 0)"
+        case .time, .distance: Format.headline(self)
+        }
+    }
+}
+
+private extension String {
+    /// Keeps "60 × 10" on one line when a list of sets wraps.
+    var joinedByHardSpaces: String { replacingOccurrences(of: " ", with: "\u{00A0}") }
+}
+
+/// The artboards' plain chevron.
+struct BackButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Icon("chevron.left", size: 15).frame(width: Metric.touch, height: Metric.touch).foregroundStyle(Palette.secondary)
+        }
+        .buttonStyle(.quiet)
+        .padding(.leading, -13)
+        .accessibilityLabel(Text("Back"))
+    }
+}

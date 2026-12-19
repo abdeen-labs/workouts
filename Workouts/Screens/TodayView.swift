@@ -1,3 +1,7 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Copyright Abdeen Industries.
+
 import SwiftUI
 
 struct TodayView: View {
@@ -48,7 +52,7 @@ struct TodayView: View {
         .onChange(of: day) { page = nil }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .profile: Color.clear.sheetStyle()
+            case .profile: ProfileSheet()
             case .add(let day, let item): AddSheet(day: day, replacing: item)
             case .change(let item): ChangePlanSheet(item: item) { self.sheet = .add(item.day, replacing: item) }
             case .session(let id): SessionSheet(id: id)
@@ -66,7 +70,7 @@ struct TodayView: View {
             Spacer(minLength: 12)
             HStack(spacing: 14) {
                 HStack(spacing: 4) {
-                    Icon("flame", size: 18).foregroundStyle(Palette.accent)
+                    Icon("flame", size: 18).foregroundStyle(streak > 0 ? Palette.accent : Palette.secondary)
                     Text(streak.formatted()).type(17, .semibold, digits: true)
                 }
                 .accessibilityElement(children: .ignore)
@@ -239,16 +243,5 @@ private struct PageDots: View {
         }
         .accessibilityElement()
         .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
-    }
-}
-
-struct Avatar: View {
-    let size: CGFloat
-
-    var body: some View {
-        Icon("person", size: size * 0.4)
-            .foregroundStyle(Palette.secondary)
-            .frame(width: size, height: size)
-            .background(Palette.sheet, in: .circle)
     }
 }

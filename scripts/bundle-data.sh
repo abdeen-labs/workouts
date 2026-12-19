@@ -1,4 +1,8 @@
 #!/bin/sh
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+# If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# Copyright Abdeen Industries.
+#
 # Xcode build phase: copies what the app needs from Vendor/ into the app bundle.
 set -eu
 FREE="$SRCROOT/Vendor/exercise-dataset"
@@ -22,3 +26,6 @@ if [ "$CONFIGURATION" = "Debug" ] && [ -d "$PREVIEW/images" ]; then
 else
   rm -rf "$DEST/PreviewArt"
 fi
+
+# The app shows its own license from the same file the repository carries.
+cp "$SRCROOT/LICENSE" "$DEST/License Workouts.txt"

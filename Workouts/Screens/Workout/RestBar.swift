@@ -32,7 +32,7 @@ struct RestBar: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Rest"))
                 .accessibilityValue(Text(time(rest, phase, now)))
-                .accessibilityHint(Text("Changes the length"))
+                .accessibilityHint(Text("Adjust rest duration"))
                 .accessibilityAddTraits(.isButton)
                 Spacer(minLength: 12)
                 if isAdjusting { adjusting } else { controls(phase) }

@@ -14,7 +14,7 @@ struct WorkoutsScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             if workouts.isEmpty {
                 title.padding(.horizontal, Metric.margin).padding(.top, 8)
-                Message(title: "No workouts yet", detail: "Give one a name and pick its exercises.") {
+                Message(title: "No workouts yet", detail: "Create a workout and add your exercises.") {
                     Button("New workout") { building = .new }.buttonStyle(.wide(.outline))
                 }
                 .padding(.horizontal, Metric.margin).padding(.bottom, 16)
@@ -141,7 +141,7 @@ private struct DeletionQuestion: ViewModifier {
                 then()
             }
         } message: { _ in
-            Text("It also leaves any day it is planned for. What you have already logged stays.")
+            Text("This will also remove it from any scheduled days. Your past workout history won't be affected.")
         }
     }
 }

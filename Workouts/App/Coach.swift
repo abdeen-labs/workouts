@@ -256,7 +256,7 @@ final class Coach {
     // MARK: Keeping
 
     private struct KeychainError: LocalizedError {
-        var errorDescription: String? { String(localized: "The API key could not be read from the Keychain. Add it again in Profile.") }
+        var errorDescription: String? { String(localized: "Couldn't read your API key from the Keychain. Try adding it again in Profile.") }
     }
 
     private static func save(_ value: (some Encodable)?, _ key: String, _ defaults: UserDefaults) {

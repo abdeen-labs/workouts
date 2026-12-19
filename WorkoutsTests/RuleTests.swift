@@ -287,7 +287,7 @@ import Testing
         func history(_ reps: [Int]) -> History {
             History(reps.enumerated().map { session("2026-12-\(10 + $0.offset)", [logged("pull-up", [weighted(nil, $0.element)])]) })
         }
-        #expect(Insights.rising(history: history([6, 7, 8, 9]), catalog: catalog, units: lb).first?.detail == "Reps up three sessions running: 7, 8, 9.")
+        #expect(Insights.rising(history: history([6, 7, 8, 9]), catalog: catalog, units: lb).first?.detail == "Reps up 3 sessions in a row: 7, 8, 9.")
         #expect(Insights.rising(history: history([7, 8, 9]), catalog: catalog, units: lb).isEmpty)
         #expect(Insights.rising(history: history([6, 7, 7, 9]), catalog: catalog, units: lb).isEmpty)
     }

@@ -51,7 +51,7 @@ struct ProfileSheet: View {
                     SheetRow(title: String(localized: "Export data")) { RowValue() }
                 }
                 .buttonStyle(.quiet)
-                row("Source and licenses", nil, .sources)
+                row("Credits and licenses", nil, .sources)
                 #if DEBUG
                 Button { route.path.append(.samples) } label: { SheetRow(title: "Sample data") { RowValue(value: SampleData.current?.title ?? "Off") } }
                     .buttonStyle(.quiet)

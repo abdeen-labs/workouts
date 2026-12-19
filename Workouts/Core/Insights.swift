@@ -30,10 +30,10 @@ enum Insights {
                   let name = catalog[id]?.name else { return nil }
             let values = lines.suffix(3).map { Format.headline($0) }
             let detail = switch lines[0].measure {
-            case .bestSet: String(localized: "Best set up three sessions running: \(values.joined(separator: ", ")).")
-            case .reps: String(localized: "Reps up three sessions running: \(lines.suffix(3).map { String($0.values.reps ?? 0) }.joined(separator: ", ")).")
-            case .time: String(localized: "Time up three sessions running: \(values.joined(separator: ", ")).")
-            case .distance: String(localized: "Distance up three sessions running: \(values.joined(separator: ", ")).")
+            case .bestSet: String(localized: "Best set up 3 sessions in a row: \(values.joined(separator: ", ")).")
+            case .reps: String(localized: "Reps up 3 sessions in a row: \(lines.suffix(3).map { String($0.values.reps ?? 0) }.joined(separator: ", ")).")
+            case .time: String(localized: "Time up 3 sessions in a row: \(values.joined(separator: ", ")).")
+            case .distance: String(localized: "Distance up 3 sessions in a row: \(values.joined(separator: ", ")).")
             }
             return Insight(kind: .rising, title: name, detail: detail)
         }

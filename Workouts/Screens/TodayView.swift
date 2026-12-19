@@ -147,7 +147,7 @@ struct TodayView: View {
         let canChange = DayRules.canChangePlan(item.day, today: app.today)
         Group {
             if item.isRest {
-                Message(title: "Rest day", detail: item.day < app.today ? nil : "Nothing to do. It keeps your streak.") { EmptyView() }
+                Message(title: "Rest day", detail: item.day < app.today ? nil : "Rest days count toward your streak.") { EmptyView() }
             } else {
                 CardLayout(exercises: item.exerciseIDs.compactMap { app.catalog[$0] }, title: item.name, detail: detail(item)) {
                     if canStart { Button("Start") { app.start(item) }.buttonStyle(.wide) }
@@ -162,7 +162,7 @@ struct TodayView: View {
 
     private func detail(_ item: PlanItem) -> String {
         let count = Format.exercises(item.exerciseIDs.count)
-        if item.day < app.today { return String(localized: "\(count) · not done") }
+        if item.day < app.today { return String(localized: "\(count) · not completed") }
         guard let last = item.workoutID.flatMap(app.library.history.last(workoutID:)) else { return count }
         return String(localized: "\(count) · last time \(Format.minutes(last.duration))")
     }

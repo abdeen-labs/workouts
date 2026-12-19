@@ -4,6 +4,9 @@
     "+%@" : {
 
     },
+    "Active workout" : {
+
+    },
     "Last time %@" : {
 
     },
@@ -29,9 +32,6 @@
 
     },
     "Time" : {
-
-    },
-    "Workout running" : {
 
     }
   },

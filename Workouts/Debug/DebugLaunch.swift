@@ -172,8 +172,8 @@ struct DemoCoach: CoachService {
                 ("What should I change?", "Rest a full three minutes before the second set for the next two sessions. If it still stops at 8, take 55 for the last set and aim for 12."),
             ]),
             ("Why did leg volume drop?", [("Why did leg volume drop?", "Friday's Lower Body ended after two exercises. The other sessions match the week before.")]),
-            ("Calf raises: how often?", [("How often should I train calves?", "You have left them out for two weeks. Two short sessions a week, after squats, would bring them back.")]),
-            ("Rows or pull ups first?", [("Should I do rows or pull ups first?", "Pull ups. They drop fastest when you are tired.")]),
+            ("Calf raises: how often?", [("How often should I train calves?", "You haven't trained them in two weeks. Adding two short sessions a week after squats would get them back on track.")]),
+            ("Rows or pull-ups first?", [("Should I do rows or pull-ups first?", "Pull-ups, since your performance on them drops fastest when you're tired.")]),
             ("A four day split", [("Can you fit my training into four days?", "Yes. Upper, lower, rest, upper, lower covers everything you do now.")]),
         ]
         return talks.prefix(count).enumerated().map { index, talk in
@@ -191,7 +191,7 @@ struct DemoCoach: CoachService {
 
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
         try await Task.sleep(for: .seconds(0.4))
-        return ("Four workouts and no missed days. Your incline press moved from 60 × 9 to 60 × 10, and rows held steady at 35 each side. Leg volume fell by about a fifth because Friday ended two exercises early.", [
+        return ("You got four workouts in this week without missing a day. Incline dumbbell press moved up from 60 × 9 to 60 × 10, and your rows held steady at 35 each side. Leg volume was down about 20% since Friday's session ended two exercises early.", [
             .init(title: "Incline Dumbbell Press", detail: "You hit 60 × 10. Try 65 for the first set."),
             .init(title: "Lower Body", detail: "Finish the two leg curl sets you skipped on Friday."),
         ])
@@ -202,7 +202,7 @@ struct DemoCoach: CoachService {
         AsyncThrowingStream { continuation in
             Task {
                 var text = ""
-                for word in "\(access.model.name) was asked “\(question)” after \(earlier.count) earlier answers. This demo answers without a network, one word at a time.".split(separator: " ") {
+                for word in "\(access.model.name) received “\(question)” after \(earlier.count) earlier messages. This demo streams a placeholder reply offline.".split(separator: " ") {
                     text += (text.isEmpty ? "" : " ") + word
                     continuation.yield(text)
                     try? await Task.sleep(for: .seconds(0.05))

@@ -127,11 +127,11 @@ final class AppModel {
             settings.healthIsOn = false
             return nil
         }
-        guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health is not available on this device.") }
+        guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health isn't available on this device.") }
         do {
             settings.healthIsOn = try await health.requestAccess()
-        } catch { return String(localized: "Apple Health could not be reached.") }
-        return settings.healthIsOn ? nil : String(localized: "Allow Workouts in the Health app, under your profile and Apps, then turn this on again.")
+        } catch { return String(localized: "Couldn't connect to Apple Health.") }
+        return settings.healthIsOn ? nil : String(localized: "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again.")
     }
 
     /// Turning it on is when iOS asks for permission to read it.
@@ -147,7 +147,7 @@ final class AppModel {
                 let activity = try await health.save(session, catalog: catalog)
                 healthNote = String(localized: "Saved to Apple Health · \(activity.name)")
             } catch {
-                healthNote = String(localized: "Apple Health did not save this workout")
+                healthNote = String(localized: "Couldn't save this workout to Apple Health")
             }
         }
     }

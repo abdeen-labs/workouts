@@ -24,7 +24,7 @@ struct ExerciseArtView: View {
             .clipShape(.rect(cornerRadius: 20, style: .continuous))
             .accessibilityElement()
             .accessibilityAddTraits(.isImage)
-            .accessibilityLabel(Text("How \(exercise.name) looks"))
+            .accessibilityLabel(Text("Image of \(exercise.name)"))
         }
     }
 }

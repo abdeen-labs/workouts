@@ -50,11 +50,11 @@ struct CoachPage: View {
                 .padding(.vertical, 8).frame(minHeight: 64).hairline()
             Group {
                 if !sends {
-                    Explanation("Read from Apple Health and sent with your log.")
+                    Explanation("Reads your body weight from Apple Health and includes it with your training log.")
                 } else if let weight {
-                    Explanation("\(weight.text(app.settings.units.weight)), from \(Format.dayAndMonth(weight.day)) in Apple Health.")
+                    Explanation("\(weight.text(app.settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)) in Apple Health.")
                 } else if hasLooked {
-                    Explanation("No body weight found. Add one in the Health app, or allow Workouts to read it there under your profile and Apps.")
+                    Explanation("No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps.")
                 }
             }
             .padding(.top, 16)
@@ -102,7 +102,7 @@ struct KeyPage: View {
 
     var body: some View {
         SettingsFrame(title: String(localized: "\(provider.name) API key")) {
-            SecureField("API key", text: $text, prompt: Text(isSaved ? "Paste a new key to replace yours" : "Paste your key").foregroundStyle(Palette.placeholder))
+            SecureField("API key", text: $text, prompt: Text(isSaved ? "Paste a new key to replace the current one" : "Paste your API key").foregroundStyle(Palette.placeholder))
                 .type(16)
                 .textContentType(.none)
                 .autocorrectionDisabled()
@@ -116,8 +116,8 @@ struct KeyPage: View {
                 .background(Palette.control, in: .rect(cornerRadius: 14, style: .continuous))
                 .padding(.top, 8)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 12) }
-            Explanation("You can make one at \(provider.keyPage). It is kept in this iPhone's Keychain.").padding(.top, 16)
-            Explanation("\(provider.name) gets a summary of your last four weeks of training and the chat you are in.")
+            Explanation("You can create a key at \(provider.keyPage). It's stored in your iPhone's Keychain.").padding(.top, 16)
+            Explanation("\(provider.name) receives a summary of your last 4 weeks of training and the current chat.")
                 .padding(.top, 10)
             Button(isChecking ? "Checking…" : "Save", action: save).buttonStyle(.wide)
                 .disabled(isChecking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -128,13 +128,13 @@ struct KeyPage: View {
                 }
                 .buttonStyle(.quiet)
                 .padding(.top, 6)
-                .confirmationDialog("Remove the API key?", isPresented: $isRemoving, titleVisibility: .visible) {
+                .confirmationDialog("Remove API key?", isPresented: $isRemoving, titleVisibility: .visible) {
                     Button("Remove", role: .destructive) {
                         app.coach.removeKey(for: provider)
                         dismiss()
                     }
                 } message: {
-                    Text(app.coach.providers.count > 1 ? "Your chats stay." : "Your chats stay. The weekly review goes.")
+                    Text(app.coach.providers.count > 1 ? "Your saved chats won't be deleted." : "Your saved chats will stay, but the current weekly review will be cleared.")
                 }
             }
         }

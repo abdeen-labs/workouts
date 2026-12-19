@@ -70,12 +70,12 @@ enum SampleData: String, CaseIterable {
 
     private var daysOfUse: Int { switch self { case .year: 420; case .week: 6; case .empty: 0 } }
 
-    var title: String { switch self { case .year: "A year of training"; case .week: "The first week"; case .empty: "Nothing yet" } }
+    var title: String { switch self { case .year: "One year of training"; case .week: "First week"; case .empty: "Empty" } }
     var detail: String {
         switch self {
         case .year: "148 workouts, rest and missed days, 5 chats"
         case .week: "3 workouts, one planned for today"
-        case .empty: "What a new user finds"
+        case .empty: "Starts with no data"
         }
     }
 }
@@ -90,7 +90,7 @@ struct SampleDataPage: View {
                 ChoiceRow(title: sample.title, detail: sample.detail, isOn: current == sample) { if current != sample { SampleData.choose(sample) } }
             }
             if let current {
-                Button { SampleData.choose(current) } label: { SheetRow(title: "Start this one over", isQuiet: true) { EmptyView() } }.buttonStyle(.quiet)
+                Button { SampleData.choose(current) } label: { SheetRow(title: "Reset sample data", isQuiet: true) { EmptyView() } }.buttonStyle(.quiet)
             }
         }
     }

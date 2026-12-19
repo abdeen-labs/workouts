@@ -108,11 +108,11 @@ struct CoachScreen: View {
     @ViewBuilder private var waiting: some View {
         Group {
             if !coach.hasRecentTraining {
-                Text("Your first review appears here once you have logged a workout.").lineSpacing(6)
+                Text("Your first weekly review will appear here after you log a workout.").lineSpacing(6)
             } else if coach.isWriting {
                 Text("Writing your review…")
             } else if coach.reviewError == nil {
-                Text("Pull down for a review of your week.")
+                Text("Pull down to generate your weekly review.")
             }
         }
         .type(17).foregroundStyle(Palette.secondary).padding(.top, 18)
@@ -122,7 +122,7 @@ struct CoachScreen: View {
         let insights = Insights.all(history: app.library.history, catalog: app.catalog, today: app.today, units: app.settings.units)
         SectionLabel(String(localized: "This week")).padding(.top, 18).padding(.bottom, 4)
         if insights.isEmpty {
-            Text("Nothing stands out yet.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
+            Text("Nothing to highlight yet.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
         }
         ForEach(insights) { Note(title: $0.title, detail: $0.detail) }
     }
@@ -130,7 +130,7 @@ struct CoachScreen: View {
     private func invitation(isNew: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if isNew, coach.providers.isEmpty {
-                Text("Add an API key for a written weekly review and answers about your training.")
+                Text("Add an API key to get weekly reviews and ask questions about your training.")
                     .type(15).lineSpacing(5).foregroundStyle(Palette.secondary)
             }
             Button(coach.providers.isEmpty ? "Add API key" : "Choose a model") { isSettingUp = true }.buttonStyle(.wide(.outline))

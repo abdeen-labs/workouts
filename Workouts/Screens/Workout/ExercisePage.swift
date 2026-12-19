@@ -30,7 +30,7 @@ struct ExercisePage: View {
                         .frame(minHeight: Metric.touch)
                     }
                     .buttonStyle(.quiet)
-                    .accessibilityHint(Text("Shows how to do it and what to swap it for"))
+                    .accessibilityHint(Text("Shows exercise instructions and alternatives"))
                     .padding(.horizontal, Metric.margin)
 
                     SetHeader(kind: exercise.kind, fields: fields, implements: exercise.implements, isPerSide: exercise.isPerSide, units: engine.units)
@@ -222,7 +222,7 @@ private struct SetRowView: View {
             .contentShape(.rect)
             .onTapGesture { engine.stopClock(row: row.id, of: exercise) }
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(Text("Stop the clock"))
+            .accessibilityLabel(Text("Stop timer"))
         } else {
             let entered = Format.entered(field, row.values, kind: exercise.kind)
             let placeholder = Format.field(field, grey, kind: exercise.kind)
@@ -242,7 +242,7 @@ private struct SetRowView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(Text("\(exercise.kind == .cardio ? String(localized: "Segment \(self.number)") : String(localized: "Set \(self.number)")), \(field.spoken)"))
                 .accessibilityValue(spoken(entered, placeholder))
-                .accessibilityAction(named: Text("Type a value")) { controller.open(field, row: row.id, of: exercise) }
+                .accessibilityAction(named: Text("Enter a value")) { controller.open(field, row: row.id, of: exercise) }
         }
     }
 

@@ -4,6 +4,40 @@
     "%@" : {
 
     },
+    "%@ API key" : {
+
+    },
+    "%@ declined to answer." : {
+
+    },
+    "%@ didn't accept this API key." : {
+
+    },
+    "%@ each" : {
+
+    },
+    "%@ lifted" : {
+
+    },
+    "%@ Pull down to try again." : {
+
+    },
+    "%@ receives a summary of your last 4 weeks of training and the current chat." : {
+
+    },
+    "%@ reported that this API key is out of credits or over its rate limit." : {
+
+    },
+    "%@ returned an error (%lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ returned an error (%2$lld)."
+          }
+        }
+      }
+    },
     "%@ · last time %@" : {
       "localizations" : {
         "en" : {
@@ -14,47 +48,7 @@
         }
       }
     },
-    "%@ · not done" : {
-
-    },
-    "%@ API key" : {
-
-    },
-    "%@ could not answer (error %lld)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ could not answer (error %2$lld)."
-          }
-        }
-      }
-    },
-    "%@ declined to answer that." : {
-
-    },
-    "%@ did not accept this API key." : {
-
-    },
-    "%@ each" : {
-
-    },
-    "%@ gets a summary of your last four weeks of training and the chat you are in." : {
-
-    },
-    "%@ lifted" : {
-
-    },
-    "%@ no longer offers this model. Pick another one." : {
-
-    },
-    "%@ offers no model for this key." : {
-
-    },
-    "%@ Pull down to try again." : {
-
-    },
-    "%@ says this key is out of credit or over its limit." : {
+    "%@ · not completed" : {
 
     },
     "%@, %@" : {
@@ -67,12 +61,12 @@
         }
       }
     },
-    "%@, from %@ in Apple Health." : {
+    "%@, recorded %@ in Apple Health." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@, from %2$@ in Apple Health."
+            "value" : "%1$@, recorded %2$@ in Apple Health."
           }
         }
       }
@@ -143,7 +137,7 @@
         }
       }
     },
-    "%lld exercises have no numbers and will not be logged." : {
+    "%lld exercises have no logged sets and won't be saved." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -151,13 +145,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld exercise has no numbers and will not be logged."
+                  "value" : "%lld exercise has no logged sets and won't be saved."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld exercises have no numbers and will not be logged."
+                  "value" : "%lld exercises have no logged sets and won't be saved."
                 }
               }
             }
@@ -247,7 +241,7 @@
         }
       }
     },
-    "%lld sets entered." : {
+    "%lld sets logged." : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -255,22 +249,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld set entered."
+                  "value" : "%lld set logged."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld sets entered."
+                  "value" : "%lld sets logged."
                 }
               }
             }
           }
         }
       }
-    },
-    "© Abdeen Industries · Mozilla Public License 2.0" : {
-
     },
     "15 seconds less" : {
 
@@ -290,7 +281,7 @@
     "Add a workout or a rest day." : {
 
     },
-    "Add an API key for a written weekly review and answers about your training." : {
+    "Add an API key to get weekly reviews and ask questions about your training." : {
 
     },
     "Add another API key" : {
@@ -317,13 +308,16 @@
     "Adductors" : {
 
     },
+    "Adjust rest duration" : {
+
+    },
     "AI can make mistakes." : {
 
     },
     "All" : {
 
     },
-    "Allow Workouts in the Health app, under your profile and Apps, then turn this on again." : {
+    "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again." : {
 
     },
     "Anything else?" : {
@@ -338,13 +332,7 @@
     "Apple Health" : {
 
     },
-    "Apple Health could not be reached." : {
-
-    },
-    "Apple Health did not save this workout" : {
-
-    },
-    "Apple Health is not available on this device." : {
+    "Apple Health isn't available on this device." : {
 
     },
     "Arms" : {
@@ -368,7 +356,7 @@
     "Best set per session" : {
 
     },
-    "Best set up three sessions running: %@." : {
+    "Best set up 3 sessions in a row: %@." : {
 
     },
     "best set, %@" : {
@@ -378,9 +366,6 @@
 
     },
     "best streak" : {
-
-    },
-    "Best yet" : {
 
     },
     "Biceps" : {
@@ -402,9 +387,6 @@
 
     },
     "Change plan" : {
-
-    },
-    "Changes the length" : {
 
     },
     "Chats" : {
@@ -431,7 +413,25 @@
     "Core" : {
 
     },
-    "Could not open your workouts" : {
+    "Couldn't connect to Apple Health." : {
+
+    },
+    "Couldn't open your workouts" : {
+
+    },
+    "Couldn't read the response." : {
+
+    },
+    "Couldn't read your API key from the Keychain. Try adding it again in Profile." : {
+
+    },
+    "Couldn't save this workout to Apple Health" : {
+
+    },
+    "Create a workout and add your exercises." : {
+
+    },
+    "Credits and licenses" : {
 
     },
     "Current" : {
@@ -470,13 +470,35 @@
     "Discard workout" : {
 
     },
+    "Discarding will delete the %lld sets you logged." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discarding will delete the %lld set you logged."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Discarding will delete the %lld sets you logged."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Dismiss" : {
 
     },
     "Distance" : {
 
     },
-    "Distance up three sessions running: %@." : {
+    "Distance up 3 sessions in a row: %@." : {
 
     },
     "Done" : {
@@ -488,10 +510,10 @@
     "Done today" : {
 
     },
-    "Each workout you end is saved with its time, its distance and an estimate of its energy. Your body weight is read from Health for that estimate. Without one, no energy is saved." : {
+    "Edit" : {
 
     },
-    "Edit" : {
+    "Edit the logged sets for this session" : {
 
     },
     "Elapsed time" : {
@@ -507,6 +529,9 @@
 
     },
     "End workout?" : {
+
+    },
+    "Enter a value" : {
 
     },
     "Equipment" : {
@@ -531,7 +556,7 @@
     "Exercises" : {
 
     },
-    "Exercises you have done show up here." : {
+    "Exercises you've logged will show up here." : {
 
     },
     "Export data" : {
@@ -549,6 +574,9 @@
     "Farthest per session" : {
 
     },
+    "Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved." : {
+
+    },
     "Flexibility" : {
 
     },
@@ -564,13 +592,10 @@
     "Full body" : {
 
     },
-    "Give one a name and pick its exercises." : {
-
-    },
     "Glutes" : {
 
     },
-    "Google did not accept the request. Check the API key and the model." : {
+    "Google rejected the request. Double-check your API key and selected model." : {
 
     },
     "Hamstrings" : {
@@ -582,7 +607,7 @@
     "hours" : {
 
     },
-    "How %@ looks" : {
+    "Image of %@" : {
 
     },
     "In %lld days" : {
@@ -616,13 +641,7 @@
     "Incline" : {
 
     },
-    "It also leaves any day it is planned for. What you have already logged stays." : {
-
-    },
     "Keep going" : {
-
-    },
-    "Keep these changes in %@" : {
 
     },
     "Key saved" : {
@@ -721,6 +740,9 @@
     "Name" : {
 
     },
+    "New bests" : {
+
+    },
     "New chat" : {
 
     },
@@ -736,16 +758,19 @@
     "Next session" : {
 
     },
-    "No body weight found. Add one in the Health app, or allow Workouts to read it there under your profile and Apps." : {
+    "No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps." : {
 
     },
-    "No connection." : {
+    "No compatible models were found for this %@ key." : {
 
     },
     "No exercises found" : {
 
     },
-    "No sets entered, so there is nothing to save." : {
+    "No internet connection." : {
+
+    },
+    "No sets have been logged yet, so there's nothing to save." : {
 
     },
     "No workouts yet" : {
@@ -769,10 +794,7 @@
     "Nothing planned" : {
 
     },
-    "Nothing stands out yet." : {
-
-    },
-    "Nothing to do. It keeps your streak." : {
+    "Nothing to highlight yet." : {
 
     },
     "Obliques" : {
@@ -782,9 +804,6 @@
 
     },
     "On" : {
-
-    },
-    "Opens the numbers so you can correct one" : {
 
     },
     "Page %lld of %lld" : {
@@ -797,10 +816,10 @@
         }
       }
     },
-    "Paste a new key to replace yours" : {
+    "Paste a new key to replace the current one" : {
 
     },
-    "Paste your key" : {
+    "Paste your API key" : {
 
     },
     "Pause" : {
@@ -836,7 +855,7 @@
     "Progress" : {
 
     },
-    "Pull down for a review of your week." : {
+    "Pull down to generate your weekly review." : {
 
     },
     "Pull-up bar" : {
@@ -845,7 +864,7 @@
     "Quads" : {
 
     },
-    "Read from Apple Health and sent with your log." : {
+    "Reads your body weight from Apple Health and includes it with your training log." : {
 
     },
     "Rear delts" : {
@@ -860,7 +879,7 @@
     "Remove API key" : {
 
     },
-    "Remove the API key?" : {
+    "Remove API key?" : {
 
     },
     "Rename" : {
@@ -881,13 +900,16 @@
     "Reps each side" : {
 
     },
-    "Reps up three sessions running: %@." : {
+    "Reps up 3 sessions in a row: %@." : {
 
     },
     "Rest" : {
 
     },
     "Rest day" : {
+
+    },
+    "Rest days count toward your streak." : {
 
     },
     "Rest for %@" : {
@@ -921,6 +943,9 @@
 
     },
     "Save" : {
+
+    },
+    "Save these changes to %@" : {
 
     },
     "Save workouts" : {
@@ -960,22 +985,22 @@
     "Segment %lld" : {
 
     },
-    "Segment %lld · was %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Segment %1$lld · was %2$@"
-          }
-        }
-      }
-    },
     "Segment %lld of %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Segment %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Segment %lld · was %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Segment %1$lld · was %2$@"
           }
         }
       }
@@ -989,33 +1014,23 @@
     "Serratus" : {
 
     },
-    "session" : {
+    "Session" : {
 
     },
-    "Session" : {
+    "session" : {
 
     },
     "sessions" : {
 
     },
-    "set" : {
+    "Set" : {
 
     },
-    "Set" : {
+    "set" : {
 
     },
     "Set %lld" : {
 
-    },
-    "Set %lld · was %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Set %1$lld · was %2$@"
-          }
-        }
-      }
     },
     "Set %lld of %lld" : {
       "localizations" : {
@@ -1027,10 +1042,20 @@
         }
       }
     },
+    "Set %lld · was %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set %1$lld · was %2$@"
+          }
+        }
+      }
+    },
     "sets" : {
 
     },
-    "Sets you have already entered keep the unit they were entered in." : {
+    "Sets you've already logged will keep their original units." : {
 
     },
     "Settings" : {
@@ -1042,7 +1067,7 @@
     "Shoulders" : {
 
     },
-    "Shows how to do it and what to swap it for" : {
+    "Shows exercise instructions and alternatives" : {
 
     },
     "Side delts" : {
@@ -1052,9 +1077,6 @@
 
     },
     "Skip rest" : {
-
-    },
-    "Source and licenses" : {
 
     },
     "Speed" : {
@@ -1075,7 +1097,7 @@
     "Stop segment" : {
 
     },
-    "Stop the clock" : {
+    "Stop timer" : {
 
     },
     "Strength Training" : {
@@ -1084,37 +1106,34 @@
     "Swap for" : {
 
     },
-    "Tap a number to correct it." : {
+    "Tap a number to edit it." : {
 
     },
-    "The answer could not be read." : {
-
-    },
-    "The API key could not be read from the Keychain. Add it again in Profile." : {
-
-    },
-    "The app was closed before the answer arrived." : {
-
-    },
-    "They will be deleted." : {
+    "The app closed before the reply finished." : {
 
     },
     "Thinking…" : {
 
     },
+    "This model is no longer available from %@. Choose another one." : {
+
+    },
     "This week" : {
 
     },
-    "time" : {
+    "This will also remove it from any scheduled days. Your past workout history won't be affected." : {
 
     },
     "Time" : {
 
     },
+    "time" : {
+
+    },
     "Time each side" : {
 
     },
-    "Time up three sessions running: %@." : {
+    "Time up 3 sessions in a row: %@." : {
 
     },
     "Today" : {
@@ -1133,9 +1152,6 @@
 
     },
     "Try again" : {
-
-    },
-    "Type a value" : {
 
     },
     "Units" : {
@@ -1165,10 +1181,10 @@
     "Workout name" : {
 
     },
-    "workouts" : {
+    "Workouts" : {
 
     },
-    "Workouts" : {
+    "workouts" : {
 
     },
     "Workouts export" : {
@@ -1180,16 +1196,19 @@
     "Yesterday" : {
 
     },
-    "You can make one at %@. It is kept in this iPhone's Keychain." : {
+    "You can create a key at %@. It's stored in your iPhone's Keychain." : {
 
     },
-    "Your chats stay." : {
+    "Your first weekly review will appear here after you log a workout." : {
 
     },
-    "Your chats stay. The weekly review goes." : {
+    "Your saved chats will stay, but the current weekly review will be cleared." : {
 
     },
-    "Your first review appears here once you have logged a workout." : {
+    "Your saved chats won't be deleted." : {
+
+    },
+    "© Abdeen Industries · Mozilla Public License 2.0" : {
 
     }
   },

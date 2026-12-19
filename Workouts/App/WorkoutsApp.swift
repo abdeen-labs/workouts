@@ -30,7 +30,7 @@ struct WorkoutsApp: App {
                     RootView().environment(app)
                     #endif
                 } else if let failure {
-                    ContentUnavailableView("Could not open your workouts", systemImage: "exclamationmark.triangle", description: Text(failure))
+                    ContentUnavailableView("Couldn't open your workouts", systemImage: "exclamationmark.triangle", description: Text(failure))
                 } else {
                     Palette.background.ignoresSafeArea()
                 }

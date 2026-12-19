@@ -59,7 +59,7 @@ struct ExerciseHistoryView: View {
                         .hairline()
                     }
                     .buttonStyle(.quiet)
-                    .accessibilityHint(Text("Opens the numbers so you can correct one"))
+                    .accessibilityHint(Text("Edit the logged sets for this session"))
                 }
             }
             .padding(.horizontal, Metric.margin)

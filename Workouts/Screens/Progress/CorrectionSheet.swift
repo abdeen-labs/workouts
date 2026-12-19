@@ -31,7 +31,7 @@ struct CorrectionSheet: View {
                         ForEach(Array(logged.sets.enumerated()), id: \.element.id) { i, row in
                             rowView(i + 1, row, logged, fields)
                         }
-                        Text("Tap a number to correct it.").type(14).foregroundStyle(Palette.secondary).padding(.top, 14)
+                        Text("Tap a number to edit it.").type(14).foregroundStyle(Palette.secondary).padding(.top, 14)
                     }
                     .padding(.horizontal, Metric.margin)
                     .padding(.bottom, 24)

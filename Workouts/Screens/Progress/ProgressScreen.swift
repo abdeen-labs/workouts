@@ -38,7 +38,7 @@ struct ProgressScreen: View {
                 SectionLabel(String(localized: "Exercises")).padding(.top, 24).padding(.bottom, 4)
                 let ids = history.recentExerciseIDs
                 if ids.isEmpty {
-                    Text("Exercises you have done show up here.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
+                    Text("Exercises you've logged will show up here.").type(15).foregroundStyle(Palette.secondary).padding(.top, 10)
                 }
                 ForEach(ids, id: \.self) { id in
                     if let best = history.best(for: id) {

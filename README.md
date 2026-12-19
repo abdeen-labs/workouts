@@ -3,56 +3,46 @@
 <h1 align="center">Workouts</h1>
 
 <p align="center">
-  A workout tracker for iPhone that works offline.<br>
-  Last time's numbers wait in gray. Beat them.
+  An offline workout tracker for iPhone.
 </p>
 
 <p align="center">
-  <img src="docs/workout.png" width="24%" alt="A running workout: one set entered in white, the next two in gray from last time, and the rest timer">
-  <img src="docs/summary.png" width="24%" alt="A finished workout: its time, its sets, the weight lifted and four new bests">
-  <img src="docs/progress.png" width="24%" alt="Progress: this week's totals, the month, and a line for each exercise">
-  <img src="docs/coach.png" width="24%" alt="The Coach: a review of the week, two suggestions, and a field to ask about them">
+  <img src="docs/workout.png" width="24%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, and the rest timer">
+  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, and four new personal bests">
+  <img src="docs/progress.png" width="24%" alt="Progress screen with weekly totals, a monthly calendar, and exercise history">
+  <img src="docs/coach.png" width="24%" alt="Coach screen showing a weekly review, next-session suggestions, and a chat field">
 </p>
 
-## In the gym
+## Features
 
-**Last time, in gray.** Every set shows what you did last time. A number counts once you enter it.
+- Shows your previous sets in gray as placeholders while you train. Sets are only saved and counted once you enter them.
+- Includes over 700 exercises with fields tailored to each movement, including weight per hand, reps per side, timed holds, distance, and treadmill incline.
+- Starts a rest timer automatically after you log a set, remembering a separate rest duration for each exercise.
+- Supports Lock Screen and Dynamic Island Live Activities so you can log the next set or skip rest without opening the app.
+- Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
+- Tracks weekly totals, monthly consistency, and per-exercise progress over time.
+- Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and follow-up questions.
+- Exports your full history as JSON and can optionally save finished workouts to Apple Health.
 
-**Counted the right way.** More than 700 exercises, each with the fields it needs: weight per hand, reps per side, a held
-time, a distance, a treadmill's incline.
+<p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>
 
-**Rest that starts itself.** Enter a set and the timer runs. Each exercise keeps its own length.
+## Privacy
 
-**From the Lock Screen.** Log the next set or skip the rest without opening the app.
+Workouts runs offline and does not include accounts, ads, analytics, or crash reporting. No network requests are made unless you add an API key for the Coach.
 
-<p align="center"><img src="docs/lock-screen.png" width="420" alt="The Live Activity on the Lock Screen, with buttons to log 60 × 9 and to skip the rest"></p>
+When you use the Coach, only the following data is sent:
 
-## Between sessions
-
-**Plan ahead.** Build a workout once and put it on any day. Rest days count toward your streak.
-
-**Progress you can read.** Your week, your month, and a line for every exercise.
-
-**A coach, if you want one.** Add a key for Anthropic, OpenAI, Google or DeepSeek and pick any of their models. It reviews
-your week, and you can ask about it right there.
-
-**Yours to take.** Export everything as one JSON file, or send workouts to Apple Health.
-
-## What leaves your phone
-
-Nothing, until you add an API key for the Coach. There is no account, no ads, no analytics and no crash reporting.
-
-| What | Where it goes | When |
+| Data | Sent to | When |
 |---|---|---|
-| A summary of your last four weeks, and the open chat | The provider of the model you picked | The Coach writes or answers |
-| Your body weight | The same provider | Only if you turn it on |
-| Your API key | Its own provider. It is stored in the Keychain | With each of those requests, and to list the models |
+| A summary of your last 4 weeks of training and the current chat | The provider for your selected model | When generating a weekly review or replying to a message |
+| Your body weight (from Apple Health) | The same provider | Only if you turn on "Send body weight" |
+| Your API key (stored in the iOS Keychain) | That provider only | With Coach requests and when listing available models |
 
-Your name, your photo and your older chats are never sent.
+Your name, profile photo, and other chats are never sent.
 
-## Build it
+## Building from source
 
-You need Xcode 27.3 and an iPhone or simulator with iOS 26.
+Requires Xcode 27.3 and an iPhone or simulator running iOS 26.
 
 ```bash
 git clone https://github.com/abdeen-labs/workouts.git
@@ -61,16 +51,15 @@ scripts/fetch-data.sh
 open Workouts.xcodeproj
 ```
 
-- The script downloads the exercises from RepDB, whose license does not allow a copy in this repository.
-- Xcode asks about a macro from the AnyLanguageModel package. Choose Trust & Enable.
-- To run on your iPhone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your Apple team ID.
-- Debug builds come with a year of sample training, under Profile > Sample data.
+- `scripts/fetch-data.sh` downloads the exercise dataset from RepDB, which cannot be redistributed in this repository.
+- When Xcode asks about the macro from AnyLanguageModel, choose Trust & Enable.
+- To run on your iPhone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and add your Apple team ID.
+- Debug builds include sample logs under Profile > Sample data.
 
-How the code is laid out, its rules and its tests are in [AGENTS.md](AGENTS.md).
+See [AGENTS.md](AGENTS.md) for project layout, architecture notes, and testing instructions.
 
 ## License
 
-[Mozilla Public License 2.0](LICENSE), © Abdeen Industries.
+Licensed under the [Mozilla Public License 2.0](LICENSE), © Abdeen Industries.
 
-Exercise data by RepDB ([repdb.co](https://repdb.co)), under its own license. The Coach talks to its providers through
-[AnyLanguageModel](https://github.com/huggingface/AnyLanguageModel) by Hugging Face, Apache 2.0.
+Exercise data is provided by RepDB ([repdb.co](https://repdb.co)) under its own license. Coach provider support uses [AnyLanguageModel](https://github.com/huggingface/AnyLanguageModel) by Hugging Face (Apache 2.0).

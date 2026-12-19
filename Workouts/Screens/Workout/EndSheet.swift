@@ -36,7 +36,7 @@ struct EndSheet: View {
         .confirmationDialog("Discard this workout?", isPresented: $isDiscarding, titleVisibility: .visible) {
             Button("Discard workout", role: .destructive) { finish { app.discardWorkout() } }
         } message: {
-            Text(verbatim: String(localized: "\(sets) sets entered.") + " " + String(localized: "They will be deleted."))
+            Text("Discarding will delete the \(sets) sets you logged.")
         }
     }
 
@@ -46,8 +46,8 @@ struct EndSheet: View {
     }
 
     private func message(_ sets: Int, _ empty: Int) -> String {
-        guard sets > 0 else { return String(localized: "No sets entered, so there is nothing to save.") }
-        let entered = String(localized: "\(sets) sets entered.")
-        return empty == 0 ? entered : entered + " " + String(localized: "\(empty) exercises have no numbers and will not be logged.")
+        guard sets > 0 else { return String(localized: "No sets have been logged yet, so there's nothing to save.") }
+        let entered = String(localized: "\(sets) sets logged.")
+        return empty == 0 ? entered : entered + " " + String(localized: "\(empty) exercises have no logged sets and won't be saved.")
     }
 }

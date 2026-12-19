@@ -142,17 +142,17 @@ enum CoachError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .refused(let provider, 401), .refused(let provider, 403): String(localized: "\(provider.name) did not accept this API key.")
+        case .refused(let provider, 401), .refused(let provider, 403): String(localized: "\(provider.name) didn't accept this API key.")
         // Google answers 400 for a key it does not know.
-        case .refused(.google, 400): String(localized: "Google did not accept the request. Check the API key and the model.")
-        case .refused(let provider, 404): String(localized: "\(provider.name) no longer offers this model. Pick another one.")
+        case .refused(.google, 400): String(localized: "Google rejected the request. Double-check your API key and selected model.")
+        case .refused(let provider, 404): String(localized: "This model is no longer available from \(provider.name). Choose another one.")
         case .refused(let provider, 402), .refused(let provider, 429):
-            String(localized: "\(provider.name) says this key is out of credit or over its limit.")
-        case .refused(let provider, let status): String(localized: "\(provider.name) could not answer (error \(status)).")
-        case .offline: String(localized: "No connection.")
-        case .noModels(let provider): String(localized: "\(provider.name) offers no model for this key.")
-        case .declined(let provider): String(localized: "\(provider.name) declined to answer that.")
-        case .unreadable: String(localized: "The answer could not be read.")
+            String(localized: "\(provider.name) reported that this API key is out of credits or over its rate limit.")
+        case .refused(let provider, let status): String(localized: "\(provider.name) returned an error (\(status)).")
+        case .offline: String(localized: "No internet connection.")
+        case .noModels(let provider): String(localized: "No compatible models were found for this \(provider.name) key.")
+        case .declined(let provider): String(localized: "\(provider.name) declined to answer.")
+        case .unreadable: String(localized: "Couldn't read the response.")
         }
     }
 }

@@ -147,7 +147,7 @@ private struct UnitsPage: View {
             SectionLabel(String(localized: "Distance")).padding(.top, 26).padding(.bottom, 4)
             ChoiceRow(title: String(localized: "Miles"), isOn: settings.units.distance == .mi) { settings.units.distance = .mi }
             ChoiceRow(title: String(localized: "Kilometers"), isOn: settings.units.distance == .km) { settings.units.distance = .km }
-            Explanation("Sets you have already entered keep the unit they were entered in.").padding(.top, 16)
+            Explanation("Sets you've already logged will keep their original units.").padding(.top, 16)
         }
         .sensoryFeedback(.selection, trigger: app.settings.units)
     }
@@ -172,7 +172,7 @@ private struct HealthPage: View {
             }) { Text("Save workouts").type(17, .medium) }
                 .toggleStyle(PlainSwitch())
                 .padding(.vertical, 8).frame(minHeight: 64).hairline()
-            Explanation("Each workout you end is saved with its time, its distance and an estimate of its energy. Your body weight is read from Health for that estimate. Without one, no energy is saved.")
+            Explanation("Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved.")
                 .padding(.top, 16)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 16) }
         }
@@ -192,7 +192,7 @@ struct SourcesPage: View {
     ]
 
     var body: some View {
-        SettingsFrame(title: String(localized: "Source and licenses")) {
+        SettingsFrame(title: String(localized: "Credits and licenses")) {
             Button { openURL(URL(string: "https://repdb.co")!) } label: { SheetRow(title: String(localized: "Exercise data by RepDB (repdb.co)")) { RowValue() } }
                 .buttonStyle(.quiet)
             row("Workouts", String(localized: "© Abdeen Industries · Mozilla Public License 2.0"))

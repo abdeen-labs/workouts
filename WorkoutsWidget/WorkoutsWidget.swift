@@ -62,7 +62,7 @@ struct WorkoutLiveActivity: Widget {
 }
 
 private struct Dot: View {
-    var body: some View { Circle().fill(Palette.accent).frame(width: 10, height: 10).accessibilityLabel(Text("Workout running")) }
+    var body: some View { Circle().fill(Palette.accent).frame(width: 10, height: 10).accessibilityLabel(Text("Active workout")) }
 }
 
 private struct Heading: View {

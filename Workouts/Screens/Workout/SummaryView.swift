@@ -27,7 +27,7 @@ struct SummaryView: View {
                     .padding(.top, 26)
                     BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: 260).padding(.top, 22)
                     if !bests.isEmpty {
-                        SectionLabel(String(localized: "Best yet")).padding(.top, 20).padding(.bottom, 4)
+                        SectionLabel(String(localized: "New bests")).padding(.top, 20).padding(.bottom, 4)
                         ForEach(bests, id: \.exerciseID) { best in
                             HStack(spacing: 16) {
                                 Text(app.catalog[best.exerciseID]?.name ?? best.exerciseID).type(15)
@@ -40,7 +40,7 @@ struct SummaryView: View {
                     }
                     if let workout = app.library.workout(session.workoutID), ending.listBefore != nil {
                         Toggle(isOn: Binding { app.keepsChanges } set: { app.keepsChanges = $0 }) {
-                            Text("Keep these changes in \(workout.name)").type(15)
+                            Text("Save these changes to \(workout.name)").type(15)
                         }
                         .toggleStyle(PlainSwitch())
                         .padding(.vertical, 8).frame(minHeight: 56).hairline()

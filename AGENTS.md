@@ -37,7 +37,8 @@ belongs to its target as soon as it exists. File names must be unique within a t
 These win over convenience. If one seems wrong, ask.
 
 1. The app works offline. The only requests it makes are the Coach's, to the provider the user chose, with the user's own
-   key, from the Coach tab and its settings. No accounts, analytics, crash reporting or remote configuration.
+   key: from the Coach tab, its settings, and a new workout made from a list. Screenshots are read on the phone, and only
+   their text is sent. No accounts, analytics, crash reporting or remote configuration.
 2. It is free: no purchases, no ads.
 3. Few things on screen. A new control needs a reason to be on a main surface.
 4. A set exists only if the user entered it. Gray numbers are placeholders: never saved, counted or exported.

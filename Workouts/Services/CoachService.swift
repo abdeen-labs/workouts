@@ -18,6 +18,8 @@ protocol CoachService: Sendable {
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion])
     /// The answer so far, growing. `earlier` is what was said before in the same chat, whichever model said it.
     func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error>
+    /// The workouts in what the user gave. `request` is `WorkoutImport`'s.
+    func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply]
 }
 
 /// The real thing. Hugging Face's AnyLanguageModel speaks to all four providers.
@@ -38,19 +40,31 @@ struct ProviderService: CoachService {
     }
 
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
-        let session = LanguageModelSession(model: model(access), instructions: Self.instructions)
-        var request = Self.reviewRequest, options = options(access)
-        if access.provider == .deepSeek {
-            // DeepSeek writes JSON but takes no schema, so the shape goes into the words.
-            request += "\n" + Self.reviewShape
-            options[custom: OpenAILanguageModel.self] = .init(extraBody: ["response_format": ["type": "json_object"]])
-        }
-        let draft = try await explained(access.provider) {
-            try await session.respond(to: "\(request)\n\n\(summary)", generating: ReviewDraft.self, options: options).content
-        }
+        let draft: ReviewDraft = try await fill(access, instructions: Self.instructions, request: Self.reviewRequest, shape: Self.reviewShape, about: summary)
         let review = draft.review.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !review.isEmpty else { throw CoachError.unreadable }
         return (review, draft.suggestions.prefix(3).map { SavedReview.Suggestion(title: $0.title, detail: $0.detail) })
+    }
+
+    func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
+        let list: ListDraft = try await fill(access, instructions: Self.listInstructions, request: Self.listRequest, shape: Self.listShape, about: request)
+        return list.workouts.map { workout in
+            WorkoutReply(name: workout.name, lines: workout.exercises.map { WorkoutReply.Line(written: $0.written, match: $0.match) })
+        }
+    }
+
+    /// Asks once and gets the answer in the shape of `Draft`.
+    private func fill<Draft: Generable>(_ access: CoachAccess, instructions: String, request: String, shape: String, about: String) async throws -> Draft {
+        let session = LanguageModelSession(model: model(access), instructions: instructions)
+        var request = request, options = options(access)
+        if access.provider == .deepSeek {
+            // DeepSeek writes JSON but takes no schema, so the shape goes into the words.
+            request += "\n" + shape
+            options[custom: OpenAILanguageModel.self] = .init(extraBody: ["response_format": ["type": "json_object"]])
+        }
+        return try await explained(access.provider) {
+            try await session.respond(to: "\(request)\n\n\(about)", generating: Draft.self, options: options).content
+        }
     }
 
     func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
@@ -124,6 +138,50 @@ struct ProviderService: CoachService {
         Respond with json only, using this exact format: {"review": "the paragraph", "suggestions": [{"title": "the \
         exercise or workout name from the log", "detail": "one short sentence explaining what to do"}]}
         """
+
+    static let listInstructions = """
+        You turn what someone typed, pasted or took a screenshot of into workouts for their training app. In the app a \
+        workout is a name and an ordered list of exercises. Sets, reps, weights, rest times, dates, notes and the buttons \
+        and labels of other apps are not part of it. In the text of a screenshot, " | " separates what stood side by side.
+        Make one workout for each session or day that is listed, in the order it is listed, and keep the order of its \
+        exercises. Name it as it is named there. If it has no name, use two or three words for what it trains. A day \
+        without exercises is not a workout.
+        For each exercise, "written" is its name as they wrote it, without sets and reps, and "match" is the name of the \
+        same exercise from the list of exercises in the app, copied exactly and without what is in parentheses. The same \
+        exercise means the same movement with the same equipment. If they name no equipment, take the version people \
+        usually mean. If the list has no such exercise, leave "match" empty and do not put a similar one in its place.
+        If they describe a workout instead of listing exercises, choose four to eight from the list that fit. If there is \
+        neither, return no workouts.
+        """
+
+    private static let listRequest = "Make the workouts."
+
+    private static let listShape = """
+        Respond with json only, using this exact format: {"workouts": [{"name": "the workout's name", "exercises": \
+        [{"written": "the name as they wrote it", "match": "the app's name for it, or empty"}]}]}
+        """
+}
+
+@Generable(description: "The workouts in what someone gave")
+struct ListDraft {
+    @Guide(description: "One for each session or day listed, in order. Empty if there are none")
+    var workouts: [WorkoutPart]
+}
+
+@Generable(description: "One workout")
+struct WorkoutPart {
+    @Guide(description: "Its name as given, or two or three words for what it trains")
+    var name: String
+    @Guide(description: "Its exercises in order")
+    var exercises: [ExercisePart]
+}
+
+@Generable(description: "One exercise of a workout")
+struct ExercisePart {
+    @Guide(description: "The exercise as they wrote it, without sets and reps")
+    var written: String
+    @Guide(description: "The name of the same exercise in the app, copied exactly, or empty if the app does not have it")
+    var match: String
 }
 
 @Generable(description: "A review of a week of training")

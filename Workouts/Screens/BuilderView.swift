@@ -16,6 +16,12 @@ struct BuilderView: View {
     @State private var name: String
     @State private var entries: [Entry] = []
     @State private var isPicking = false
+    @State private var isImporting = false
+    /// Workouts made from a list, each checked and saved in turn. The first of them is the one on screen.
+    @State private var drafts: [WorkoutDraft] = []
+    @State private var draftCount = 0
+    @State private var missing: [String] = []
+    @State private var firstSaved: Workout?
     @State private var deleting: DoomedWorkout?
     @FocusState private var nameIsFocused: Bool
 
@@ -30,14 +36,15 @@ struct BuilderView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button { dismiss() } label: {
+                Button(action: close) {
                     Text("Cancel").type(16).foregroundStyle(Palette.secondary).frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .leading)
                 }
                 Spacer()
-                Button {
-                    onSave(app.library.saveWorkout(workout, name: trimmed, exerciseIDs: entries.map(\.exercise.id)))
-                    dismiss()
-                } label: {
+                if draftCount > 1 {
+                    Text("\(draftCount - drafts.count + 1) of \(draftCount)").type(15, digits: true).foregroundStyle(Palette.secondary)
+                    Spacer()
+                }
+                Button(action: save) {
                     Text("Save").type(16, .semibold).frame(minWidth: Metric.touch, minHeight: Metric.touch, alignment: .trailing)
                 }
                 .disabled(trimmed.isEmpty || entries.isEmpty)
@@ -70,12 +77,12 @@ struct BuilderView: View {
                         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                         .contentShape(.rect)
                     }
-                    Button { isPicking = true } label: {
-                        HStack(spacing: 10) { Icon("plus", size: 14).frame(width: 20); Text("Add exercise").type(16, .medium) }
-                            .foregroundStyle(Palette.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    if !missing.isEmpty {
+                        Text("Not in the app: \(missing.formatted(.list(type: .and, width: .narrow)))")
+                            .type(14).lineSpacing(3).foregroundStyle(Palette.secondary).padding(.vertical, 14)
                     }
-                    .buttonStyle(.quiet)
+                    addButton("plus", "Add exercise") { isPicking = true }
+                    if entries.isEmpty, app.coach.isReady { addButton("sparkles", "From a list or screenshot") { isImporting = true } }
                     if let workout {
                         Button { deleting = DoomedWorkout(workout) } label: {
                             Text("Delete workout").type(16, .medium).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
@@ -89,6 +96,8 @@ struct BuilderView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.immediately)
+            // The next one starts at its top.
+            .id(drafts.count)
         }
         .background(Palette.background)
         .foregroundStyle(Palette.primary)
@@ -99,6 +108,46 @@ struct BuilderView: View {
         .sheet(isPresented: $isPicking) {
             PickerSheet { entries += $0.map(Entry.init) }
         }
+        .sheet(isPresented: $isImporting) {
+            ImportSheet {
+                drafts = $0
+                draftCount = $0.count
+                showDraft()
+            }
+        }
+    }
+
+    private func addButton(_ icon: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) { Icon(icon, size: 14).frame(width: 20); Text(title).type(16, .medium) }
+                .foregroundStyle(Palette.secondary)
+                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        }
+        .buttonStyle(.quiet)
+    }
+
+    private func showDraft() {
+        guard let draft = drafts.first else { return }
+        // A name the user had already typed stays.
+        if drafts.count < draftCount || trimmed.isEmpty { name = draft.name }
+        entries = draft.exerciseIDs.compactMap { app.catalog[$0] }.map(Entry.init)
+        missing = draft.missing
+    }
+
+    private func save() {
+        let saved = app.library.saveWorkout(workout, name: trimmed, exerciseIDs: entries.map(\.exercise.id))
+        firstSaved = firstSaved ?? saved
+        guard drafts.count > 1 else { return close() }
+        withAnimation(.snappy) {
+            drafts.removeFirst()
+            showDraft()
+        }
+    }
+
+    /// Whoever opened this gets the first one that was saved, also when the rest is canceled.
+    private func close() {
+        if let firstSaved { onSave(firstSaved) }
+        dismiss()
     }
 }
 

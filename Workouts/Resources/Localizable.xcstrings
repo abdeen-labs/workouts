@@ -165,6 +165,16 @@
     "%lld more" : {
 
     },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "%lld reps" : {
       "localizations" : {
         "en" : {
@@ -302,6 +312,9 @@
     "Add one to get weekly reviews and ask questions about your training." : {
 
     },
+    "Add screenshots" : {
+
+    },
     "Add segment" : {
 
     },
@@ -420,6 +433,9 @@
 
     },
     "Couldn't connect to Apple Health." : {
+
+    },
+    "Couldn't open this picture." : {
 
     },
     "Couldn't open your workouts" : {
@@ -589,6 +605,9 @@
     "Forearms" : {
 
     },
+    "From a list or screenshot" : {
+
+    },
     "Front delts" : {
 
     },
@@ -710,6 +729,12 @@
     "m" : {
 
     },
+    "Make workout" : {
+
+    },
+    "Making your workout…" : {
+
+    },
     "mi" : {
 
     },
@@ -788,6 +813,9 @@
     "No exercises found" : {
 
     },
+    "No exercises found." : {
+
+    },
     "No internet connection." : {
 
     },
@@ -797,6 +825,9 @@
     "No sets have been logged yet, so there's nothing to save." : {
 
     },
+    "No text found in this picture." : {
+
+    },
     "No workouts yet" : {
 
     },
@@ -804,6 +835,9 @@
 
     },
     "Not entered, suggested %@" : {
+
+    },
+    "Not in the app: %@" : {
 
     },
     "Nothing highlighted" : {
@@ -833,6 +867,9 @@
           }
         }
       }
+    },
+    "Paste a list of exercises, or describe the workout you want" : {
+
     },
     "Paste a new key to replace the current one" : {
 
@@ -898,6 +935,9 @@
 
     },
     "Remove API key?" : {
+
+    },
+    "Remove screenshot" : {
 
     },
     "Rename" : {
@@ -976,6 +1016,9 @@
 
     },
     "Saved to Apple Health · %@" : {
+
+    },
+    "Screenshot" : {
 
     },
     "Search %lld exercises" : {

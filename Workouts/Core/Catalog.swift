@@ -41,6 +41,17 @@ struct Catalog: Sendable {
 
     subscript(id: String) -> Exercise? { byID[id] }
 
+    /// The exercise with this name, or the only one the search finds for it.
+    func named(_ name: String) -> Exercise? {
+        let key = SearchText.key(name)
+        guard !key.isEmpty else { return nil }
+        if let exercise = exercises.first(where: { SearchText.key($0.name) == key }) ?? exercises.first(where: { $0.otherNames.contains { SearchText.key($0) == key } }) {
+            return exercise
+        }
+        let found = search(name)
+        return found.count == 1 ? found[0] : nil
+    }
+
     /// At most five. Same variation group first choice, sharing a primary muscle ahead of not; with no group, the
     /// same primary muscle and mechanic. Ties go to the closest match by muscles, then by name.
     func swaps(for exercise: Exercise, excluding used: Set<String> = []) -> [Exercise] {
@@ -114,6 +125,9 @@ struct SearchText: Sendable {
             return forms + forms.compactMap { shorthand[$0] }
         }
     }
+
+    /// A name without case, gaps and punctuation.
+    static func key(_ name: String) -> String { words(name).joined() }
 
     private static let shorthand = [
         "db": "dumbbell", "bb": "barbell", "kb": "kettlebell", "rdl": "romaniandeadlift", "ohp": "overheadpress",

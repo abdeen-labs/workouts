@@ -82,10 +82,10 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
 
 @Suite struct ProviderServiceTests {
     private static let draft = #"{"review":"A good week.","suggestions":[{"title":"Plank","detail":"Hold 1:10."},{"title":"Squat","detail":"Add 5."}]}"#
-    private static var quoted: String { String(decoding: try! JSONEncoder().encode(draft), as: UTF8.self) }
 
-    private static func answer(_ provider: CoachProvider) -> String {
-        switch provider {
+    private static func answer(_ provider: CoachProvider, _ draft: String = draft) -> String {
+        let quoted = String(decoding: try! JSONEncoder().encode(draft), as: UTF8.self)
+        return switch provider {
         case .anthropic: #"{"id":"m","type":"message","role":"assistant","model":"x","content":[{"type":"text","text":\#(quoted)}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}"#
         case .openAI: #"{"id":"r","object":"response","status":"completed","output":[{"type":"message","id":"o","role":"assistant","status":"completed","content":[{"type":"output_text","text":\#(quoted),"annotations":[]}]}]}"#
         case .google: #"{"candidates":[{"content":{"role":"model","parts":[{"text":\#(quoted)}]},"finishReason":"STOP"}]}"#
@@ -112,6 +112,15 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(body.contains("SUMMARY-TEXT"))
         #expect(!body.contains("secret-key"))
         #expect(sent.body["temperature"] == nil)
+    }
+
+    @Test(arguments: CoachProvider.allCases) func everyProviderCanReadAList(provider: CoachProvider) async throws {
+        let transport = FakeTransport(Self.answer(provider, #"{"workouts":[{"name":"Push","exercises":[{"written":"bench","match":"Barbell Bench Press"},{"written":"JM press","match":""}]}]}"#))
+        let replies = try await ProviderService(transport: transport).workouts(access(provider), request: "LIST-TEXT")
+        #expect(replies == [WorkoutReply(name: "Push", lines: [.init(written: "bench", match: "Barbell Bench Press"), .init(written: "JM press", match: "")])])
+        let body = String(decoding: try JSONSerialization.data(withJSONObject: transport.requests[0].body), as: UTF8.self)
+        #expect(body.contains("LIST-TEXT"))
+        #expect(!body.contains("secret-key"))
     }
 
     @Test func openAIIsToldNotToKeepAnswers() async throws {
@@ -231,6 +240,14 @@ private final class FakeService: CoachService, @unchecked Sendable {
     var asked: [(access: CoachAccess, earlier: [Exchange], question: String)] = []
     /// Keeps answers open until it is turned off.
     var holds = false
+    var lists: [String] = []
+    var replies: [WorkoutReply] = []
+
+    func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
+        lists.append(request)
+        if let failure { throw failure }
+        return replies
+    }
 
     func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
         if key == "bad" { throw CoachError.refused(provider, status: 401) }
@@ -293,6 +310,33 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(service.reviews == 0)
         #expect(service.asked.isEmpty)
         #expect(coach.chats.isEmpty)
+    }
+
+    // MARK: Workouts from a list
+
+    @Test func aListBecomesWorkouts() async throws {
+        let coach = try await ready()
+        service.replies = [WorkoutReply(name: " Push ", lines: [.init(written: "bench", match: "Barbell Bench Press"), .init(written: "JM press", match: "")])]
+        let drafts = try await coach.workouts(typed: "bench 3x5\nJM press", pictures: [])
+        #expect(drafts == [WorkoutDraft(name: "Push", exerciseIDs: ["bench-press"], missing: ["JM press"])])
+        #expect(service.lists.count == 1)
+        #expect(service.lists[0].contains("bench 3x5"))
+        // Nothing is saved before the user does.
+        #expect(world.library.workouts.isEmpty)
+        // The training log is not needed for it.
+        #expect(service.summaries.isEmpty)
+    }
+
+    @Test func aListWithoutExercisesSaysSo() async throws {
+        let coach = try await ready()
+        await #expect(throws: WorkoutImport.Problem.noExercises) { try await coach.workouts(typed: "milk, eggs", pictures: []) }
+    }
+
+    @Test func noListIsSentWhileTheCoachIsOff() async throws {
+        let coach = try await ready()
+        settings.coachIsOn = false
+        await #expect(throws: (any Error).self) { try await coach.workouts(typed: "bench", pictures: []) }
+        #expect(service.lists.isEmpty)
     }
 
     // MARK: Keys and models

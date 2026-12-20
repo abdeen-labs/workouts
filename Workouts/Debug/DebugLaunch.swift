@@ -215,6 +215,18 @@ struct DemoCoach: CoachService {
     }
 }
 
+extension DemoCoach {
+    /// One workout, or three when the text says "split". One exercise is not in the catalog.
+    func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
+        try await Task.sleep(for: .seconds(1))
+        func reply(_ name: String, _ exercises: [String]) -> WorkoutReply { WorkoutReply(name: name, lines: exercises.map { .init(written: $0, match: $0) }) }
+        let push = reply("Push", ["Barbell Bench Press", "Incline Dumbbell Press", "Cable Crossover", "Cable Lateral Raise", "JM Press", "Cable Tricep Pushdown"])
+        guard request.localizedCaseInsensitiveContains("split") else { return [push] }
+        return [push, reply("Pull", ["Lat Pulldown", "Seated Cable Row", "Reverse Cable Crossover", "EZ-Bar Curl"]),
+                reply("Legs", ["Hack Squat", "Romanian Deadlift", "Belt Squat", "Seated Calf Raise"])]
+    }
+}
+
 /// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
@@ -263,6 +275,7 @@ struct DebugStage<Content: View>: View {
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }
         case "picker": PickerSheet { _ in }
+        case "import": ImportSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))
         case "profile": ProfileSheet()

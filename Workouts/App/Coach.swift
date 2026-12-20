@@ -187,6 +187,19 @@ final class Coach {
         }
     }
 
+    // MARK: Workouts from a list
+
+    /// Pictures are read on the phone. Only their text is sent.
+    func workouts(typed: String, pictures: [Data]) async throws -> [WorkoutDraft] {
+        guard settings.coachIsOn, let access = access() else { throw KeychainError() }
+        var texts: [String] = []
+        for picture in pictures { texts.append(try await PictureText.read(picture)) }
+        let request = WorkoutImport.request(typed: typed, pictures: texts, catalog: library.catalog)
+        let drafts = WorkoutImport.drafts(try await service.workouts(access, request: request), catalog: library.catalog)
+        guard !drafts.isEmpty else { throw WorkoutImport.Problem.noExercises }
+        return drafts
+    }
+
     // MARK: Chats
 
     /// How many questions and answers a chat carries along.

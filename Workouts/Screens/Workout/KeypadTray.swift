@@ -42,7 +42,8 @@ struct KeypadTray: View {
                 .ignoresSafeArea(edges: .bottom)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: pad)
+        // Not for a number that was just opened.
+        .haptic(on: pad) { $1?.isFresh == false ? .key : nil }
     }
 
     private func digit(_ value: Int) -> some View {

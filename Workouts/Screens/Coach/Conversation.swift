@@ -157,7 +157,7 @@ struct AskField: View {
                         .frame(width: 40, height: 40).background(Palette.primary, in: .circle)
                         .frame(width: Metric.touch, height: 52)
                 }
-                .buttonStyle(.quiet)
+                .buttonStyle(.quiet(.press))
                 .disabled(!canSend)
                 .opacity(canSend ? 1 : 0.35)
                 .accessibilityLabel(Text("Send"))

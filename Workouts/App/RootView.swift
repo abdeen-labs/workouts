@@ -21,6 +21,8 @@ struct RootView: View {
         .foregroundStyle(Palette.primary)
         .animation(.snappy(duration: 0.3), value: app.engine == nil)
         .animation(.snappy(duration: 0.3), value: app.ending == nil)
+        .haptic(on: app.engine?.session.id) { $1 == nil ? nil : .log }
+        .haptic(on: app.ending?.logged.id) { $1 == nil ? nil : .success }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in app.refreshDay() }
     }
@@ -57,6 +59,7 @@ private struct TabBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
+        .haptic(.pick, on: app.tab)
     }
 
     private func tab(_ tab: AppTab, _ title: LocalizedStringKey, _ icon: String) -> some View {

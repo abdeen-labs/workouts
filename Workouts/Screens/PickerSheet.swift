@@ -61,6 +61,9 @@ struct PickerSheet: View {
         }
         .padding(.horizontal, Metric.margin)
         .sheetStyle()
+        .haptic(.pick, on: picked.map(\.id))
+        .haptic(.pick, on: muscle)
+        .haptic(.pick, on: equipment)
         .sheet(item: $filter) { filter in
             switch filter {
             case .muscle:

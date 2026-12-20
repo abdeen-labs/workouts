@@ -68,7 +68,7 @@ struct AddSheet: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(Palette.control, in: .rect(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.quiet)
+        .buttonStyle(.quiet(.press))
     }
 
     private func choose(_ workout: Workout?) {

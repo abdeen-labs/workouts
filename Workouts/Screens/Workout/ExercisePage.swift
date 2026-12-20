@@ -55,7 +55,7 @@ struct ExercisePage: View {
                         .foregroundStyle(Palette.secondary)
                         .frame(minHeight: 52)
                     }
-                    .buttonStyle(.quiet)
+                    .buttonStyle(.quiet(.press))
                     .padding(.horizontal, Metric.margin)
                     if exercise.kind == .cardio, let running = rows.first(where: { $0.clockStartedAt != nil }) {
                         Button("Stop segment") { engine.stopClock(row: running.id, of: exercise) }

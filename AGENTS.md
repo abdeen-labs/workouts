@@ -50,6 +50,7 @@ These win over convenience. If one seems wrong, ask.
 - Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
 - Red is for the button behind a swipe, `swipeToDelete`, which every list uses. What cannot be brought back asks there too, not in a
   pop-up.
+- What can be felt comes from `Haptic`, one per event, through `.haptic(…)`. Buttons that only open something stay silent, except wide ones.
 - No chips, no gradients, no cards inside cards. Touch targets are at least 44 points, and every control has a VoiceOver
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.

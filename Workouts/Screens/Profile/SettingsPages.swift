@@ -149,7 +149,7 @@ private struct UnitsPage: View {
             ChoiceRow(title: String(localized: "Kilometers"), isOn: settings.units.distance == .km) { settings.units.distance = .km }
             Explanation("Sets you've already logged will keep their original units.").padding(.top, 16)
         }
-        .sensoryFeedback(.selection, trigger: app.settings.units)
+        .haptic(.pick, on: app.settings.units)
     }
 }
 

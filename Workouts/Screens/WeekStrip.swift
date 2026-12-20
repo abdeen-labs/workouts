@@ -34,6 +34,7 @@ struct WeekStrip: View {
         .scrollIndicators(.hidden)
         .fixedSize(horizontal: false, vertical: true)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .haptic(.pick, on: selected)
         .onAppear { week = index(of: selected) }
         .onChange(of: week) { _, new in
             guard let new else { return }

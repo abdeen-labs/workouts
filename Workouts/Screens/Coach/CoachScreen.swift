@@ -16,6 +16,9 @@ struct CoachScreen: View {
     @State private var isSettingUp = false
     @FocusState private var isAsking: Bool
 
+    /// Whether an answer is on its way in the chat on screen.
+    private struct Writing: Equatable { let chat: UUID?; let isOn: Bool }
+
     private var coach: Coach { app.coach }
 
     var body: some View {
@@ -41,6 +44,10 @@ struct CoachScreen: View {
             }
         }
         .background(Palette.background)
+        .haptic(on: Writing(chat: chat?.id, isOn: chat.map { coach.arriving[$0.id] != nil } ?? false)) { old, new in
+            guard old.chat == new.chat, old.isOn, !new.isOn else { return nil }
+            return chat?.exchanges.last?.isUnanswered == true ? .failure : .drop
+        }
         .sheet(isPresented: $isBrowsing) { ChatsSheet() }
         .sheet(isPresented: $isSettingUp, onDismiss: { if coach.current == nil { coach.open() } }) { CoachSetupSheet() }
         .task {

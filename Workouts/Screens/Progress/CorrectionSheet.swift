@@ -48,6 +48,8 @@ struct CorrectionSheet: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(.snappy(duration: 0.22), value: pad == nil)
+        .haptic(on: target) { $1 == nil ? nil : .key }
+        .haptic(.log, on: logged)
         .sheetStyle([.large])
     }
 

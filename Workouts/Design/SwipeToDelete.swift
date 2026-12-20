@@ -69,7 +69,7 @@ private struct SwipeToDelete: ViewModifier {
                 buttonHasFocus = true
             }
             .onDisappear { if isOpen { OpenRow.shared.id = nil } }
-            .sensoryFeedback(.impact(weight: .medium), trigger: isArmed) { _, isArmed in isArmed }
+            .haptic(on: isArmed) { $1 ? .grab : .pick }
     }
 
     private var button: some View {

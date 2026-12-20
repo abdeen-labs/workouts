@@ -21,6 +21,8 @@ struct TodayView: View {
         }
     }
 
+    private struct Plans: Equatable { let day: DayKey; let ids: [UUID] }
+
     private enum Card: Identifiable {
         case done(LoggedSession)
         case plan(PlanItem)
@@ -50,6 +52,8 @@ struct TodayView: View {
             cards
         }
         .onChange(of: day) { page = nil }
+        // Something was put on the day that is shown, or taken off it.
+        .haptic(on: Plans(day: day, ids: app.library.openPlans(on: day).map(\.id))) { $0.day == $1.day ? .drop : nil }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .profile: ProfileSheet()
@@ -117,6 +121,7 @@ struct TodayView: View {
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
             .scrollDisabled(content.count == 1)
+            .haptic(.pick, on: content.firstIndex { $0.id == page } ?? 0)
             .onChange(of: content.map(\.id)) { old, new in
                 // Shows what was just added instead of the page it was added from.
                 if let added = new.first(where: { !old.contains($0) && $0 != Card.add.id }) { withAnimation(.snappy) { page = added } }

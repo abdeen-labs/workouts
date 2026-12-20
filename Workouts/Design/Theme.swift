@@ -103,6 +103,7 @@ struct WideButton: ButtonStyle {
             }
             .contentShape(.rect)
             .opacity(isEnabled ? configuration.isPressed ? 0.7 : 1 : 0.35)
+            .haptic(on: configuration.isPressed) { $1 ? .press : nil }
     }
 }
 
@@ -111,15 +112,19 @@ extension ButtonStyle where Self == WideButton {
     static func wide(_ look: WideButton.Look) -> WideButton { WideButton(look: look) }
 }
 
-/// Text or row buttons: they only dim.
+/// Text or row buttons: they only dim. One that does something right here, instead of opening a page, is also felt.
 struct QuietButton: ButtonStyle {
+    var haptic: Haptic?
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.contentShape(.rect).opacity(configuration.isPressed ? 0.6 : 1)
+            .haptic(on: configuration.isPressed) { $1 ? haptic : nil }
     }
 }
 
 extension ButtonStyle where Self == QuietButton {
     static var quiet: QuietButton { QuietButton() }
+    static func quiet(_ haptic: Haptic) -> QuietButton { QuietButton(haptic: haptic) }
 }
 
 struct Icon: View {
@@ -209,7 +214,7 @@ struct PlainSwitch: ToggleStyle {
         }
         .buttonStyle(.quiet)
         .animation(.snappy(duration: 0.2), value: configuration.isOn)
-        .sensoryFeedback(.selection, trigger: configuration.isOn)
+        .haptic(.pick, on: configuration.isOn)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }

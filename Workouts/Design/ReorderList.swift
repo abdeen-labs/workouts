@@ -15,45 +15,58 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
     let name: (Item) -> String
     @ViewBuilder let row: (Item) -> Row
 
-    @State private var dragged: Item.ID?
+    /// The row under the finger.
+    @State private var held: Item.ID?
+    /// The same row until it has landed, so that it stays in front on the way down.
+    @State private var front: Item.ID?
     @State private var travel: CGFloat = 0
-    /// How far the dragged row's home has shifted since the drag began.
+    /// How far the held row's home has shifted since it was picked up.
     @State private var shifted: CGFloat = 0
     @State private var heights: [Item.ID: CGFloat] = [:]
+    @GestureState private var isTouching = false
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                let isHeld = held == item.id
                 HStack(spacing: handleLeads ? 0 : 14) {
                     if handleLeads { handle(item, index).padding(.trailing, -10).zIndex(1) }
                     row(item)
                     if !handleLeads { handle(item, index) }
                 }
-                .swipeToDelete("Remove", isEnabled: delete != nil) { delete?(item) }
-                .hairline()
-                .background(dragged == item.id ? Palette.control : .clear)
+                .swipeToDelete("Remove", isEnabled: delete != nil && held == nil) { delete?(item) }
+                .background { card.opacity(isHeld ? 1 : 0) }
+                .scaleEffect(isHeld ? 1.02 : 1)
+                .animation(.snappy(duration: 0.2), value: isHeld)
+                .offset(y: front == item.id ? travel - shifted : 0)
+                // The line stays behind, at the bottom of the gap.
+                .background(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 1) }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[item.id] = $0 }
-                .offset(y: dragged == item.id ? travel - shifted : 0)
-                .zIndex(dragged == item.id ? 1 : 0)
+                .zIndex(front == item.id ? 1 : 0)
+                // The others slide. This one is wherever the finger is.
+                .transaction { if isHeld { $0.animation = nil } }
             }
         }
-        .sensoryFeedback(.selection, trigger: shifted)
+        .onChange(of: isTouching) { if !isTouching { drop() } }
+        .haptic(on: held) { $1 == nil ? .drop : .grab }
+        .haptic(on: shifted) { _, _ in held == nil ? nil : .pick }
+    }
+
+    /// What a row lies on while it is held. Wider than the row, so nothing touches its edge.
+    private var card: some View {
+        RoundedRectangle(cornerRadius: Metric.buttonRadius, style: .continuous).fill(Palette.key)
+            .shadow(color: .black.opacity(0.6), radius: 14, y: 8)
+            .padding(.horizontal, -12)
     }
 
     private func handle(_ item: Item, _ index: Int) -> some View {
         Icon("equal", size: 14)
-            .foregroundStyle(Palette.placeholder)
+            .foregroundStyle(held == item.id ? Palette.primary : Palette.placeholder)
             .frame(width: Metric.touch, height: Metric.touch, alignment: handleLeads ? .leading : .trailing)
             .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { drag($0.translation.height, item) }
-                .onEnded { _ in
-                    withAnimation(.snappy(duration: 0.2)) { travel = shifted } completion: {
-                        dragged = nil
-                        travel = 0
-                        shifted = 0
-                    }
-                })
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($isTouching) { _, isTouching, _ in isTouching = true }
+                .onChanged { drag($0.translation.height, item) })
             .accessibilityElement()
             .accessibilityLabel(Text("Reorder \(name(item))"))
             .accessibilityAction(named: Text("Move up")) { if index > 0 { move(index, index - 1) } }
@@ -61,16 +74,34 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
     }
 
     private func drag(_ height: CGFloat, _ item: Item) {
-        dragged = item.id
+        if held == nil {
+            held = item.id
+            front = item.id
+            shifted = 0
+        }
+        guard held == item.id, let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         travel = height
-        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        let offset = travel - shifted
-        if offset > 0, index + 1 < items.count, let next = heights[items[index + 1].id], offset > next / 2 {
-            withAnimation(.snappy(duration: 0.2)) { move(index, index + 1) }
-            shifted += next
-        } else if offset < 0, index > 0, let previous = heights[items[index - 1].id], -offset > previous / 2 {
-            withAnimation(.snappy(duration: 0.2)) { move(index, index - 1) }
-            shifted -= previous
+        // Past the middle of a neighbor, it takes that one's place.
+        var target = index, offset = travel - shifted
+        while target + 1 < items.count, let next = heights[items[target + 1].id], offset > next / 2 {
+            target += 1
+            offset -= next
+        }
+        while target > 0, target <= index, let previous = heights[items[target - 1].id], -offset > previous / 2 {
+            target -= 1
+            offset += previous
+        }
+        guard target != index else { return }
+        shifted = travel - offset
+        withAnimation(.snappy(duration: 0.25)) { move(index, target) }
+    }
+
+    private func drop() {
+        withAnimation(.snappy(duration: 0.25)) {
+            held = nil
+            travel = shifted
+        } completion: {
+            if held == nil { front = nil }
         }
     }
 }

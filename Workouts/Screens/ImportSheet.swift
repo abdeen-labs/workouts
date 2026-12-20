@@ -60,6 +60,7 @@ struct ImportSheet: View {
             .padding(.top, 8)
         }
         .sheetStyle()
+        .haptic(on: problem) { $1 == nil ? nil : .failure }
         .onChange(of: picks) { load() }
         .onDisappear { work?.cancel() }
     }

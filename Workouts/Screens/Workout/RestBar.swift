@@ -28,7 +28,7 @@ struct RestBar: View {
                     }
                     .frame(minHeight: 48, alignment: .bottomLeading)
                 }
-                .buttonStyle(.quiet)
+                .buttonStyle(.quiet(.press))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Rest"))
                 .accessibilityValue(Text(time(rest, phase, now)))
@@ -105,7 +105,7 @@ struct RestBar: View {
                 .frame(width: 48, height: 48)
                 .background(Palette.control, in: .circle)
         }
-        .buttonStyle(.quiet)
+        .buttonStyle(.quiet(.press))
     }
 
     /// Symbols fill their box differently, so each is sized to look the same.
@@ -117,7 +117,7 @@ struct RestBar: View {
                 .frame(width: 48, height: 48)
                 .background(isFilled ? Palette.primary : Palette.control, in: .circle)
         }
-        .buttonStyle(.quiet)
+        .buttonStyle(.quiet(.press))
         .accessibilityLabel(Text(label))
     }
 }

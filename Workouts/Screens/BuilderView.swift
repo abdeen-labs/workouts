@@ -22,6 +22,7 @@ struct BuilderView: View {
     @State private var draftCount = 0
     @State private var missing: [String] = []
     @State private var firstSaved: Workout?
+    @State private var saves = 0
     @State private var deleting: DoomedWorkout?
     @FocusState private var nameIsFocused: Bool
 
@@ -101,6 +102,8 @@ struct BuilderView: View {
         }
         .background(Palette.background)
         .foregroundStyle(Palette.primary)
+        .haptic(.success, on: saves)
+        .haptic(on: draftCount) { $1 > 0 ? .success : nil }
         .onAppear {
             if let workout, entries.isEmpty { entries = workout.exerciseIDs.compactMap { app.catalog[$0] }.map(Entry.init) }
             if workout == nil { nameIsFocused = true }
@@ -137,6 +140,7 @@ struct BuilderView: View {
     private func save() {
         let saved = app.library.saveWorkout(workout, name: trimmed, exerciseIDs: entries.map(\.exercise.id))
         firstSaved = firstSaved ?? saved
+        saves += 1
         guard drafts.count > 1 else { return close() }
         withAnimation(.snappy) {
             drafts.removeFirst()

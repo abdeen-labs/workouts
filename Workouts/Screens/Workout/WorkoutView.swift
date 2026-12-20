@@ -10,6 +10,17 @@ struct WorkoutView: View {
         var id: String { switch self { case .list: "list"; case .info(let e): e.id.uuidString; case .end: "end" } }
     }
 
+    /// Felt as one, because the last number of a set also opens the next one.
+    private struct Entry: Equatable {
+        let sets: Int
+        let target: WorkoutController.Target?
+
+        static func haptic(_ old: Entry, _ new: Entry) -> Haptic? {
+            if new.sets > old.sets { return .log }
+            return new.target != nil && new.target != old.target ? .key : nil
+        }
+    }
+
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
     @State private var controller: WorkoutController
@@ -53,7 +64,10 @@ struct WorkoutView: View {
             // Not when coming back later to a rest that ended while away: the notification said so.
             if !Task.isCancelled, phase == .active, app.now().timeIntervalSince(end) < 2 { restsOver += 1 }
         }
-        .sensoryFeedback(.success, trigger: restsOver)
+        .haptic(.success, on: restsOver)
+        .haptic(.pick, on: engine.session.currentExerciseID)
+        .haptic(on: Entry(sets: engine.enteredSetCount, target: controller.target), Entry.haptic)
+        .haptic(on: engine.runningClock?.row.id) { $1 == nil ? nil : .log }
         .onChange(of: phase) { if phase != .active { controller.close() } }
         .onChange(of: engine.session.currentExerciseID) { controller.close(); isAdjusting = false }
     }

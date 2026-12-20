@@ -152,6 +152,7 @@ struct KeyPage: View {
                 }
             }
         }
+        .haptic(on: problem) { $1 == nil ? nil : .failure }
         .onAppear { isFocused = !isSaved }
         .onChange(of: text) { problem = nil }
     }
@@ -189,6 +190,7 @@ struct ModelPage: View {
                 .padding(.top, 12)
             }
         }
+        .haptic(.pick, on: app.coach.choice)
     }
 }
 

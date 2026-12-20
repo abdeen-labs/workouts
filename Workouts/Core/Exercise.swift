@@ -48,6 +48,8 @@ enum ExerciseKind: String, Codable, Sendable, CaseIterable {
 struct ExerciseOverride: Codable, Sendable {
     var kind: ExerciseKind?
     var implements: Int?
+    /// What else people call it. Only the search uses these.
+    var names: [String]?
 }
 
 struct Exercise: Identifiable, Sendable, Hashable {
@@ -70,6 +72,7 @@ struct Exercise: Identifiable, Sendable, Hashable {
     let flatStart: String?
     let flatPeak: String?
     let flatMain: String?
+    let searchText: SearchText
 
     static func == (a: Exercise, b: Exercise) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -102,6 +105,7 @@ struct Exercise: Identifiable, Sendable, Hashable {
         flatStart = record.images.flat?.start
         flatPeak = record.images.flat?.peak
         flatMain = record.images.flat?.main
+        searchText = SearchText([name] + (override?.names ?? []))
     }
 
     var isStretch: Bool { category == "stretching" }

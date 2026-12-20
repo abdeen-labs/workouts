@@ -1,0 +1,51 @@
+{
+  "_comment": "Exercises RepDB's free dataset does not have, in the dataset's format. If the dataset ever gets one with the same id, the dataset's is used. They have no pictures.",
+  "exercises": [
+    {
+      "id": "cable-internal-rotation",
+      "name_en": "Cable Internal Rotation",
+      "instructions_en": [
+        "Set the pulley to elbow height and stand side-on to it, with the working arm nearest the machine.",
+        "Hold the handle with that arm, bend the elbow to 90 degrees and keep it against your side.",
+        "Start with your forearm pointing out toward the pulley, as far as your shoulder allows without strain.",
+        "Turn your forearm in across your stomach. Only the upper arm rotates; the elbow stays where it is.",
+        "Let the handle back slowly. Finish one side, then turn around for the other."
+      ],
+      "category": "strength",
+      "force_type": "pull",
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "body_part": "shoulders",
+      "primary_muscles": ["subscapularis"],
+      "secondary_muscles": ["pectoralis_major"],
+      "variation_group": "shoulder-internal-rotation",
+      "met": 5.0,
+      "is_unilateral": true,
+      "is_bodyweight": false,
+      "images": {}
+    },
+    {
+      "id": "band-shoulder-internal-rotation",
+      "name_en": "Band Shoulder Internal Rotation",
+      "instructions_en": [
+        "Fix a band at elbow height and stand side-on to it, with the working arm nearest the anchor.",
+        "Hold the band with that arm, bend the elbow to 90 degrees and keep it against your side.",
+        "Step away until the band is tight while your forearm points out toward the anchor.",
+        "Turn your forearm in across your stomach without moving the elbow or your torso.",
+        "Let the band pull you back slowly. Finish one side, then turn around for the other."
+      ],
+      "category": "strength",
+      "force_type": "pull",
+      "mechanic": "isolation",
+      "equipment": "resistance_band",
+      "body_part": "shoulders",
+      "primary_muscles": ["subscapularis"],
+      "secondary_muscles": ["pectoralis_major"],
+      "variation_group": "shoulder-internal-rotation",
+      "met": 5.0,
+      "is_unilateral": true,
+      "is_bodyweight": false,
+      "images": {}
+    }
+  ]
+}

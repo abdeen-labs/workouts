@@ -18,7 +18,7 @@ enum MuscleGroup: String, CaseIterable, Sendable, Identifiable {
         case "anterior_deltoid": self = .frontDelts
         case "lateral_deltoid": self = .sideDelts
         case "posterior_deltoid": self = .rearDelts
-        case "infraspinatus_teres_minor", "supraspinatus": self = .rotatorCuff
+        case "infraspinatus_teres_minor", "supraspinatus", "subscapularis": self = .rotatorCuff
         case "latissimus_dorsi": self = .lats
         case "rhomboids": self = .rhomboids
         case "trapezius": self = .traps

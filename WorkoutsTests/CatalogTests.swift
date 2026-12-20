@@ -8,8 +8,8 @@ import Testing
 
 @Suite struct CatalogTests {
     @Test func everyExerciseLoads() {
-        #expect(catalog.exercises.count == 708)
-        #expect(Set(catalog.exercises.map(\.id)).count == 708)
+        #expect(catalog.exercises.count == 710)
+        #expect(Set(catalog.exercises.map(\.id)).count == 710)
         #expect(catalog.exercises.allSatisfy { !$0.name.isEmpty && !$0.instructions.isEmpty && !$0.fields.isEmpty })
     }
 
@@ -89,6 +89,31 @@ import Testing
         #expect(catalog.search("", muscles: [.calves]).allSatisfy { !Set($0.primaryMuscles).isDisjoint(with: ["gastrocnemius", "soleus"]) })
         #expect(catalog.search("", equipment: ["rower"]).map(\.id) == ["rowing-machine"])
         #expect(catalog.search("", equipment: [Exercise.noEquipment]).allSatisfy { $0.equipment == nil })
+    }
+
+    @Test(arguments: [
+        ("cable internal rotations", "cable-internal-rotation"), ("band internal rotation", "band-shoulder-internal-rotation"),
+        ("reverse cable crossovers", "cable-reverse-fly"), ("cable crossover", "cable-fly"), ("reverse pec deck", "machine-reverse-fly"),
+        ("pullup", "pull-up"), ("pull up", "pull-up"), ("pushups", "push-up"), ("sit-ups", "sit-ups"), ("db bench", "db-bench-press"),
+        ("rdl", "romanian-deadlift"), ("ohp", "ohp"), ("military press", "ohp"), ("trap bar deadlift", "hex-bar-deadlift"),
+        ("triceps pushdown", "tricep-pushdown"), ("crunches", "cable-crunch"), ("incline dumbbell flyes", "incline-dumbbell-fly"),
+        ("farmers walk", "dumbbell-farmers-walk"), ("abductor", "hip-abduction"),
+    ])
+    func searchKnowsWhatPeopleCallIt(text: String, id: String) {
+        #expect(catalog.search(text).contains { $0.id == id }, "\(catalog.search(text).map(\.id))")
+    }
+
+    @Test func searchMatchesTheBeginningOfWords() {
+        #expect(!catalog.search("chin").contains { $0.name.contains("Machine") })
+        #expect(catalog.search("cable crossover").map(\.id) == ["cable-fly", "cable-reverse-fly"])
+    }
+
+    @Test func theDatasetWinsOverAnExerciseOfOurOwn() throws {
+        func file(_ name: String) -> Data {
+            Data(#"{"exercises":[{"id":"a","name_en":"\#(name)","instructions_en":["x"],"category":"strength","force_type":"pull","mechanic":"isolation","body_part":"arms","met":5,"is_unilateral":false,"is_bodyweight":false,"images":{}}]}"#.utf8)
+        }
+        let both = try Catalog(json: file("Theirs"), own: file("Ours"), overrides: Data(#"{"overrides":{}}"#.utf8))
+        #expect(both.exercises.map(\.name) == ["Theirs"])
     }
 
     @Test func everyMuscleSlugHasAName() {

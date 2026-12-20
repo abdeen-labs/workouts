@@ -25,7 +25,8 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 | `Workouts/Screens` | One folder or file per part of the app |
 | `Workouts/Design` | Type, buttons, rows, gestures |
 | `Workouts/Debug` | Sample data. Debug builds only |
-| `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged |
+| `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged, and other names for the search |
+| `Workouts/Resources/OwnExercises.json` | Exercises the dataset does not have, in its format and in our own words |
 | `Shared`, `WorkoutsWidget` | Colors and the Live Activity, also used by the widget |
 
 `project.xcproj` is Xcode's JSON project format. Never add a `project.pbxproj`. Folders are read from disk, so a new file

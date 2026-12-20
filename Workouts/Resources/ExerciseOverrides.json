@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-kept corrections, by RepDB exercise id, for what the dataset's flags get wrong. kind: weighted, bodyweight, repsOnly, hold, cardio, carry. implements: how many dumbbells, kettlebells or bells the entered weight refers to.",
+  "_comment": "Hand-kept corrections, by RepDB exercise id, for what the dataset's flags get wrong. kind: weighted, bodyweight, repsOnly, hold, cardio, carry. implements: how many dumbbells, kettlebells or bells the entered weight refers to. names: other names the search finds it by.",
   "overrides": {
     "dumbbell-farmers-walk": { "kind": "carry", "implements": 2 },
     "kettlebell-farmers-walk": { "kind": "carry", "implements": 2 },
@@ -19,7 +19,7 @@
     "heel-flicks": { "kind": "hold" },
     "mountain-climbers": { "kind": "hold" },
     "battle-ropes": { "kind": "hold" },
-    "jump-rope": { "kind": "hold" },
+    "jump-rope": { "kind": "hold", "names": ["Skipping Rope"] },
 
     "archer-pull-ups": { "kind": "bodyweight" },
     "assisted-dips": { "kind": "bodyweight" },
@@ -76,6 +76,22 @@
     "kettlebell-floor-press": { "implements": 2 },
     "kettlebell-hammer-curl": { "implements": 2 },
     "kettlebell-shrug": { "implements": 2 },
-    "kettlebell-wrist-curl": { "implements": 2 }
+    "kettlebell-wrist-curl": { "implements": 2 },
+
+    "cable-reverse-fly": { "names": ["Reverse Cable Crossover", "Cable Rear Delt Fly"] },
+    "cable-fly": { "names": ["Cable Crossover"] },
+    "machine-chest-fly": { "names": ["Butterfly Machine"] },
+    "lat-pulldown": { "names": ["Lat Pull-Down"] },
+    "machine-reverse-fly": { "names": ["Reverse Pec Deck", "Rear Delt Machine", "Rear Delt Fly Machine"] },
+    "plate-loaded-lateral-raise": { "names": ["Machine Lateral Raise"] },
+    "tricep-pushdown": { "names": ["Rope Pushdown", "Press-Down"] },
+    "straight-arm-pulldown": { "names": ["Cable Pullover", "Lat Prayer"] },
+    "hex-bar-deadlift": { "names": ["Trap Bar Deadlift"] },
+    "stair-climber": { "names": ["StairMaster", "Step Mill"] },
+    "glute-kickback": { "names": ["Donkey Kick"] },
+    "hip-abduction": { "names": ["Abductor Machine"] },
+    "hip-adduction": { "names": ["Machine Hip Adduction", "Adductor Machine"] },
+    "back-extension": { "names": ["Hyperextension"] },
+    "db-kickstand-deadlift": { "names": ["B-Stance RDL", "B-Stance Romanian Deadlift"] }
   }
 }

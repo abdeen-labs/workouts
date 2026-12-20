@@ -16,10 +16,13 @@ struct Catalog: Sendable {
         byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    init(json: Data, overrides: Data, language: String = "en") throws {
+    /// `own` holds the exercises the dataset does not have. Where both have one, the dataset's is used.
+    init(json: Data, own: Data, overrides: Data, language: String = "en") throws {
         struct File: Decodable { let exercises: [ExerciseRecord] }
         struct Overrides: Decodable { let overrides: [String: ExerciseOverride] }
-        let records = try JSONDecoder().decode(File.self, from: json).exercises
+        let dataset = try JSONDecoder().decode(File.self, from: json).exercises
+        let known = Set(dataset.map(\.id))
+        let records = try dataset + JSONDecoder().decode(File.self, from: own).exercises.filter { !known.contains($0.id) }
         let fixes = try JSONDecoder().decode(Overrides.self, from: overrides).overrides
         self.init(exercises: records.map { Exercise($0, override: fixes[$0.id], language: language) })
     }
@@ -28,10 +31,11 @@ struct Catalog: Sendable {
         guard let json = bundle.url(forResource: "exercises", withExtension: "json", subdirectory: "RepDB") else {
             throw LoadError.missing("RepDB/exercises.json")
         }
-        guard let overrides = bundle.url(forResource: "ExerciseOverrides", withExtension: "json") else {
-            throw LoadError.missing("ExerciseOverrides.json")
+        func resource(_ name: String) throws -> Data {
+            guard let url = bundle.url(forResource: name, withExtension: "json") else { throw LoadError.missing("\(name).json") }
+            return try Data(contentsOf: url)
         }
-        return try Catalog(json: Data(contentsOf: json), overrides: Data(contentsOf: overrides),
+        return try Catalog(json: Data(contentsOf: json), own: resource("OwnExercises"), overrides: resource("ExerciseOverrides"),
                            language: bundle.preferredLocalizations.first.map { String($0.prefix(2)) } ?? "en")
     }
 
@@ -59,13 +63,13 @@ struct Catalog: Sendable {
         Set(name.lowercased().split { !$0.isLetter }.map(String.init))
     }
 
-    /// Every word typed has to appear in the name, in any order.
+    /// Every word typed has to begin a word of the name, or of another name for the exercise, in any order.
     func search(_ text: String, muscles: Set<MuscleGroup> = [], equipment: Set<String> = []) -> [Exercise] {
-        let terms = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        let terms = SearchText.terms(text)
         return exercises.filter { exercise in
             if !muscles.isEmpty, muscles.isDisjoint(with: exercise.primaryMuscles.compactMap(MuscleGroup.init(slug:))) { return false }
             if !equipment.isEmpty, !equipment.contains(exercise.equipment ?? Exercise.noEquipment) { return false }
-            return terms.allSatisfy { exercise.name.localizedStandardContains($0) }
+            return terms.allSatisfy(exercise.searchText.matches)
         }
     }
 }
@@ -81,4 +85,43 @@ extension Catalog {
 
 extension Exercise {
     static let noEquipment = "bodyweight"
+}
+
+/// The names of an exercise, ready to be searched.
+struct SearchText: Sendable {
+    /// Each name from each of its words to the end, without gaps, so that "pullup" finds Pull-Up.
+    private let runs: [String]
+
+    init(_ names: [String]) {
+        runs = names.flatMap { name in
+            let words = Self.words(name)
+            return words.indices.map { words[$0...].joined() }
+        }
+    }
+
+    func matches(_ term: [String]) -> Bool {
+        term.contains { form in runs.contains { $0.hasPrefix(form) } }
+    }
+
+    /// For each word typed, the forms that count as that word: itself, its singular, or what it is short for.
+    static func terms(_ text: String) -> [[String]] {
+        words(text).map { word in
+            var forms = [word]
+            if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") {
+                forms.append(String(word.dropLast()))
+                if word.hasSuffix("es") { forms.append(String(word.dropLast(2))) }
+            }
+            return forms + forms.compactMap { shorthand[$0] }
+        }
+    }
+
+    private static let shorthand = [
+        "db": "dumbbell", "bb": "barbell", "kb": "kettlebell", "rdl": "romaniandeadlift", "ohp": "overheadpress",
+        "military": "overhead", "flye": "fly", "flies": "fly",
+    ]
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
 }

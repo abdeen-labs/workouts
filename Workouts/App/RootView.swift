@@ -25,6 +25,7 @@ struct RootView: View {
         .haptic(on: app.ending?.logged.id) { $1 == nil ? nil : .success }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in app.refreshDay() }
+        .task { await app.syncBodyWeight() }
     }
 
     private var tabs: some View {

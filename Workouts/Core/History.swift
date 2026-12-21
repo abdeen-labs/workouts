@@ -22,9 +22,17 @@ struct LoggedSession: Sendable, Identifiable, Equatable {
     var start: Date
     var end: Date
     var exercises: [LoggedExercise]
+    /// What the user weighed that day, from Apple Health. Looked up when the log is read, never saved.
+    var bodyKg: Double? = nil
 
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
     var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+
+    func weighed(_ weights: BodyWeights) -> LoggedSession {
+        var session = self
+        session.bodyKg = weights.kg(on: day)
+        return session
+    }
 }
 
 /// Everything that was logged, oldest first.

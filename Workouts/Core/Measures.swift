@@ -5,21 +5,22 @@
 import Foundation
 
 enum Volume {
-    /// Weight × reps × implements × 2 if per side, in kilograms. Bodyweight sets add only their added weight;
-    /// assistance does not subtract. Nothing without both a weight and reps has volume.
-    static func kg(_ values: SetValues, kind: ExerciseKind, implements: Int, isPerSide: Bool) -> Double {
-        guard kind == .weighted || kind == .bodyweight,
-              let weight = values.weight, let reps = values.reps, weight > 0 else { return 0 }
-        return (values.weightUnit ?? .kg).toKg(weight) * Double(reps) * Double(implements) * (isPerSide ? 2 : 1)
+    /// Weight × reps × implements × 2 if per side, in kilograms. A bodyweight set lifts the user's body weight plus what
+    /// was added, less any assistance. Without a body weight it counts only what was added.
+    static func kg(_ values: SetValues, kind: ExerciseKind, implements: Int, isPerSide: Bool, bodyKg: Double?) -> Double {
+        guard kind == .weighted || kind == .bodyweight, let reps = values.reps, reps > 0 else { return 0 }
+        let added = values.weight.map { (values.weightUnit ?? .kg).toKg($0) * Double(implements) }
+        let load = if kind == .bodyweight, let bodyKg { bodyKg + (added ?? 0) } else { added ?? 0 }
+        return max(0, load) * Double(reps) * (isPerSide ? 2 : 1)
     }
 
-    static func kg(_ exercise: LoggedExercise) -> Double {
+    static func kg(_ exercise: LoggedExercise, bodyKg: Double?) -> Double {
         exercise.sets.reduce(0) {
-            $0 + kg($1.values, kind: exercise.kind, implements: exercise.implements, isPerSide: exercise.isPerSide)
+            $0 + kg($1.values, kind: exercise.kind, implements: exercise.implements, isPerSide: exercise.isPerSide, bodyKg: bodyKg)
         }
     }
 
-    static func kg(_ session: LoggedSession) -> Double { session.exercises.reduce(0) { $0 + kg($1) } }
+    static func kg(_ session: LoggedSession) -> Double { session.exercises.reduce(0) { $0 + kg($1, bodyKg: session.bodyKg) } }
 }
 
 /// The one number each exercise is followed by.

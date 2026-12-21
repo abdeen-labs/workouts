@@ -30,6 +30,21 @@ import Testing
         #expect(json.components(separatedBy: "\"enteredAt\"").count - 1 == 6)
     }
 
+    @Test func pullUpsCountTheBodyWeightOnlyOnceItIsRead() async throws {
+        world.units = kg
+        _ = world.log(world.workout(["pull-up"]), on: "2026-12-17", [[weighted(nil, 10, .kg), weighted(20, 5, .kg)]])
+        let app = world.app { [BodyMass(kg: 81, day: day("2026-12-18")), BodyMass(kg: 80, day: day("2026-12-16"))] }
+        func lifted() -> Double { WeekTotals(history: app.library.history, week: day("2026-12-17").week()).kg }
+        await app.syncBodyWeight()
+        #expect(lifted() == 20 * 5)
+        app.settings.readsBodyWeight = true
+        await app.syncBodyWeight()
+        #expect(lifted() == 80 * 10 + 100 * 5)
+        app.settings.readsBodyWeight = false
+        await app.syncBodyWeight()
+        #expect(lifted() == 20 * 5)
+    }
+
     @Test func halfASetIsDroppedAtTheEnd() throws {
         let engine = engine(["incline-db-press"])
         let rows = engine.current.rows

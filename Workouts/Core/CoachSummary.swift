@@ -34,9 +34,9 @@ enum CoachSummary {
         let regions = BodyRegion.allCases.compactMap { region -> String? in
             let weeks = (0..<(days / 7)).map { week -> Int in
                 let kg = recent.filter { (week * 7..<week * 7 + 7).contains($0.day.days(until: today)) }
-                    .flatMap(\.exercises)
-                    .filter { catalog[$0.exerciseID].map { BodyRegion(bodyPart: $0.bodyPart) } == region }
-                    .reduce(0) { $0 + Volume.kg($1) }
+                    .flatMap { session in session.exercises.map { (exercise: $0, bodyKg: session.bodyKg) } }
+                    .filter { catalog[$0.exercise.exerciseID].map { BodyRegion(bodyPart: $0.bodyPart) } == region }
+                    .reduce(0) { $0 + Volume.kg($1.exercise, bodyKg: $1.bodyKg) }
                 return Int(units.weight.fromKg(kg).rounded())
             }
             return weeks.contains { $0 > 0 } ? "\(region.name): \(weeks.map(String.init).joined(separator: ", "))" : nil

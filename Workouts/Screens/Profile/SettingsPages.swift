@@ -158,24 +158,45 @@ private struct UnitsPage: View {
 private struct HealthPage: View {
     @Environment(AppModel.self) private var app
     @State private var problem: String?
+    @State private var weightProblem: String?
     @State private var isAsking = false
 
     var body: some View {
+        let settings = app.settings
         SettingsFrame(title: String(localized: "Apple Health")) {
-            Toggle(isOn: Binding { app.settings.healthIsOn } set: { isOn in
-                guard !isAsking else { return }
-                isAsking = true
-                Task {
-                    problem = await app.setHealth(isOn)
-                    isAsking = false
-                }
-            }) { Text("Save workouts").type(17, .medium) }
-                .toggleStyle(PlainSwitch())
-                .padding(.vertical, 8).frame(minHeight: 64).hairline()
+            toggle("Save workouts", settings.healthIsOn, $problem) { await app.setHealth($0) }
             Explanation("Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved.")
                 .padding(.top, 16)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 16) }
+
+            toggle("Read body weight", settings.readsBodyWeight, $weightProblem) { await app.setReadsBodyWeight($0) }
+                .padding(.top, 28)
+            Group {
+                if !settings.readsBodyWeight {
+                    Explanation("Pull-ups, dips, push-ups and other bodyweight exercises count your body weight in the weight lifted.")
+                } else if let weight = app.library.bodyWeights.newest {
+                    Explanation("\(weight.text(settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)). Bodyweight exercises count the weight of the day they were done.")
+                } else {
+                    Explanation("No body weight found in Apple Health. Add one in the Health app, or allow Workouts to read body weight there under Profile > Apps.")
+                }
+            }
+            .padding(.top, 16)
+            if let weightProblem { Text(weightProblem).type(15).lineSpacing(4).padding(.top, 16) }
         }
+    }
+
+    /// Turning one on asks iOS for permission, so a second tap waits for the answer.
+    private func toggle(_ title: LocalizedStringKey, _ isOn: Bool, _ problem: Binding<String?>, _ change: @escaping (Bool) async -> String?) -> some View {
+        Toggle(isOn: Binding { isOn } set: { isOn in
+            guard !isAsking else { return }
+            isAsking = true
+            Task {
+                problem.wrappedValue = await change(isOn)
+                isAsking = false
+            }
+        }) { Text(title).type(17, .medium) }
+            .toggleStyle(PlainSwitch())
+            .padding(.vertical, 8).frame(minHeight: 64).hairline()
     }
 }
 

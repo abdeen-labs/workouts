@@ -85,7 +85,7 @@
         "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.healthcare-fitness",
-        "INFOPLIST_KEY_NSHealthShareUsageDescription": "Workouts reads your body weight to estimate calories burned during workouts. It is only shared off your device if you turn on body weight sharing for Coach.",
+        "INFOPLIST_KEY_NSHealthShareUsageDescription": "Workouts reads your body weight to count it in bodyweight exercises and to estimate calories burned during workouts. It is only shared off your device if you turn on body weight sharing for Coach.",
         "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "Workouts saves your finished workouts to Apple Health, including duration, distance, and estimated calories.",
         "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",

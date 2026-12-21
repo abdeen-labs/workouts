@@ -4,15 +4,6 @@
 
 import Foundation
 
-/// What the user weighed, and when.
-struct BodyMass: Sendable, Equatable {
-    var kg: Double
-    var day: DayKey
-
-    /// "172.4 lb"
-    func text(_ unit: WeightUnit) -> String { "\(Format.plain((unit.fromKg(kg) * 10).rounded() / 10)) \(unit.rawValue)" }
-}
-
 /// What to write to Apple Health for a session, worked out without touching HealthKit.
 struct HealthPlan: Sendable, Equatable {
     enum Activity: String, Sendable {

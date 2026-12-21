@@ -148,7 +148,9 @@ final class Coach {
 
     private func summary() async -> String {
         let mass = await bodyWeight()
-        return CoachSummary.text(history: library.history, catalog: library.catalog, log: library.dayLog, plans: library.openPlanNames,
+        // The weight lifted in pull-ups would give the body weight away.
+        let history = settings.sendsBodyWeight ? library.history : History(library.history.sessions.map { $0.weighed(BodyWeights()) })
+        return CoachSummary.text(history: history, catalog: library.catalog, log: library.dayLog, plans: library.openPlanNames,
                                  units: settings.units, bodyMass: mass)
     }
 

@@ -697,6 +697,18 @@ private final class FakeService: CoachService, @unchecked Sendable {
         await settle(coach)
         #expect(service.summaries.last?.contains("Body weight") == false)
     }
+
+    @Test func pullUpsGiveTheBodyWeightAwayOnlyWhenItIsSent() async throws {
+        _ = world.log(world.workout(["pull-up"]), on: "2026-12-18", [[weighted(nil, 10)]])
+        world.library.bodyWeights = BodyWeights([BodyMass(kg: 80, day: day("2026-12-18"))])
+        mass = BodyMass(kg: 80, day: day("2026-12-18"))
+        let coach = try await ready()
+        await coach.refresh()
+        #expect(service.summaries.last?.contains(" 0 lb lifted") == true)
+        settings.sendsBodyWeight = true
+        await coach.refresh()
+        #expect(service.summaries.last?.contains(" 1764 lb lifted") == true)
+    }
 }
 
 @MainActor @Suite struct ChatListTests {

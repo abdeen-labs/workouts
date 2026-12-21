@@ -24,6 +24,7 @@
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
 - Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and follow-up questions, or turn the Coach off to remove its tab.
 - Exports your full history as JSON and can optionally save finished workouts to Apple Health.
+- Can read your body weight from Apple Health, so pull-ups, dips, and other bodyweight exercises count it in the weight lifted.
 
 <p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>
 

@@ -37,6 +37,7 @@ enum DebugLaunch {
         // `-weight 78.2` stands in for the one in Apple Health.
         let weight = UserDefaults.standard.string(forKey: "weight").flatMap(Double.init)
         if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
+        if weight != nil { defaults.set(true, forKey: "readsBodyWeight") }
         let clock = Clock()
         // `-art none` shows what a build without any art looks like.
         let media = UserDefaults.standard.string(forKey: "art") == "none" ? ExerciseMedia(packs: []) : .bundled()
@@ -44,6 +45,7 @@ enum DebugLaunch {
                            presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
                            health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
                            bodyMass: { weight.map { BodyMass(kg: $0, day: today.adding(-3)) } },
+                           weighIns: { weight.map { [BodyMass(kg: $0, day: today.adding(-3))] } ?? [] },
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
         // "+1" or "~2": a leading minus would read as another argument.
         if let days = UserDefaults.standard.string(forKey: "day").flatMap({ Int($0.replacingOccurrences(of: "~", with: "-")) }) { app.selectedDay = today.adding(days) }

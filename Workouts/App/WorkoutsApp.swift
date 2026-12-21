@@ -41,7 +41,11 @@ struct WorkoutsApp: App {
             .onReceive(NotificationCenter.default.publisher(for: SampleData.chosen)) { _ in reopen() }
             #endif
         }
-        .onChange(of: phase) { if phase == .active { app?.refreshDay() } }
+        .onChange(of: phase) {
+            guard phase == .active, let app else { return }
+            app.refreshDay()
+            Task { await app.syncBodyWeight() }
+        }
     }
 
     #if DEBUG

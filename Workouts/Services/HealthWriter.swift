@@ -40,6 +40,13 @@ final class HealthWriter: Sendable {
         return BodyMass(kg: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), day: DayKey(sample.endDate))
     }
 
+    /// Every weight there is, oldest first. Empty when reading was not allowed.
+    func bodyMasses() async -> [BodyMass] {
+        let all = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))], sortDescriptors: [SortDescriptor(\.endDate)])
+        let samples = (try? await all.result(for: store)) ?? []
+        return samples.map { BodyMass(kg: $0.quantity.doubleValue(for: .gramUnit(with: .kilo)), day: DayKey($0.endDate)) }
+    }
+
     func save(_ session: LoggedSession, catalog: Catalog) async throws -> HealthPlan.Activity {
         let plan = HealthPlan(session: session, catalog: catalog, bodyMassKg: await bodyMass()?.kg)
         // A session shorter than a second would be refused.

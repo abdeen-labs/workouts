@@ -59,8 +59,8 @@ enum Insights {
             guard (0..<14).contains(age) else { continue }
             for exercise in session.exercises {
                 guard let part = catalog[exercise.exerciseID]?.bodyPart else { continue }
-                let region = BodyRegion(bodyPart: part)
-                if age < 7 { now[region, default: 0] += Volume.kg(exercise) } else { before[region, default: 0] += Volume.kg(exercise) }
+                let region = BodyRegion(bodyPart: part), kg = Volume.kg(exercise, bodyKg: session.bodyKg)
+                if age < 7 { now[region, default: 0] += kg } else { before[region, default: 0] += kg }
             }
         }
         return BodyRegion.allCases.compactMap { region -> (Double, Insight)? in

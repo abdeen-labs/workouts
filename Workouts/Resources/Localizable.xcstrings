@@ -71,6 +71,16 @@
         }
       }
     },
+    "%@, recorded %@. Bodyweight exercises count the weight of the day they were done." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, recorded %2$@. Bodyweight exercises count the weight of the day they were done."
+          }
+        }
+      }
+    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -807,6 +817,9 @@
     "No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps." : {
 
     },
+    "No body weight found in Apple Health. Add one in the Health app, or allow Workouts to read body weight there under Profile > Apps." : {
+
+    },
     "No compatible models were found for this %@ key." : {
 
     },
@@ -916,7 +929,13 @@
     "Pull-up bar" : {
 
     },
+    "Pull-ups, dips, push-ups and other bodyweight exercises count your body weight in the weight lifted." : {
+
+    },
     "Quads" : {
+
+    },
+    "Read body weight" : {
 
     },
     "Reads your body weight from Apple Health and includes it with your training log." : {

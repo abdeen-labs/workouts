@@ -20,6 +20,8 @@ final class Settings {
     var coachIsOn: Bool { didSet { defaults.set(coachIsOn, forKey: "coachIsOn") } }
     /// Whether the Coach's provider gets the user's body weight. Off until they say so.
     var sendsBodyWeight: Bool { didSet { defaults.set(sendsBodyWeight, forKey: "sendsBodyWeight") } }
+    /// Whether bodyweight sets count the user's weight, read from Apple Health. Off until they say so.
+    var readsBodyWeight: Bool { didSet { defaults.set(readsBodyWeight, forKey: "readsBodyWeight") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
     let firstUse: DayKey
@@ -33,6 +35,7 @@ final class Settings {
         healthIsOn = defaults.bool(forKey: "healthIsOn")
         coachIsOn = defaults.object(forKey: "coachIsOn") as? Bool ?? true
         sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
+        readsBodyWeight = defaults.bool(forKey: "readsBodyWeight")
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved
         } else {

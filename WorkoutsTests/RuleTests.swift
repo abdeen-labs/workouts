@@ -39,16 +39,42 @@ import Testing
         #expect(!SetValues(distance: 100, distanceUnit: .ft).counts(as: .carry))
     }
 
-    @Test func volumeCountsImplementsAndSidesAndNeverBodyweight() {
-        func pounds(_ id: String, _ sets: SetValues...) -> Double { (WeightUnit.lb.fromKg(Volume.kg(logged(id, sets))) * 100).rounded() / 100 }
+    @Test func volumeCountsImplementsAndSidesAndBodyWeight() {
+        func pounds(_ id: String, body: Double? = nil, _ sets: SetValues...) -> Double {
+            (WeightUnit.lb.fromKg(Volume.kg(logged(id, sets), bodyKg: body.map(WeightUnit.lb.toKg))) * 100).rounded() / 100
+        }
         #expect(pounds("front-squat", weighted(100, 5)) == 500)
         #expect(pounds("incline-db-press", weighted(60, 10)) == 1200)
         #expect(pounds("one-arm-kettlebell-row", weighted(35, 10)) == 700)
         #expect(pounds("bulgarian-split-squat", weighted(30, 8)) == 960)
+        #expect(pounds("front-squat", body: 180, weighted(100, 5)) == 500)
+        // A pull-up lifts the body, and what is added or taken off it.
+        #expect(pounds("pull-up", body: 180, weighted(nil, 9)) == 1620)
+        #expect(pounds("pull-up", body: 180, weighted(25, 5)) == 1025)
+        #expect(pounds("pull-up", body: 180, weighted(-40, 8)) == 1120)
+        #expect(pounds("pull-up", body: 30, weighted(-40, 8)) == 0)
+        // Without a body weight from Apple Health, only what was added.
         #expect(pounds("pull-up", weighted(nil, 9)) == 0)
         #expect(pounds("pull-up", weighted(25, 5)) == 125)
         #expect(pounds("pull-up", weighted(-40, 8)) == 0)
-        #expect(pounds("high-plank", SetValues(seconds: 60)) == 0)
+        #expect(pounds("high-plank", body: 180, SetValues(seconds: 60)) == 0)
+    }
+
+    @Test func aSessionCountsTheWeightOfItsDay() {
+        let weights = BodyWeights([BodyMass(kg: 81, day: day("2026-12-10")), BodyMass(kg: 80, day: day("2026-12-01")),
+                                   BodyMass(kg: 79, day: day("2026-12-10"))])
+        #expect(weights.days.count == 2)
+        #expect(weights.newest == BodyMass(kg: 79, day: day("2026-12-10")))
+        #expect(weights.kg(on: day("2026-12-05")) == 80)
+        #expect(weights.kg(on: day("2026-12-10")) == 79)
+        #expect(weights.kg(on: day("2026-12-19")) == 79)
+        // Before the first weight, the first one is the best guess.
+        #expect(weights.kg(on: day("2026-11-01")) == 80)
+        #expect(BodyWeights().kg(on: day("2026-12-19")) == nil)
+
+        let pullUps = session("2026-12-05", [logged("pull-up", [weighted(nil, 10)])])
+        #expect(Volume.kg(pullUps) == 0)
+        #expect(Volume.kg(pullUps.weighed(weights)) == 800)
     }
 }
 

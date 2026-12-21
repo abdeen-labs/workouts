@@ -21,6 +21,10 @@ final class Library {
     /// Plan items that have been started, so the plan gives way to the session.
     private(set) var startedPlanIDs: Set<UUID> = []
     private(set) var firstUse: DayKey
+    /// From Apple Health, when the user lets the app read it. Each session in `history` carries the weight of its day.
+    var bodyWeights = BodyWeights() {
+        didSet { if bodyWeights != oldValue { history = History(history.sessions.map { $0.weighed(bodyWeights) }) } }
+    }
 
     init(context: ModelContext, catalog: Catalog, firstUse: DayKey, now: @escaping () -> Date = { Date() }) {
         self.context = context
@@ -38,7 +42,7 @@ final class Library {
 
     func reload() {
         let sessions = (try? context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
-        history = History(sessions.compactMap(LoggedSession.init))
+        history = History(sessions.compactMap(LoggedSession.init).map { $0.weighed(bodyWeights) })
         active = sessions.last { $0.endedAt == nil }
         startedPlanIDs = Set(sessions.compactMap(\.planItemID))
         reloadWorkouts()

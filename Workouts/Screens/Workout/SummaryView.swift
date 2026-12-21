@@ -21,7 +21,7 @@ struct SummaryView: View {
                     HStack(alignment: .top, spacing: 0) {
                         Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"))
                         Stat(value: session.setCount.formatted(), label: session.setCount == 1 ? String(localized: "set") : String(localized: "sets"))
-                        Stat(value: Format.volume(Volume.kg(session), app.settings.units.weight),
+                        Stat(value: Format.volume(Volume.kg(session.weighed(app.library.bodyWeights)), app.settings.units.weight),
                              label: String(localized: "\(app.settings.units.weight.rawValue) lifted"))
                     }
                     .padding(.top, 26)

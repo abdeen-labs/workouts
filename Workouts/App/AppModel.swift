@@ -19,6 +19,7 @@ final class AppModel {
     /// The Live Activity and the notification. Nil in tests and demos.
     @ObservationIgnored private let presence: WorkoutPresence?
     @ObservationIgnored let health: HealthWriter?
+    @ObservationIgnored private let weighIns: () async -> [BodyMass]
 
     var tab = AppTab.today
     /// The keyboard is up on a tab, so the tab bar makes room for it.
@@ -45,12 +46,14 @@ final class AppModel {
 
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
          presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
-         keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
+         keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil,
+         weighIns: (() async -> [BodyMass])? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
         self.presence = presence
         self.health = health
+        self.weighIns = weighIns ?? { await health?.bodyMasses() ?? [] }
         let today = DayKey(now())
         self.today = today
         settings = Settings(defaults: defaults, today: today, folder: folder)
@@ -140,6 +143,22 @@ final class AppModel {
             settings.healthIsOn = try await health.requestAccess()
         } catch { return String(localized: "Couldn't connect to Apple Health.") }
         return settings.healthIsOn ? nil : String(localized: "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again.")
+    }
+
+    /// Turning it on is when iOS asks for permission to read it. Returns what to tell the user.
+    func setReadsBodyWeight(_ isOn: Bool) async -> String? {
+        if isOn {
+            guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health isn't available on this device.") }
+            do { try await health.requestBodyMass() } catch { return String(localized: "Couldn't connect to Apple Health.") }
+        }
+        settings.readsBodyWeight = isOn
+        await syncBodyWeight()
+        return nil
+    }
+
+    /// Call when the app comes forward: a new weight may have come in.
+    func syncBodyWeight() async {
+        library.bodyWeights = settings.readsBodyWeight ? BodyWeights(await weighIns()) : BodyWeights()
     }
 
     /// Turning it on is when iOS asks for permission to read it.

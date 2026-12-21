@@ -238,6 +238,7 @@ enum DebugPages {
     static var page: [SettingsPage]? {
         switch UserDefaults.standard.string(forKey: "page") {
         case "units": [.units]
+        case "body": [.body]
         case "health": [.health]
         case "coach": [.coach]
         case "provider": [.coach, .provider]

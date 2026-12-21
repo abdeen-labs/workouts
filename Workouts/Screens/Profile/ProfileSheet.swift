@@ -44,6 +44,7 @@ struct ProfileSheet: View {
                 .padding(.top, 12)
                 SectionLabel(String(localized: "Settings")).padding(.top, 26).padding(.bottom, 4)
                 row("Units", "\(settings.units.weight.rawValue) · \(Format.unit(settings.units.distance))", .units)
+                row("Body", settings.sex.title, .body)
                 row("Apple Health", settings.healthIsOn ? String(localized: "On") : String(localized: "Off"), .health)
                 row("Coach", coach, .coach)
                 ShareLink(item: ExportedLog(library: app.library), preview: SharePreview(String(localized: "Workouts export"))) {

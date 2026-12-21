@@ -33,7 +33,10 @@ import UIKit
         #expect(!first.healthIsOn)
         first.units.weight = .kg
         first.name = "Sam"
+        #expect(settings.sex == .male)
+        first.sex = .female
         #expect(settings.units.weight == .kg)
         #expect(settings.name == "Sam")
+        #expect(settings.sex == .female)
     }
 }

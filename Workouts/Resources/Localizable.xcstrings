@@ -400,6 +400,9 @@
     "Biceps" : {
 
     },
+    "Body" : {
+
+    },
     "Bodyweight" : {
 
     },
@@ -606,6 +609,9 @@
     "Farthest per session" : {
 
     },
+    "Female" : {
+
+    },
     "Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved." : {
 
     },
@@ -743,6 +749,9 @@
 
     },
     "Making your workout…" : {
+
+    },
+    "Male" : {
 
     },
     "mi" : {

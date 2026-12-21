@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
-    case units, health, coach, provider, key(CoachProvider), model, sources, license(String)
+    case units, body, health, coach, provider, key(CoachProvider), model, sources, license(String)
     #if DEBUG
     case samples
     #endif
@@ -50,6 +50,7 @@ struct SettingsStack<Root: View>: View {
                         Group {
                             switch page {
                             case .units: UnitsPage()
+                            case .body: BodyPage()
                             case .health: HealthPage()
                             case .coach: CoachPage()
                             case .provider: ProviderPage()
@@ -150,6 +151,30 @@ private struct UnitsPage: View {
             Explanation("Sets you've already logged will keep their original units.").padding(.top, 16)
         }
         .haptic(.pick, on: app.settings.units)
+    }
+}
+
+// MARK: Body
+
+private struct BodyPage: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let settings = app.settings
+        SettingsFrame(title: String(localized: "Body")) {
+            ChoiceRow(title: Sex.male.title, isOn: settings.sex == .male) { settings.sex = .male }.padding(.top, 14)
+            ChoiceRow(title: Sex.female.title, isOn: settings.sex == .female) { settings.sex = .female }
+        }
+        .haptic(.pick, on: settings.sex)
+    }
+}
+
+extension Sex {
+    var title: String {
+        switch self {
+        case .male: String(localized: "Male")
+        case .female: String(localized: "Female")
+        }
     }
 }
 

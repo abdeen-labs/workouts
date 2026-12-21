@@ -22,6 +22,7 @@ final class Settings {
     var sendsBodyWeight: Bool { didSet { defaults.set(sendsBodyWeight, forKey: "sendsBodyWeight") } }
     /// Whether bodyweight sets count the user's weight, read from Apple Health. Off until they say so.
     var readsBodyWeight: Bool { didSet { defaults.set(readsBodyWeight, forKey: "readsBodyWeight") } }
+    var sex: Sex { didSet { defaults.set(sex.rawValue, forKey: "sex") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
     let firstUse: DayKey
@@ -36,6 +37,7 @@ final class Settings {
         coachIsOn = defaults.object(forKey: "coachIsOn") as? Bool ?? true
         sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
         readsBodyWeight = defaults.bool(forKey: "readsBodyWeight")
+        sex = defaults.string(forKey: "sex").flatMap(Sex.init) ?? .male
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved
         } else {
@@ -70,4 +72,8 @@ final class Settings {
     private func save(_ value: some Encodable, _ key: String) {
         defaults.set(try? JSONEncoder().encode(value), forKey: key)
     }
+}
+
+enum Sex: String, CaseIterable, Sendable {
+    case male, female
 }

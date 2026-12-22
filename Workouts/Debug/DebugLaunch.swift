@@ -40,7 +40,7 @@ enum DebugLaunch {
         if weight != nil { defaults.set(true, forKey: "readsBodyWeight") }
         let clock = Clock()
         // `-art none` shows the app as a Release build does: without the preview art, with the free stills.
-        let media = UserDefaults.standard.string(forKey: "art") == "none" ? ExerciseMedia(packs: [FreePack(.main)].compactMap { $0 }) : .bundled()
+        let media = ExerciseMedia.bundled(hasPreview: UserDefaults.standard.string(forKey: "art") != "none")
         let app = AppModel(container: container, catalog: catalog, media: media, defaults: defaults,
                            presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
                            health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),

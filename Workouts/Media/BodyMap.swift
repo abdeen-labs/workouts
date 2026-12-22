@@ -4,29 +4,48 @@
 
 import SwiftUI
 
-/// The body with a workout's muscles lit. Cropped from head to hips unless something below the hips is lit.
+/// The body chosen in Profile with a workout's muscles lit. Cropped from head to hands unless something below the hips is lit.
 struct BodyMap: View {
-    /// Which part of the figure is shown, as shares of its height from the top.
+    /// Which part of the figure is shown.
     enum Crop {
         case upper, lower, whole
-        var top: CGFloat { self == .lower ? 0.42 : 0 }
-        var bottom: CGFloat { self == .upper ? 0.526 : 1 }
+        /// Shares of its height from the top.
+        var rows: ClosedRange<CGFloat> {
+            switch self {
+            case .upper: 0...0.605
+            case .lower: 0.42...1
+            case .whole: 0...1
+            }
+        }
     }
 
+    enum Style {
+        /// Front and back next to each other.
+        case bothSides
+        /// Only the side that shows the work best. A whole body is narrow, so it still shows both.
+        case oneSide
+        /// One side, and only the legs when the work is all there.
+        case closeUp
+    }
+
+    let exercises: [Exercise]
     /// Dataset muscle slugs and how strongly each is lit.
     let muscles: [String: Double]
+    /// Less when the width is not enough for it.
     let height: CGFloat
+    let style: Style
     let crop: Crop
 
     @Environment(AppModel.self) private var app
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
 
-    /// `closeUp` also leaves out the upper body when the work is all in the legs.
-    init(exercises: [Exercise], height: CGFloat, closeUp: Bool = false) {
+    init(exercises: [Exercise], height: CGFloat, style: Style = .bothSides) {
+        self.exercises = exercises
         muscles = MuscleLight.intensities(for: exercises)
         self.height = height
-        crop = Self.crop(muscles, closeUp: closeUp)
+        self.style = style
+        crop = Self.crop(muscles, closeUp: style == .closeUp)
     }
 
     static func crop(_ muscles: [String: Double], closeUp: Bool) -> Crop {
@@ -36,49 +55,54 @@ struct BodyMap: View {
         return closeUp && primary.allSatisfy(isLow) ? .lower : .whole
     }
 
-    private struct Request: Equatable { let muscles: [String: Double]; let pixels: Int }
+    /// What a picture is made from.
+    struct Request: Hashable {
+        let muscles: [String: Double]
+        let figure: Sex
+        let sides: [BodyMapKit.Side]
+        let crop: Crop
+        /// The height of the whole body.
+        let pixels: Int
+    }
 
     var body: some View {
         if let kit = app.media.bodyMap {
-            let full = height / (crop.bottom - crop.top)
-            let request = Request(muscles: muscles, pixels: Int(full * scale))
-            ZStack {
-                if let image {
-                    Image(decorative: image, scale: scale).resizable().frame(width: full * kit.aspect, height: full)
-                        .offset(y: -full * crop.top)
-                }
-            }
-            .frame(height: height, alignment: .top)
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .task(id: request) {
-                image = await BodyMapCache.shared.image(kit, request.muscles, height: request.pixels)
-            }
-            .accessibilityHidden(true)
-            .contentShape(.rect)
-            // Spoken from here, because the picture itself is the whole figure and reaches under what is below it.
-            .overlay {
-                Color.clear.accessibilityElement().accessibilityLabel(Text("Muscle map")).accessibilityValue(spoken).allowsHitTesting(false)
-            }
+            let share = crop.rows.upperBound - crop.rows.lowerBound
+            let sides: [BodyMapKit.Side] = style == .bothSides || crop == .whole ? [.front, .back] : [kit.side(for: exercises)]
+            let aspect = kit.aspect * CGFloat(sides.count) / share
+            let request = Request(muscles: muscles, figure: app.settings.sex, sides: sides, crop: crop, pixels: Int(height / share * scale))
+            Color.clear
+                .overlay { if let image { Image(decorative: image, scale: scale).resizable() } }
+                .aspectRatio(aspect, contentMode: .fit)
+                .frame(maxWidth: height * aspect)
+                .frame(maxWidth: .infinity)
+                .task(id: request) { image = await BodyMapCache.shared.image(kit, request) }
+                .accessibilityElement()
+                .accessibilityLabel(Text("Muscle map"))
+                .accessibilityValue(spoken)
         }
     }
 
     private var spoken: Text {
         let primary = muscles.filter { $0.value == MuscleLight.primary }.keys.sorted()
-        return Text(primary.isEmpty ? String(localized: "Nothing highlighted") : MuscleGroup.list(primary))
+        if primary.isEmpty { return Text("Nothing highlighted") }
+        let groups = Set(primary.compactMap(MuscleGroup.init(slug:)))
+        let secondary = muscles.keys.filter { slug in MuscleGroup(slug: slug).map { !groups.contains($0) } ?? false }.sorted()
+        if secondary.isEmpty { return Text(MuscleGroup.list(primary)) }
+        return Text("Primary: \(MuscleGroup.list(primary, capitalized: false)). Secondary: \(MuscleGroup.list(secondary, capitalized: false)).")
     }
 }
 
 /// Draws off the main thread and keeps the last few results.
 actor BodyMapCache {
     static let shared = BodyMapCache()
-    private var images: [(key: String, image: CGImage)] = []
+    private var images: [(request: BodyMap.Request, image: CGImage)] = []
 
-    func image(_ kit: BodyMapKit, _ muscles: [String: Double], height: Int) -> CGImage? {
-        let key = "\(height)|" + muscles.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ",")
-        if let hit = images.first(where: { $0.key == key }) { return hit.image }
-        guard let image = kit.render(muscles, height: height) else { return nil }
-        images.append((key, image))
+    func image(_ kit: BodyMapKit, _ request: BodyMap.Request) -> CGImage? {
+        if let hit = images.first(where: { $0.request == request }) { return hit.image }
+        guard let image = kit.render(request.muscles, figure: request.figure.rawValue, sides: request.sides, height: request.pixels,
+                                     rows: request.crop.rows) else { return nil }
+        images.append((request, image))
         if images.count > 12 { images.removeFirst() }
         return image
     }

@@ -122,10 +122,14 @@ enum MuscleLight {
 
     /// Cardio lights its muscles only when there is nothing else to show: a warm-up walk does not make an
     /// upper-body day a leg day.
-    static func intensities(for exercises: [Exercise]) -> [String: Double] {
+    static func counted(_ exercises: [Exercise]) -> [Exercise] {
         let strength = exercises.filter { $0.kind != .cardio }
+        return strength.isEmpty ? exercises : strength
+    }
+
+    static func intensities(for exercises: [Exercise]) -> [String: Double] {
         var result: [String: Double] = [:]
-        for exercise in strength.isEmpty ? exercises : strength {
+        for exercise in counted(exercises) {
             for slug in exercise.secondaryMuscles { result[slug] = max(result[slug] ?? 0, secondary) }
             for slug in exercise.primaryMuscles { result[slug] = primary }
         }

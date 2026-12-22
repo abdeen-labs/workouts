@@ -16,17 +16,19 @@ enum ExerciseArt: Equatable, Sendable {
 protocol ArtPack: Sendable {
     func animation(for exercise: Exercise) -> URL?
     func stills(for exercise: Exercise) -> [URL]
-    var bodyMap: BodyMapKit? { get }
 }
 
 /// The only thing the screens know about artwork. To change what the app ships, change `bundled`.
 struct ExerciseMedia: Sendable {
     let packs: [any ArtPack]
+    /// Nil hides the body map.
+    let bodyMap: BodyMapKit?
 
     /// Best source first. Any animation beats any still.
-    static func bundled(_ bundle: Bundle = .main) -> ExerciseMedia {
-        let packs: [(any ArtPack)?] = [PreviewPack(bundle), FreePack(bundle)]
-        return ExerciseMedia(packs: packs.compactMap { $0 })
+    static func bundled(_ bundle: Bundle = .main, hasPreview: Bool = true) -> ExerciseMedia {
+        let packs: [(any ArtPack)?] = [hasPreview ? PreviewPack(bundle) : nil, FreePack(bundle)]
+        return ExerciseMedia(packs: packs.compactMap { $0 },
+                             bodyMap: bundle.url(forResource: "MuscleHeatmap", withExtension: nil).flatMap(BodyMapKit.init))
     }
 
     func art(for exercise: Exercise) -> ExerciseArt? {
@@ -37,20 +39,15 @@ struct ExerciseMedia: Sendable {
         }
         return nil
     }
-
-    /// The first kit any pack has. Nil hides the body map.
-    var bodyMap: BodyMapKit? { packs.lazy.compactMap(\.bodyMap).first }
 }
 
 /// RepDB's paid-tier sample. Debug builds only; see scripts/bundle-data.sh.
 struct PreviewPack: ArtPack {
     private let root: URL
-    let bodyMap: BodyMapKit?
 
     init?(_ bundle: Bundle) {
         guard let root = bundle.url(forResource: "PreviewArt", withExtension: nil) else { return nil }
         self.root = root
-        bodyMap = BodyMapKit(folder: root.appending(path: "muscle_heatmap"))
     }
 
     func animation(for exercise: Exercise) -> URL? { existing("animations/\(exercise.id).webp") }
@@ -69,7 +66,6 @@ struct PreviewPack: ArtPack {
 /// The flat stills of the free dataset.
 struct FreePack: ArtPack {
     private let root: URL
-    var bodyMap: BodyMapKit? { nil }
 
     init?(_ bundle: Bundle) {
         guard let root = bundle.url(forResource: "RepDB", withExtension: nil) else { return nil }

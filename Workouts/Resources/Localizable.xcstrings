@@ -283,6 +283,9 @@
         }
       }
     },
+    "© 2026 Abdeen Industries · Mozilla Public License 2.0" : {
+
+    },
     "© Abdeen Industries · Mozilla Public License 2.0" : {
 
     },
@@ -925,6 +928,16 @@
     },
     "Pounds" : {
 
+    },
+    "Primary: %@. Secondary: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Primary: %1$@. Secondary: %2$@."
+          }
+        }
+      }
     },
     "Profile" : {
 

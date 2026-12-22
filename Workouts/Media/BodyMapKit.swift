@@ -5,83 +5,88 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
-/// A layered body: for each view a base image and one transparent overlay per muscle and side, all the same size.
+/// The muscle heatmap in `MuscleHeatmap/`: for each figure and side a body, and one transparent picture per muscle layer
+/// for its left and its right. All pictures of a side have the same size and line up.
 struct BodyMapKit: Sendable {
-    struct Face: Sendable {
-        let width: Int
-        let height: Int
-        let base: URL
-        /// Layer name to its files, left and right together.
-        let layers: [String: [URL]]
+    enum Side: String, Decodable, Sendable { case front, back }
+
+    private struct Manifest: Decodable, Sendable {
+        struct Muscle: Decodable { let layers: [String]; let view: Side }
+        struct View: Decodable {
+            struct Layer: Decodable {
+                struct File: Decodable { let file: String }
+                let L: File, R: File
+                /// Under other muscles, so it is drawn on top of them to be seen at all.
+                let deep: Bool?
+            }
+            let path: String, base: String, layers: [String: Layer]
+        }
+        let canvas: [CGFloat]
+        let muscles: [String: Muscle]
+        let aliases: [String: [String]]
+        let figures: [String: [String: View]]
     }
 
-    /// Front, then back when the kit has one.
-    let faces: [Face]
+    private let folder: URL
+    private let manifest: Manifest
 
     init?(folder: URL) {
-        struct Entry: Decodable {
-            struct Muscle: Decodable { let name: String; let file: String }
-            let width: Int, height: Int, base: String, muscles: [Muscle]
-        }
-        struct Manifest: Decodable { let front: Entry?; let back: Entry? }
         guard let data = try? Data(contentsOf: folder.appending(path: "manifest.json")),
               let manifest = try? JSONDecoder().decode(Manifest.self, from: data) else { return nil }
-        faces = [manifest.front, manifest.back].compactMap { $0 }.map { entry in
-            Face(width: entry.width, height: entry.height, base: folder.appending(path: entry.base),
-                 layers: Dictionary(grouping: entry.muscles, by: \.name).mapValues { $0.map { folder.appending(path: $0.file) } })
-        }
-        if faces.isEmpty { return nil }
+        self.folder = folder
+        self.manifest = manifest
     }
 
-    /// Width over height of everything side by side.
-    var aspect: CGFloat { faces.reduce(0) { $0 + CGFloat($1.width) / CGFloat($1.height) } }
+    /// Width over height of one side.
+    var aspect: CGFloat { manifest.canvas[0] / manifest.canvas[1] }
 
-    /// The kit's layers for one of the dataset's muscles. A layer the kit does not have is skipped later.
-    static func layers(for slug: String) -> [String] {
-        switch slug {
-        case "anterior_deltoid", "lateral_deltoid", "posterior_deltoid": ["deltoids"]
-        case "rectus_abdominis": ["abdominals"]
-        case "quadriceps": ["rectus_femoris", "vastus_medialis", "vastus_lateralis"]
-        case "triceps_brachii": ["triceps", "triceps_brachii"]
-        case "adductors": ["adductor_longus", "gracilis", "pectineus_sartorius"]
-        case "forearm_flexors", "forearms": ["palmaris_longus", "brachioradialis"]
-        default: [slug]
-        }
+    private func muscles(_ slug: String) -> [Manifest.Muscle] {
+        (manifest.muscles[slug] != nil ? [slug] : manifest.aliases[slug] ?? []).compactMap { manifest.muscles[$0] }
     }
 
-    static func layers(_ muscles: [String: Double]) -> [String: Double] {
-        muscles.reduce(into: [:]) { result, muscle in
-            for layer in layers(for: muscle.key) { result[layer] = max(result[layer] ?? 0, muscle.value) }
-        }
+    /// The layers to light for one of the dataset's muscles. Empty when the heatmap does not know it.
+    func layers(for slug: String) -> [String] { muscles(slug).flatMap(\.layers) }
+
+    /// The side that shows the work best. Each exercise counts for the side of its first muscle, and a tie goes to the first exercise.
+    func side(for exercises: [Exercise]) -> Side {
+        let votes = MuscleLight.counted(exercises).compactMap { $0.primaryMuscles.first.flatMap { muscles($0).first?.view } }
+        let back = votes.count { $0 == .back }
+        if back * 2 == votes.count { return votes.first ?? .front }
+        return back * 2 > votes.count ? .back : .front
     }
 
-    /// The lit body as one image, `height` pixels tall.
-    func render(_ muscles: [String: Double], height: Int) -> CGImage? {
-        let lit = Self.layers(muscles)
-        let widths = faces.map { Int((CGFloat(height) * CGFloat($0.width) / CGFloat($0.height)).rounded()) }
-        guard let context = CGContext(data: nil, width: widths.reduce(0, +), height: height, bitsPerComponent: 8, bytesPerRow: 0,
+    /// The lit body seen from each of `sides`, next to each other in one image. `height` is that of the whole body in pixels,
+    /// and `rows` the part of it to draw, as shares from the top.
+    func render(_ muscles: [String: Double], figure: String, sides: [Side], height: Int, rows: ClosedRange<CGFloat>) -> CGImage? {
+        var lit: [String: Double] = [:]
+        for (slug, strength) in muscles { for layer in layers(for: slug) { lit[layer] = max(lit[layer] ?? 0, strength) } }
+        let full = CGFloat(height), width = (full * aspect).rounded(), shown = (full * (rows.upperBound - rows.lowerBound)).rounded()
+        guard let context = CGContext(data: nil, width: Int(width) * sides.count, height: Int(shown), bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .high
-        var x = 0
-        for (face, width) in zip(faces, widths) {
-            let frame = CGRect(x: x, y: 0, width: width, height: height)
-            if let base = Self.image(face.base, height: height) { context.draw(base, in: frame) }
-            for (name, files) in face.layers {
-                guard let opacity = lit[name] else { continue }
+        for (index, side) in sides.enumerated() {
+            guard let view = manifest.figures[figure]?[side.rawValue] else { return nil }
+            // Core Graphics counts from the bottom.
+            let frame = CGRect(x: CGFloat(index) * width, y: shown - full + (full * rows.lowerBound).rounded(), width: width, height: full)
+            func draw(_ file: String, _ opacity: Double) {
+                guard let image = image(folder.appending(path: "\(view.path)/half/\(file)"), height: height) else { return }
                 context.setAlpha(opacity)
-                for file in files { if let image = Self.image(file, height: height) { context.draw(image, in: frame) } }
-                context.setAlpha(1)
+                context.draw(image, in: frame)
             }
-            x += width
+            draw(view.base, 1)
+            let layers = view.layers.filter { lit[$0.key] != nil }
+            for (name, layer) in layers.filter({ $0.value.deep != true }) + layers.filter({ $0.value.deep == true }) {
+                draw(layer.L.file, lit[name]!)
+                draw(layer.R.file, lit[name]!)
+            }
         }
         return context.makeImage()
     }
 
-    /// Decoded straight to the size needed: the originals are 4,064 pixels tall.
-    private static func image(_ url: URL, height: Int) -> CGImage? {
+    /// Decoded straight to the size needed, so a large picture never stays in memory.
+    private func image(_ url: URL, height: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

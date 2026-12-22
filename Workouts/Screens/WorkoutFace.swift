@@ -38,7 +38,7 @@ struct WorkoutFace: View {
         .background(alignment: isLegs ? .topTrailing : .bottomTrailing) {
             if hasFigure {
                 // It runs off the edge of the card, so it does not look cut: a torso at the bottom, legs at both ends.
-                BodyMap(exercises: exercises, height: isLegs ? height * 1.2 : height - 14, closeUp: true)
+                BodyMap(exercises: exercises, height: isLegs ? height * 1.2 : height - 14, style: .closeUp)
                     .frame(width: figure).padding(.trailing, 14).accessibilityHidden(true)
             }
         }

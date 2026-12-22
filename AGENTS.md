@@ -24,6 +24,7 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 | `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read |
 | `Workouts/Screens` | One folder or file per part of the app |
 | `Workouts/Design` | Type, buttons, rows, gestures |
+| `MuscleHeatmap` | The bodies and their muscle layers, in our own art. `BodyMapKit` draws them |
 | `Workouts/Debug` | Sample data. Debug builds only |
 | `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged, and other names for the search |
 | `Workouts/Resources/OwnExercises.json` | Exercises the dataset does not have, in its format and in our own words |
@@ -101,7 +102,11 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -coach 1 -
 - Never bundle anything from the dataset's `premium-samples/`.
 - The preview art is for development. It stays out of Release builds and out of pictures in this repository.
 - None of RepDB's pictures may be used as input for image models.
-- To ship other art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
+- `MuscleHeatmap/` is copied into the app as a folder, because the same file names exist for both figures and both sides. Never
+  flatten it, and never crop, mirror or resize a single picture: they only line up as they are.
+- A muscle name in the exercise data that the heatmap does not know stays dark. `CatalogTests` lists the ones we know of. Ask
+  which layer a new one belongs to.
+- To ship other exercise art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
 
 ## Commits
 

@@ -128,4 +128,30 @@ import Testing
         #expect(both["pectoralis_major"] == 1 && both["anterior_deltoid"] == 0.45 && both["quadriceps"] == nil)
         #expect(MuscleLight.intensities(for: [walk])["quadriceps"] == 1)
     }
+
+    /// The heatmap has no picture for these three yet. Any other name it does not know is a mistake.
+    @Test func theHeatmapKnowsTheOtherMuscles() throws {
+        let kit = try #require(ExerciseMedia.bundled().bodyMap)
+        let slugs = Set(catalog.exercises.flatMap { $0.primaryMuscles + $0.secondaryMuscles })
+        #expect(slugs.filter { kit.layers(for: $0).isEmpty }.sorted() == ["infraspinatus_teres_minor", "quadratus_lumborum", "subscapularis"])
+    }
+
+    @Test func theHeatmapHasBothFiguresFromBothSides() throws {
+        let kit = try #require(ExerciseMedia.bundled().bodyMap)
+        for sex in Sex.allCases {
+            let image = kit.render(["latissimus_dorsi": 1], figure: sex.rawValue, sides: [.front, .back], height: 256, rows: 0...0.5)
+            #expect(image?.width == 200 && image?.height == 128)
+        }
+    }
+
+    @Test func aSmallFigureIsSeenFromTheSideOfTheWork() throws {
+        let kit = try #require(ExerciseMedia.bundled().bodyMap)
+        func side(_ ids: String...) -> BodyMapKit.Side { kit.side(for: ids.map { catalog[$0]! }) }
+        #expect(side("bench-press") == .front)
+        #expect(side("pull-up", "kneeling-cable-row", "bench-press") == .back)
+        #expect(side("pull-up", "bench-press") == .back)
+        #expect(side("bench-press", "pull-up") == .front)
+        #expect(side("standing-calf-raise", "bench-press") == .back)
+        #expect(side() == .front)
+    }
 }

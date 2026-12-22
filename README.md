@@ -65,4 +65,6 @@ See [AGENTS.md](AGENTS.md) for project layout, architecture notes, and testing i
 
 Licensed under the [Mozilla Public License 2.0](LICENSE), © Abdeen Industries.
 
+The [muscle heatmap](MuscleHeatmap) is © 2026 Abdeen Industries, under the same license.
+
 Exercise data is provided by RepDB ([repdb.co](https://repdb.co)) under its own license. Coach provider support uses [AnyLanguageModel](https://github.com/huggingface/AnyLanguageModel) by Hugging Face (Apache 2.0).

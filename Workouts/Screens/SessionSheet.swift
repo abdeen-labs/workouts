@@ -50,7 +50,7 @@ struct SessionSheet: View {
         .frame(minHeight: hasFigure ? 176 : nil)
         .background(alignment: .bottomTrailing) {
             // It stands on the first card.
-            if hasFigure { BodyMap(exercises: exercises, height: 168).frame(width: Self.figure).padding(.bottom, -10) }
+            if hasFigure { BodyMap(exercises: exercises, height: 168, style: .oneSide).frame(width: Self.figure).padding(.bottom, -10) }
         }
     }
 }

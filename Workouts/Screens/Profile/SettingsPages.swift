@@ -242,6 +242,7 @@ struct SourcesPage: View {
             Button { openURL(URL(string: "https://repdb.co")!) } label: { SheetRow(title: String(localized: "Exercise data by RepDB (repdb.co)")) { RowValue() } }
                 .buttonStyle(.quiet)
             row("Workouts", String(localized: "© Abdeen Industries · Mozilla Public License 2.0"))
+            row("Muscle heatmap", String(localized: "© 2026 Abdeen Industries · Mozilla Public License 2.0"))
             ForEach(Self.packages, id: \.0) { row($0.0, $0.1) }
         }
     }

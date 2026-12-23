@@ -41,8 +41,17 @@ struct BodyMapKit: Sendable {
     /// Width over height of one side.
     var aspect: CGFloat { manifest.canvas[0] / manifest.canvas[1] }
 
+    /// Muscles in the exercise data that the heatmap does not have, and the layers that stand in for them.
+    private static let standIns = [
+        "infraspinatus_teres_minor": Manifest.Muscle(layers: ["infraspinatus"], view: .back),
+        // Hidden under the shoulder blade, so the rest of the rotator cuff lights up.
+        "subscapularis": Manifest.Muscle(layers: ["infraspinatus", "supraspinatus"], view: .back),
+        "quadratus_lumborum": Manifest.Muscle(layers: ["erector_spinae"], view: .back),
+    ]
+
     private func muscles(_ slug: String) -> [Manifest.Muscle] {
-        (manifest.muscles[slug] != nil ? [slug] : manifest.aliases[slug] ?? []).compactMap { manifest.muscles[$0] }
+        if let standIn = Self.standIns[slug] { return [standIn] }
+        return (manifest.muscles[slug] != nil ? [slug] : manifest.aliases[slug] ?? []).compactMap { manifest.muscles[$0] }
     }
 
     /// The layers to light for one of the dataset's muscles. Empty when the heatmap does not know it.

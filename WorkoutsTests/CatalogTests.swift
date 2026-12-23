@@ -129,11 +129,13 @@ import Testing
         #expect(MuscleLight.intensities(for: [walk])["quadriceps"] == 1)
     }
 
-    /// The heatmap has no picture for these three yet. Any other name it does not know is a mistake.
-    @Test func theHeatmapKnowsTheOtherMuscles() throws {
+    @Test func theHeatmapKnowsEveryMuscle() throws {
         let kit = try #require(ExerciseMedia.bundled().bodyMap)
         let slugs = Set(catalog.exercises.flatMap { $0.primaryMuscles + $0.secondaryMuscles })
-        #expect(slugs.filter { kit.layers(for: $0).isEmpty }.sorted() == ["infraspinatus_teres_minor", "quadratus_lumborum", "subscapularis"])
+        #expect(slugs.filter { kit.layers(for: $0).isEmpty }.sorted() == [])
+        #expect(kit.layers(for: "quadratus_lumborum") == kit.layers(for: "erector_spinae"))
+        #expect(kit.layers(for: "subscapularis") == kit.layers(for: "rotator_cuff"))
+        #expect(kit.layers(for: "rotator_cuff").contains(kit.layers(for: "infraspinatus_teres_minor")))
     }
 
     @Test func theHeatmapHasBothFiguresFromBothSides() throws {

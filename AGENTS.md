@@ -104,8 +104,10 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -coach 1 -
 - None of RepDB's pictures may be used as input for image models.
 - `MuscleHeatmap/` is copied into the app as a folder, because the same file names exist for both figures and both sides. Never
   flatten it, and never crop, mirror or resize a single picture: they only line up as they are.
-- A muscle name in the exercise data that the heatmap does not know stays dark. `CatalogTests` lists the ones we know of. Ask
-  which layer a new one belongs to.
+- A muscle name in the exercise data that the heatmap does not know stays dark, and `CatalogTests` fails. Ask which layer it
+  belongs to, then add it to `BodyMapKit.standIns`.
+- Before a release, the credits need the public link to the heatmap's editable source, because its license asks for it. Ask
+  for the link, never make one up.
 - To ship other exercise art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
 
 ## Commits

@@ -9,10 +9,10 @@ struct BodyMap: View {
     /// Which part of the figure is shown.
     enum Crop {
         case upper, lower, whole
-        /// Shares of its height from the top.
-        var rows: ClosedRange<CGFloat> {
+        /// Shares of its height from the top. The upper part ends below the hands and above the hem of the shorts.
+        func rows(_ figure: Sex) -> ClosedRange<CGFloat> {
             switch self {
-            case .upper: 0...0.605
+            case .upper: 0...(figure == .male ? 0.6115 : 0.592)
             case .lower: 0.42...1
             case .whole: 0...1
             }
@@ -67,10 +67,10 @@ struct BodyMap: View {
 
     var body: some View {
         if let kit = app.media.bodyMap {
-            let share = crop.rows.upperBound - crop.rows.lowerBound
+            let figure = app.settings.sex, rows = crop.rows(figure), share = rows.upperBound - rows.lowerBound
             let sides: [BodyMapKit.Side] = style == .bothSides || crop == .whole ? [.front, .back] : [kit.side(for: exercises)]
             let aspect = kit.aspect * CGFloat(sides.count) / share
-            let request = Request(muscles: muscles, figure: app.settings.sex, sides: sides, crop: crop, pixels: Int(height / share * scale))
+            let request = Request(muscles: muscles, figure: figure, sides: sides, crop: crop, pixels: Int(height / share * scale))
             Color.clear
                 .overlay { if let image { Image(decorative: image, scale: scale).resizable() } }
                 .aspectRatio(aspect, contentMode: .fit)
@@ -101,7 +101,7 @@ actor BodyMapCache {
     func image(_ kit: BodyMapKit, _ request: BodyMap.Request) -> CGImage? {
         if let hit = images.first(where: { $0.request == request }) { return hit.image }
         guard let image = kit.render(request.muscles, figure: request.figure.rawValue, sides: request.sides, height: request.pixels,
-                                     rows: request.crop.rows) else { return nil }
+                                     rows: request.crop.rows(request.figure)) else { return nil }
         images.append((request, image))
         if images.count > 12 { images.removeFirst() }
         return image

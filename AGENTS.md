@@ -75,6 +75,9 @@ These win over convenience. If one seems wrong, ask.
 - Time comes from the `now` that is passed in, not from `Date()`.
 - A list of exercises is an `ExerciseList`, which knows the supersets. A plain list of IDs loses them.
 - Count with `workingSets`, which leaves out warm-ups. `enteredSets` has them too.
+- Nutrition shows only when Apple Health has some from the last 7 days: an empty section would nag people who do not log meals.
+- What comes from Apple Health goes to the Coach's provider only behind a switch of its own that starts off, apart from the one that
+  shows it in the app, because sharing it is a separate decision.
 - Widgets cannot open the log. `WidgetWriter` puts a `WidgetSnapshot` and its pictures into the app group whenever something changes. The
   log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
 - Files that are imported are not trusted. `ExportFile.checked` drops what nobody could have logged.
@@ -103,7 +106,8 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals |
+| `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
 | `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |
 | `-art none` | The app without the preview art, as in Release builds |

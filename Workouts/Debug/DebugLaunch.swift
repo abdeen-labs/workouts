@@ -29,6 +29,9 @@ enum DebugLaunch {
         let weight = UserDefaults.standard.string(forKey: "weight").flatMap(Double.init)
         if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
         if weight != nil { defaults.set(true, forKey: "readsBodyWeight") }
+        // `-nutrition 7` stands in for that many days of meals in Apple Health. Without it, the switch reads the real ones.
+        let days = UserDefaults.standard.integer(forKey: "nutrition")
+        if days > 0 { defaults.set(true, forKey: "showsNutrition") }
         let clock = Clock()
         // `-art none` shows the app as a Release build does: without the preview art, with the free stills.
         let media = ExerciseMedia.bundled(hasPreview: UserDefaults.standard.string(forKey: "art") != "none")
@@ -37,6 +40,7 @@ enum DebugLaunch {
                            health: HealthWriter(), keys: .app, coachSetup: .standard,
                            bodyMass: { weight.map { BodyMass(kg: $0, day: today.adding(-3)) } },
                            weighIns: { weight.map { [BodyMass(kg: $0, day: today.adding(-3))] } ?? [] },
+                           meals: days > 0 ? { _, today in (0..<days).map(Seed.meals(today)) } : nil,
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
         // "+1" or "~2": a leading minus would read as another argument.
         if let days = UserDefaults.standard.string(forKey: "day").flatMap({ Int($0.replacingOccurrences(of: "~", with: "-")) }) { app.selectedDay = today.adding(days) }
@@ -238,6 +242,14 @@ struct Seed {
     static let upper = ["incline-treadmill-walk", "kneeling-cable-row", "incline-db-press", "one-arm-kettlebell-row", "pull-up", "high-plank"]
     static let lower = ExerciseList(groups: [["front-squat"], ["romanian-deadlift"], ["bulgarian-split-squat"], ["glute-bridge", "standing-calf-raise"]])
     static let walk = ["incline-treadmill-walk"]
+
+    /// What was eaten that many days before today, which is not over yet.
+    static func meals(_ today: DayKey) -> (Int) -> NutritionDay {
+        { back in
+            let share = back == 0 ? 0.45 : 1 + Double((back * 37) % 11 - 5) / 50
+            return NutritionDay(day: today.adding(-back), kcal: 2480 * share, protein: 164 * share, carbs: 268 * share, fat: 79 * share)
+        }
+    }
 
     func fill() {
         let created = today.adding(-400).date()

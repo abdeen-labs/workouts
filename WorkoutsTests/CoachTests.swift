@@ -339,6 +339,16 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(text(mass, kg).contains("Body weight: 78.2 kg, weighed on 2026-12-16."))
     }
 
+    @Test func whatWasEatenIsOnlyThereWhenGiven() {
+        let today = day("2026-12-19"), log = DayLog(firstDay: day("2026-11-01"), today: today)
+        func text(_ nutrition: Nutrition) -> String {
+            CoachSummary.text(history: History(), catalog: catalog, log: log, plans: [:], units: lb, nutrition: nutrition)
+        }
+        #expect(!text(Nutrition()).localizedCaseInsensitiveContains("nutrition"))
+        let eaten = text(Nutrition([NutritionDay(day: day("2026-12-18"), kcal: 2429.6, protein: 161, fat: 77), NutritionDay(day: today, kcal: 900)], today: today))
+        #expect(eaten.contains("average a day: 2430 cal, 161 g protein, 77 g fat\n2026-12-19 Sat: 900 cal\n2026-12-18 Fri: 2430 cal, 161 g protein, 77 g fat"))
+    }
+
     @Test func namesWhatIsPlanned() {
         #expect(text(History(), plans: [day("2026-12-20"): ["rest day"], day("2026-12-18"): ["Old"]]).contains("2026-12-20 Sun: rest day"))
     }
@@ -398,6 +408,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
     private let name = "tests.\(UUID().uuidString)"
     private let world = World(at("2026-12-19", 18))
     private var mass: BodyMass?
+    private var meals = Nutrition()
     private lazy var defaults = UserDefaults(suiteName: name)!
     private lazy var settings = Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name))
 
@@ -405,7 +416,8 @@ private final class FakeService: CoachService, @unchecked Sendable {
 
     /// The second call is what a relaunch finds.
     private func coach() -> Coach {
-        Coach(service: service, keys: keys, defaults: defaults, library: world.library, settings: settings, bodyMass: { [unowned self] in mass })
+        Coach(service: service, keys: keys, defaults: defaults, library: world.library, settings: settings, bodyMass: { [unowned self] in mass },
+              meals: { [unowned self] in meals })
     }
 
     private func ready() async throws -> Coach {
@@ -924,6 +936,24 @@ private final class FakeService: CoachService, @unchecked Sendable {
         coach.ask("And now?", in: chat)
         await settle(coach)
         #expect(service.summaries.last?.contains("Body weight") == false)
+    }
+
+    @Test func nutritionIsSentOnlyWhenTurnedOn() async throws {
+        train()
+        meals = Nutrition([NutritionDay(day: world.library.today, kcal: 2000)], today: world.library.today)
+        // Showing it in the app does not share it.
+        settings.showsNutrition = true
+        let coach = try await ready()
+        #expect(!settings.sendsNutrition)
+        await coach.refresh()
+        let chat = try #require(coach.startChat("Do I eat enough?"))
+        await settle(coach)
+        #expect(service.summaries.count == 2 && !service.summaries.contains { $0.contains("NUTRITION") })
+        settings.sendsNutrition = true
+        coach.ask("And now?", in: chat)
+        await settle(coach)
+        #expect(service.summaries.last?.contains("average a day: 2000 cal") == true)
+        #expect(Settings(defaults: defaults, today: world.library.today, folder: .temporaryDirectory.appending(path: name)).sendsNutrition)
     }
 
     @Test func pullUpsGiveTheBodyWeightAwayOnlyWhenItIsSent() async throws {

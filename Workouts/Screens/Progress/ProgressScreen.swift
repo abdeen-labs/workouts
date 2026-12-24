@@ -5,7 +5,7 @@
 import SwiftUI
 
 struct ProgressScreen: View {
-    private enum Page: Hashable { case exercise(String), muscles }
+    private enum Page: Hashable { case exercise(String), muscles, nutrition }
 
     @Environment(AppModel.self) private var app
     @State private var path: [Page] = []
@@ -19,11 +19,12 @@ struct ProgressScreen: View {
                     switch page {
                     case .exercise(let id): ExerciseHistoryView(exerciseID: id).swipeBack()
                     case .muscles: MuscleSetsView().swipeBack()
+                    case .nutrition: NutritionView().swipeBack()
                     }
                 }
         }
         #if DEBUG
-        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id == "muscles" ? .muscles : .exercise(id)] } }
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id == "muscles" ? .muscles : id == "nutrition" ? .nutrition : .exercise(id)] } }
         #endif
     }
 
@@ -42,6 +43,9 @@ struct ProgressScreen: View {
                 .padding(.top, 6)
                 if !history.sessions.isEmpty {
                     NavigationLink(value: Page.muscles) { muscles(history) }.buttonStyle(.quiet).padding(.top, 22)
+                }
+                if let average = app.nutrition.average {
+                    NavigationLink(value: Page.nutrition) { nutrition(average) }.buttonStyle(.quiet).padding(.top, history.sessions.isEmpty ? 22 : 0)
                 }
                 SectionLabel(app.today.date().formatted(.dateTime.month(.wide))).padding(.top, 24).padding(.bottom, 4)
                 MonthGrid(today: app.today, log: app.library.dayLog).padding(.top, 10)
@@ -76,6 +80,17 @@ struct ProgressScreen: View {
             .frame(minHeight: 52)
             .hairline()
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func nutrition(_ average: NutritionDay) -> some View {
+        HStack(spacing: 12) {
+            Text("Nutrition").type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
+            RowValue(value: Format.daily(average))
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 52)
+        .hairline()
         .accessibilityElement(children: .combine)
     }
 

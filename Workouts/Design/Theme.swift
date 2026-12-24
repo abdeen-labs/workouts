@@ -212,6 +212,7 @@ struct PlainSwitch: ToggleStyle {
                     }
             }
             .frame(minHeight: Metric.touch)
+            .contentShape(.rect)
         }
         .buttonStyle(.quiet)
         .animation(.snappy(duration: 0.2), value: configuration.isOn)

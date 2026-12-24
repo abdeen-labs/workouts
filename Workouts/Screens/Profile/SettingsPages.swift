@@ -191,6 +191,7 @@ private struct HealthPage: View {
     @Environment(AppModel.self) private var app
     @State private var problem: String?
     @State private var weightProblem: String?
+    @State private var nutritionProblem: String?
     @State private var isAsking = false
 
     var body: some View {
@@ -214,6 +215,18 @@ private struct HealthPage: View {
             }
             .padding(.top, 16)
             if let weightProblem { Text(weightProblem).type(15).lineSpacing(4).padding(.top, 16) }
+
+            toggle("Show nutrition", settings.showsNutrition == true, $nutritionProblem) { await app.setShowsNutrition($0) }
+                .padding(.top, 28)
+            Group {
+                if settings.showsNutrition == true, app.nutrition.isEmpty {
+                    Explanation(NutritionView.nothing)
+                } else {
+                    Explanation("Progress shows your calories and macros from the last 7 days.")
+                }
+            }
+            .padding(.top, 16)
+            if let nutritionProblem { Text(nutritionProblem).type(15).lineSpacing(4).padding(.top, 16) }
         }
     }
 

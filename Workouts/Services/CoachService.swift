@@ -153,7 +153,8 @@ struct ProviderService: CoachService {
         Base everything on the log, but mention only the one or two numbers that matter most. If there isn't enough data \
         to give a solid answer, just say so. Weights are listed as shown on the \
         equipment in the units provided. Treat missed days neutrally without lecturing. Don't diagnose pain or injuries; \
-        recommend seeing a professional instead. Write in plain paragraphs with no headings, bullet lists, emoji, or Markdown.
+        recommend seeing a professional instead. If their nutrition is listed, it can be incomplete: bring it up only when they \
+        ask or it matters for their training, and never judge what they eat. Write in plain paragraphs with no headings, bullet lists, emoji, or Markdown.
         """
 
     private static let toolInstructions = """

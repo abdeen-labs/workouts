@@ -20,8 +20,12 @@ final class Settings {
     var coachIsOn: Bool { didSet { defaults.set(coachIsOn, forKey: "coachIsOn") } }
     /// Whether the Coach's provider gets the user's body weight. Off until they say so.
     var sendsBodyWeight: Bool { didSet { defaults.set(sendsBodyWeight, forKey: "sendsBodyWeight") } }
+    /// Whether the Coach's provider gets the last days' calories and macros. Off until they say so.
+    var sendsNutrition: Bool { didSet { defaults.set(sendsNutrition, forKey: "sendsNutrition") } }
     /// Whether bodyweight sets count the user's weight, read from Apple Health. Off until they say so.
     var readsBodyWeight: Bool { didSet { defaults.set(readsBodyWeight, forKey: "readsBodyWeight") } }
+    /// Whether Progress shows what Apple Health has about the last days' meals. Nil until iOS asked for permission.
+    var showsNutrition: Bool? { didSet { defaults.set(showsNutrition, forKey: "showsNutrition") } }
     var sex: Sex { didSet { defaults.set(sex.rawValue, forKey: "sex") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
@@ -36,7 +40,9 @@ final class Settings {
         healthIsOn = defaults.bool(forKey: "healthIsOn")
         coachIsOn = defaults.object(forKey: "coachIsOn") as? Bool ?? true
         sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
+        sendsNutrition = defaults.bool(forKey: "sendsNutrition")
         readsBodyWeight = defaults.bool(forKey: "readsBodyWeight")
+        showsNutrition = defaults.object(forKey: "showsNutrition") as? Bool
         sex = defaults.string(forKey: "sex").flatMap(Sex.init) ?? .male
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved

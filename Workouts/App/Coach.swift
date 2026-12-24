@@ -50,12 +50,13 @@ final class Coach {
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let bodyMass: () async -> BodyMass?
+    @ObservationIgnored private let meals: () async -> Nutrition
     /// What takes more than the log: opening a workout, and a corrected set that Apple Health has too. From `AppModel`.
     @ObservationIgnored var start: (PlanItem) -> Bool = { _ in false }
     @ObservationIgnored var correct: (CoachChange.Correction) -> Void = { _ in }
 
     init(service: any CoachService, keys: KeyStore, setup: UserDefaults? = nil, defaults: UserDefaults, library: Library, settings: Settings,
-         bodyMass: @escaping () async -> BodyMass? = { nil }) {
+         bodyMass: @escaping () async -> BodyMass? = { nil }, meals: @escaping () async -> Nutrition = { Nutrition() }) {
         self.service = service
         self.keys = keys
         let setup = setup ?? defaults
@@ -64,6 +65,7 @@ final class Coach {
         self.library = library
         self.settings = settings
         self.bodyMass = bodyMass
+        self.meals = meals
         let chosen = setup.string(forKey: "coachProvider").flatMap(CoachProvider.init)
         // Before there could be several keys, the chosen provider was the one with a key.
         let known = setup.stringArray(forKey: "coachKeys")?.compactMap(CoachProvider.init) ?? [chosen].compactMap { $0 }
@@ -149,15 +151,18 @@ final class Coach {
     /// What would be sent now. Nil unless the user turned it on and Apple Health has one.
     func bodyWeight() async -> BodyMass? { settings.sendsBodyWeight ? await bodyMass() : nil }
 
+    /// The same for what they ate. Empty unless the user turned it on.
+    func nutrition() async -> Nutrition { settings.sendsNutrition ? await meals() : Nutrition() }
+
     /// The weight lifted in pull-ups would give the body weight away.
     private var history: History {
         settings.sendsBodyWeight ? library.history : History(library.history.sessions.map { $0.weighed(BodyWeights()) })
     }
 
     private func summary(planned: Int = 7) async -> String {
-        let mass = await bodyWeight()
+        let mass = await bodyWeight(), nutrition = await nutrition()
         return CoachSummary.text(history: history, catalog: library.catalog, log: library.dayLog, plans: library.openPlanNames,
-                                 units: settings.units, bodyMass: mass, planned: planned)
+                                 units: settings.units, bodyMass: mass, nutrition: nutrition, planned: planned)
     }
 
     /// For a chat, which can change what is saved and planned.

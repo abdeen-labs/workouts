@@ -5,14 +5,14 @@
 import Foundation
 
 /// What the Coach sends to the provider: the last four weeks worked out on the phone, as short lines of text.
-/// No name, no photo, and nothing older than the window apart from each exercise's best. The body weight is in it only
-/// when the user has turned that on.
+/// No name, no photo, and nothing older than the window apart from each exercise's best. The body weight and
+/// the nutrition are in it only when the user has turned that on.
 enum CoachSummary {
     static let days = 28
 
     /// - Parameter planned: How many of the days with a plan are listed.
     static func text(history: History, catalog: Catalog, log: DayLog, plans: [DayKey: [String]], units: UnitPreference,
-                     bodyMass: BodyMass? = nil, planned: Int = 7) -> String {
+                     bodyMass: BodyMass? = nil, nutrition: Nutrition = Nutrition(), planned: Int = 7) -> String {
         let today = log.today
         let first = today.adding(1 - days)
         let recent = history.sessions.filter { $0.day >= first && $0.day <= today }
@@ -53,6 +53,11 @@ enum CoachSummary {
             lines += trained.map { muscle in "\(muscle.name): \(muscles.map { Format.plain($0[muscle] ?? 0) }.joined(separator: ", "))" }
         }
 
+        if let average = nutrition.average {
+            lines += ["", "NUTRITION (as logged in Apple Health, newest first, today is not over)", "average a day: \(eaten(average))"]
+            lines += nutrition.days.map { "\($0.day) \(weekday($0.day)): \(eaten($0))" }
+        }
+
         lines += ["", "WORKOUTS (newest first)"]
         lines += recent.reversed().map { session in
             "\(session.day) \(weekday(session.day)): \(session.name), \(Int((session.duration / 60).rounded())) min, \(session.setCount) sets"
@@ -77,6 +82,12 @@ enum CoachSummary {
             lines += ["", "PLANNED"] + coming.prefix(planned).map { "\($0.key) \(weekday($0.key)): \($0.value.joined(separator: ", "))" }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// "2430 cal, 161 g protein, 263 g carbs, 77 g fat", as far as it was logged.
+    private static func eaten(_ day: NutritionDay) -> String {
+        [(day.kcal, "cal"), (day.protein, "g protein"), (day.carbs, "g carbs"), (day.fat, "g fat")]
+            .compactMap { value, unit in value.map { "\(Int($0.rounded())) \(unit)" } }.joined(separator: ", ")
     }
 
     static func weekday(_ day: DayKey) -> String {

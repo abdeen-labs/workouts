@@ -44,7 +44,7 @@ struct WorkoutsApp: App {
         .onChange(of: phase) {
             guard phase == .active, let app else { return }
             app.refreshDay()
-            Task { await app.syncBodyWeight() }
+            Task { await app.syncHealth() }
         }
     }
 

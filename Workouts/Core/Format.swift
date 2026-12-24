@@ -32,6 +32,22 @@ enum Format {
     /// "14,850": whole pounds or kilograms.
     static func volume(_ kg: Double, _ unit: WeightUnit) -> String { Int(unit.fromKg(kg).rounded()).formatted() }
 
+    /// "158 g", never broken over two lines.
+    static func grams(_ grams: Double) -> String { String(localized: "\(grouped(grams))\u{A0}g") }
+
+    /// "158 g protein · 240 g carbs · 71 g fat", as far as it was logged.
+    static func macros(_ day: NutritionDay) -> String { macroList(day).joined(separator: " · ") }
+
+    /// "2,472 cal a day", or the first of the macros when nobody counted calories.
+    static func daily(_ average: NutritionDay) -> String {
+        String(localized: "\(average.kcal.map { String(localized: "\(grouped($0)) cal") } ?? macroList(average).first ?? "") a day")
+    }
+
+    private static func macroList(_ day: NutritionDay) -> [String] {
+        [day.protein.map { String(localized: "\(grams($0))\u{A0}protein") }, day.carbs.map { String(localized: "\(grams($0))\u{A0}carbs") },
+         day.fat.map { String(localized: "\(grams($0))\u{A0}fat") }].compactMap { $0 }
+    }
+
     static func exercises(_ count: Int) -> String { String(localized: "\(count) exercises") }
 
     static func minutes(_ seconds: TimeInterval) -> String { String(localized: "\(Int((seconds / 60).rounded())) min") }

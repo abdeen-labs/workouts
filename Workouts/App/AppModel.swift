@@ -20,6 +20,7 @@ final class AppModel {
     @ObservationIgnored private let presence: WorkoutPresence?
     @ObservationIgnored let health: HealthWriter?
     @ObservationIgnored private let weighIns: () async -> [BodyMass]
+    @ObservationIgnored private let recentMeals: () async -> Nutrition
 
     var tab = AppTab.today
     /// The keyboard is up on a tab, so the tab bar makes room for it.
@@ -32,6 +33,8 @@ final class AppModel {
     private(set) var engine: SessionEngine?
     /// The workout that just ended, until its summary is closed.
     private(set) var ending: SessionEngine.Ending?
+    /// Empty when it is turned off or Apple Health has nothing from the last days.
+    private(set) var nutrition = Nutrition()
     /// "Saved to Apple Health · Strength Training", once it is true.
     var healthNote: String?
     /// The summary's switch. The changes are already in the workout, so off puts the old list back.
@@ -47,19 +50,25 @@ final class AppModel {
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
          presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
          keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil,
-         weighIns: (() async -> [BodyMass])? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
+         weighIns: (() async -> [BodyMass])? = nil, meals: ((DayKey, DayKey) async -> [NutritionDay])? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
         self.presence = presence
         self.health = health
         self.weighIns = weighIns ?? { await health?.bodyMasses() ?? [] }
+        let meals = meals ?? { await health?.nutrition(from: $0, to: $1) ?? [] }
+        let recentMeals = { () async -> Nutrition in
+            let day = DayKey(now())
+            return Nutrition(await meals(day.adding(1 - Nutrition.span), day), today: day)
+        }
+        self.recentMeals = recentMeals
         let today = DayKey(now())
         self.today = today
         settings = Settings(defaults: defaults, today: today, folder: folder)
         library = Library(context: container.mainContext, catalog: catalog, firstUse: settings.firstUse, now: now)
         self.coach = Coach(service: coach, keys: keys, setup: coachSetup, defaults: defaults, library: library, settings: settings,
-                           bodyMass: bodyMass ?? { await health?.bodyMass() })
+                           bodyMass: bodyMass ?? { await health?.bodyMass() }, meals: recentMeals)
         self.coach.start = { [weak self] plan in
             guard let self, engine == nil, ending == nil else { return false }
             start(plan)
@@ -174,6 +183,9 @@ final class AppModel {
         guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health isn't available on this device.") }
         do {
             settings.healthIsOn = try await health.requestAccess()
+            // The same sheet asked for it. It stays off for someone who turned it off.
+            if settings.showsNutrition == nil { settings.showsNutrition = true }
+            await syncNutrition()
         } catch { return String(localized: "Couldn't connect to Apple Health.") }
         return settings.healthIsOn ? nil : String(localized: "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again.")
     }
@@ -189,15 +201,44 @@ final class AppModel {
         return nil
     }
 
-    /// Call when the app comes forward: a new weight may have come in.
+    /// Turning it on is when iOS asks for permission to read it. Returns what to tell the user.
+    func setShowsNutrition(_ isOn: Bool) async -> String? {
+        if isOn {
+            guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health isn't available on this device.") }
+            do { try await health.requestNutrition() } catch { return String(localized: "Couldn't connect to Apple Health.") }
+        }
+        settings.showsNutrition = isOn
+        await syncNutrition()
+        return nil
+    }
+
+    /// Call when the app comes forward: a weight or a meal may have come in.
+    func syncHealth() async {
+        await syncBodyWeight()
+        await syncNutrition()
+    }
+
     func syncBodyWeight() async {
         library.bodyWeights = settings.readsBodyWeight ? BodyWeights(await weighIns()) : BodyWeights()
+    }
+
+    func syncNutrition() async {
+        guard settings.showsNutrition == true else { return nutrition = Nutrition() }
+        let found = await recentMeals()
+        // It may have been turned off while Health was looking.
+        nutrition = settings.showsNutrition == true ? found : Nutrition()
     }
 
     /// Turning it on is when iOS asks for permission to read it.
     func setSendsBodyWeight(_ isOn: Bool) async {
         if isOn { try? await health?.requestBodyMass() }
         settings.sendsBodyWeight = isOn
+    }
+
+    /// The same for the calories and macros.
+    func setSendsNutrition(_ isOn: Bool) async {
+        if isOn { try? await health?.requestNutrition() }
+        settings.sendsNutrition = isOn
     }
 
     private func saveToHealth(_ session: LoggedSession) {

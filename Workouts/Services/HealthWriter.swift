@@ -5,7 +5,7 @@
 import Foundation
 import HealthKit
 
-/// Writes finished workouts to Apple Health and reads body weight, nothing else.
+/// Writes finished workouts to Apple Health and reads body weight and nutrition, nothing else.
 final class HealthWriter: Sendable {
     private let store = HKHealthStore()
 
@@ -17,17 +17,25 @@ final class HealthWriter: Sendable {
         .cycling: HKQuantityType(.distanceCycling),
         .rowing: HKQuantityType(.distanceRowing),
     ]
+    private static let eaten: [(type: HKQuantityType, unit: HKUnit, value: WritableKeyPath<NutritionDay, Double?> & Sendable)] = [
+        (HKQuantityType(.dietaryEnergyConsumed), .kilocalorie(), \.kcal), (HKQuantityType(.dietaryProtein), .gram(), \.protein),
+        (HKQuantityType(.dietaryCarbohydrates), .gram(), \.carbs), (HKQuantityType(.dietaryFatTotal), .gram(), \.fat),
+    ]
     private static var written: Set<HKSampleType> { Set([HKObjectType.workoutType(), energy] + Array(distances.values)) }
 
     /// Asks with Apple's own sheet. False when the user did not allow workouts to be saved.
     func requestAccess() async throws -> Bool {
-        try await store.requestAuthorization(toShare: Self.written, read: [HKQuantityType(.bodyMass)])
+        try await store.requestAuthorization(toShare: Self.written, read: Set([HKQuantityType(.bodyMass)] + Self.eaten.map(\.type)))
         return canWrite
     }
 
     /// For the Coach. Health never says whether reading was allowed: without it, there is simply no weight.
     func requestBodyMass() async throws {
         try await store.requestAuthorization(toShare: [], read: [HKQuantityType(.bodyMass)])
+    }
+
+    func requestNutrition() async throws {
+        try await store.requestAuthorization(toShare: [], read: Set(Self.eaten.map(\.type)))
     }
 
     var canWrite: Bool { store.authorizationStatus(for: .workoutType()) == .sharingAuthorized }
@@ -45,6 +53,24 @@ final class HealthWriter: Sendable {
         let all = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))], sortDescriptors: [SortDescriptor(\.endDate)])
         let samples = (try? await all.result(for: store)) ?? []
         return samples.map { BodyMass(kg: $0.quantity.doubleValue(for: .gramUnit(with: .kilo)), day: DayKey($0.endDate)) }
+    }
+
+    /// What was eaten on each day from the first to the last. Empty when reading was not allowed. Health adds up a day itself,
+    /// because two apps can have logged the same meal.
+    func nutrition(from first: DayKey, to last: DayKey) async -> [NutritionDay] {
+        let calendar = Calendar.current, start = calendar.startOfDay(for: first.date()), end = calendar.startOfDay(for: last.adding(1).date())
+        var days: [DayKey: NutritionDay] = [:]
+        for (type, unit, value) in Self.eaten {
+            let query = HKStatisticsCollectionQueryDescriptor(
+                predicate: .quantitySample(type: type, predicate: HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)),
+                options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
+            for statistics in (try? await query.result(for: store))?.statistics() ?? [] {
+                guard let sum = statistics.sumQuantity()?.doubleValue(for: unit) else { continue }
+                let day = DayKey(statistics.startDate)
+                days[day, default: NutritionDay(day: day)][keyPath: value] = sum
+            }
+        }
+        return Array(days.values)
     }
 
     func save(_ session: LoggedSession, catalog: Catalog) async throws -> HealthPlan.Activity {

@@ -30,6 +30,7 @@ struct CoachPage: View {
     @State private var isAsking = false
     @State private var weight: BodyMass?
     @State private var hasLooked = false
+    @State private var nutrition: Nutrition?
 
     var body: some View {
         let coach = app.coach, isOn = app.settings.coachIsOn
@@ -40,7 +41,10 @@ struct CoachPage: View {
                     row(String(localized: "Model"), coach.choice?.model.name ?? String(localized: "Choose"), .model)
                 }
                 row(String(localized: "API keys"), coach.providers.isEmpty ? String(localized: "Add") : coach.providers.map(\.name).formatted(.list(type: .and, width: .narrow)), .provider)
-                if !coach.providers.isEmpty { bodyWeight }
+                if !coach.providers.isEmpty {
+                    bodyWeight
+                    meals.padding(.top, 28)
+                }
             } else if !coach.providers.isEmpty || !coach.chats.isEmpty {
                 Explanation("Your API keys and chats are kept.").padding(.top, 16)
             }
@@ -49,18 +53,12 @@ struct CoachPage: View {
             weight = await coach.bodyWeight()
             hasLooked = true
         }
+        .task(id: app.settings.sendsNutrition) { nutrition = await coach.nutrition() }
     }
 
     @ViewBuilder private var bodyWeight: some View {
         let sends = app.settings.sendsBodyWeight
-        toggle("Send body weight", Binding { sends } set: { isOn in
-            guard !isAsking else { return }
-            isAsking = true
-            Task {
-                await app.setSendsBodyWeight(isOn)
-                isAsking = false
-            }
-        })
+        toggle("Send body weight", sending(sends, app.setSendsBodyWeight))
         Group {
             if !sends {
                 Explanation("Reads your body weight from Apple Health and includes it with your training log.")
@@ -71,6 +69,31 @@ struct CoachPage: View {
             }
         }
         .padding(.top, 16)
+    }
+
+    private var meals: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            toggle("Send nutrition", sending(app.settings.sendsNutrition, app.setSendsNutrition))
+            if !app.settings.sendsNutrition {
+                Explanation("Reads your last 7 days of calories and macros from Apple Health and includes them with your training log.")
+            } else if let average = nutrition?.average {
+                Explanation("\(Format.daily(average)) in Apple Health, over the last 7 days.")
+            } else if nutrition != nil {
+                Explanation(NutritionView.nothing)
+            }
+        }
+    }
+
+    /// Turning one on asks iOS for permission, so a second tap waits for the answer.
+    private func sending(_ isOn: Bool, _ change: @escaping (Bool) async -> Void) -> Binding<Bool> {
+        Binding { isOn } set: { isOn in
+            guard !isAsking else { return }
+            isAsking = true
+            Task {
+                await change(isOn)
+                isAsking = false
+            }
+        }
     }
 
     private func toggle(_ title: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {

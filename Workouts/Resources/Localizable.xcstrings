@@ -27,7 +27,16 @@
         }
       }
     },
+    "%@ a day" : {
+
+    },
     "%@ API key" : {
+
+    },
+    "%@ cal" : {
+
+    },
+    "%@ carbs" : {
 
     },
     "%@ declined to answer." : {
@@ -39,7 +48,19 @@
     "%@ each" : {
 
     },
+    "%@ fat" : {
+
+    },
+    "%@ g" : {
+
+    },
+    "%@ in Apple Health, over the last 7 days." : {
+
+    },
     "%@ lifted" : {
+
+    },
+    "%@ protein" : {
 
     },
     "%@ Pull down to try again." : {
@@ -523,10 +544,16 @@
     "Box" : {
 
     },
+    "calories" : {
+
+    },
     "Calves" : {
 
     },
     "Cancel" : {
+
+    },
+    "carbs" : {
 
     },
     "Cardio" : {
@@ -614,6 +641,9 @@
 
     },
     "Cycling" : {
+
+    },
+    "Daily average" : {
 
     },
     "day streak" : {
@@ -777,6 +807,9 @@
     "Farthest per session" : {
 
     },
+    "fat" : {
+
+    },
     "Female" : {
 
     },
@@ -887,6 +920,9 @@
 
     },
     "km/h" : {
+
+    },
+    "Last 7 days" : {
 
     },
     "Last done %@" : {
@@ -1100,6 +1136,9 @@
     "Not in the app" : {
 
     },
+    "Nothing from the last 7 days found in Apple Health. Log meals with an app that saves them there, or allow Workouts to read nutrition in the Health app under Profile > Apps." : {
+
+    },
     "Nothing highlighted" : {
 
     },
@@ -1107,6 +1146,9 @@
 
     },
     "Nothing planned" : {
+
+    },
+    "Nutrition" : {
 
     },
     "Obliques" : {
@@ -1189,6 +1231,12 @@
     "Progress" : {
 
     },
+    "Progress shows your calories and macros from the last 7 days." : {
+
+    },
+    "protein" : {
+
+    },
     "Pull down to generate your weekly review." : {
 
     },
@@ -1205,6 +1253,9 @@
 
     },
     "Reads your body weight from Apple Health and includes it with your training log." : {
+
+    },
+    "Reads your last 7 days of calories and macros from Apple Health and includes them with your training log." : {
 
     },
     "Rear delts" : {
@@ -1359,6 +1410,9 @@
     "Send body weight" : {
 
     },
+    "Send nutrition" : {
+
+    },
     "Serratus" : {
 
     },
@@ -1416,6 +1470,9 @@
 
     },
     "Shoulders" : {
+
+    },
+    "Show nutrition" : {
 
     },
     "Shows exercise instructions and alternatives" : {
@@ -1527,6 +1584,9 @@
 
     },
     "Today" : {
+
+    },
+    "Today isn't counted yet." : {
 
     },
     "Today, %@" : {

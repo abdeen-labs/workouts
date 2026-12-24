@@ -257,9 +257,10 @@ enum Store {
 
     /// The user's log, in a file of its own: Application Support/Workouts.store. Version 1.4 kept its workouts in
     /// SwiftData's `default.store`, with other models under the same names. Opening that file fails or empties it, so it
-    /// is left alone.
+    /// is left alone. Without `groupContainer` SwiftData would put it where the widgets read, because the app has a group.
     static func configuration(inMemory: Bool = false) -> ModelConfiguration {
-        ModelConfiguration(inMemory ? nil : "Workouts", schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+        ModelConfiguration(inMemory ? nil : "Workouts", schema: schema, isStoredInMemoryOnly: inMemory, groupContainer: .none,
+                           cloudKitDatabase: .none)
     }
 
     static func container(inMemory: Bool = false) throws -> ModelContainer {

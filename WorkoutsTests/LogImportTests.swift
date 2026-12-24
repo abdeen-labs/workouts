@@ -80,7 +80,7 @@ import Testing
         #expect(parts.hour == hour && parts.minute == minute)
     }
 
-    @Test(arguments: [("1h 23m", 4980.0), ("45m", 2700), ("01:23:45", 5025), ("3600", 3600), ("", 0), ("nope", 0)])
+    @Test(arguments: [("1h 23m", 4980.0), ("45m", 2700), ("01:23:45", 5025), ("3600", 3600), ("", 0), ("nope", 0), ("1e300", 0), ("inf", 0), ("-60", 0), ("99999999999999999999h", 0)])
     func durations(text: String, seconds: Double) { #expect(CSV.duration(text) == seconds) }
 
     @Test func otherShapesOfTheSameTable() throws {
@@ -101,6 +101,30 @@ import Testing
         #expect(throws: ForeignLog.ReadError.empty) { try ForeignLog(csv: "Date,Exercise Name,Weight,Reps\nnever,Squat,1,2") }
         let log = try ForeignLog(csv: "Date,Exercise Name,Weight,Reps\n2025-03-01 09:30:00,Squat,1e10,five\n2025-03-01 09:30:00,Squat,60,5\n2025-03-01 09:30:00,Squat,60,-5")
         #expect(log.sessions[0].entries[0].sets.count == 1)
+    }
+
+    /// Numbers like these would crash the app wherever they are counted.
+    @Test func whatNobodyCouldLogStaysOut() throws {
+        world.log(world.workout(["bench-press"]), on: "2026-12-17", [[weighted(60, 10), weighted(60, 9)]])
+        let good = world.library.export(), other = World(world.now)
+        func add(_ change: (inout ExportFile.SessionEntry) -> Void) {
+            var file = good
+            change(&file.sessions[0])
+            other.library.add(file)
+        }
+        add { $0.day = DayKey(year: 99_999_999, month: 1, day: 1) }
+        add { $0.day = DayKey(year: 2026, month: 13, day: 45) }
+        add { $0.exercises[0].implements = .max }
+        add { $0.exercises[0].type = "nonsense" }
+        add { $0.exercises[0].sets = [.init(SetRow(values: weighted(1e300, 10))), .init(SetRow(values: weighted(60, .max))), .init(SetRow(values: weighted(60, -5)))] }
+        #expect(other.library.history.sessions.isEmpty)
+        // One bad set does not take the others with it.
+        add {
+            $0.end = .distantFuture
+            $0.exercises[0].sets.append(.init(SetRow(values: weighted(.infinity, 1))))
+        }
+        let session = try #require(other.library.history.sessions.first)
+        #expect(session.setCount == 2 && session.duration == 0)
     }
 
     @Test func theSameFileTwiceChangesNothing() throws {

@@ -14,7 +14,7 @@ enum DayStatus: Sendable, Equatable {
 }
 
 /// What is known about each day, and the rules that follow from it.
-struct DayLog: Sendable {
+struct DayLog: Codable, Equatable, Sendable {
     var restDays: Set<DayKey> = []
     var plannedDays: Set<DayKey> = []
     /// Days on which a workout that was ended, with at least one set entered, was started.

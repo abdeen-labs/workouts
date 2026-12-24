@@ -32,6 +32,7 @@ extension Library {
 
     /// The sessions of a file that are not in the log yet. One that started in the same minute is the same one.
     func new(in file: ExportFile) -> [ExportFile.SessionEntry] {
+        let file = file.checked
         let ids = Set(history.sessions.map(\.id)), starts = Set(history.sessions.map { Self.minute($0.start) })
         return file.sessions.filter { !ids.contains($0.id) && !starts.contains(Self.minute($0.start)) }
     }
@@ -40,6 +41,7 @@ extension Library {
 
     /// Adds what a file has and the library does not. Nothing that is there is changed, so the same file can be read twice.
     func add(_ file: ExportFile) {
+        let file = file.checked
         let own = Set(fetch(OwnExercise.self).map(\.id))
         for entry in file.ownExercises where !own.contains(entry.exercise.id) {
             let exercise = OwnExercise(entry.exercise, createdAt: entry.createdAt)

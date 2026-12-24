@@ -8,11 +8,13 @@ import SwiftUI
 struct DayMark: View {
     let status: DayStatus
     var scale: CGFloat = 1
+    /// White on the Lock Screen, which has no orange and would show it dim.
+    var done = Palette.accent
 
     var body: some View {
         Group {
             switch status {
-            case .done: Circle().fill(Palette.accent).frame(width: 6 * scale, height: 6 * scale)
+            case .done: Circle().fill(done).frame(width: 6 * scale, height: 6 * scale)
             case .rest: Capsule().fill(Palette.secondary).frame(width: 12 * scale, height: 2 * scale)
             case .planned, .inProgress: ring(Palette.primary)
             case .missed: ring(Palette.placeholder)

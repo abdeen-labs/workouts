@@ -32,6 +32,7 @@
         { "path": "Base.xcconfig" },
         { "path": "Local.xcconfig.example" },
         { "path": "Workouts.entitlements" },
+        { "path": "WorkoutsWidget.entitlements" },
         { "path": "Widget-Info.plist" },
       ],
     }, {
@@ -110,6 +111,7 @@
       ],
       "build-settings": {
         "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "CODE_SIGN_ENTITLEMENTS": "Config/WorkoutsWidget.entitlements",
         "INFOPLIST_FILE": "Config/Widget-Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Workouts",
         "LD_RUNPATH_SEARCH_PATHS": [

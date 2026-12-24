@@ -26,6 +26,15 @@ struct RootView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in app.refreshDay() }
         .task { await app.syncBodyWeight() }
+        .onOpenURL { url in
+            switch WidgetLink(url) {
+            case .today:
+                app.selectedDay = nil
+                app.tab = .today
+            case .progress: app.tab = .progress
+            case nil: break
+            }
+        }
     }
 
     private var tabs: some View {

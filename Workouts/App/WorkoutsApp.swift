@@ -69,13 +69,15 @@ struct WorkoutsApp: App {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return nil }
         #if DEBUG
         if let demo = try DebugLaunch.model() ?? SampleData.model() {
-            demo.answerLiveActivity()
+            demo.answerButtons()
+            WidgetWriter.follow(demo)
             return demo
         }
         #endif
         let app = AppModel(container: try Store.container(), catalog: try Catalog.bundled(), defaults: .standard, presence: WorkoutPresence(),
                            health: HealthWriter(), keys: .app, folder: .applicationSupportDirectory)
-        app.answerLiveActivity()
+        app.answerButtons()
+        WidgetWriter.follow(app)
         return app
     }
 }

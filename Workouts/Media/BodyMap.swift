@@ -57,7 +57,7 @@ struct BodyMap: View {
         crop = .whole
     }
 
-    static func crop(_ muscles: [String: Double], closeUp: Bool) -> Crop {
+    nonisolated static func crop(_ muscles: [String: Double], closeUp: Bool) -> Crop {
         func isLow(_ slug: String) -> Bool { MuscleGroup(slug: slug)?.isBelowHips == true }
         if !muscles.keys.contains(where: isLow) { return .upper }
         let primary = muscles.filter { $0.value == MuscleLight.primary }.keys

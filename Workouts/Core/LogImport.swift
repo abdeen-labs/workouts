@@ -244,8 +244,13 @@ struct CSV {
         return value.flatMap { $0.isFinite && abs($0) < 100_000 ? $0 : nil }
     }
 
-    /// "1h 12m", "45m", "1:12:30" or a number of seconds.
+    /// "1h 12m", "45m", "1:12:30" or a number of seconds. Nobody trains for more than a day.
     static func duration(_ text: String) -> TimeInterval {
+        let length = seconds(text)
+        return length > 0 && length <= 86_400 ? length : 0
+    }
+
+    private static func seconds(_ text: String) -> TimeInterval {
         if let seconds = Double(text) { return seconds }
         if text.contains(":") { return text.split(separator: ":").compactMap { Double($0) }.reduce(0) { $0 * 60 + $1 } }
         var total = 0.0, digits = ""

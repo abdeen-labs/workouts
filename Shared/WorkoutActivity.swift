@@ -39,9 +39,10 @@ struct WorkoutAttributes: ActivityAttributes {
     }
 }
 
-/// The app sets these at launch. Live Activity buttons run in the app's process, so they reach the running workout.
+/// The app sets these at launch. The buttons of its Live Activity and its widgets run in the app's process.
 @MainActor
 enum WorkoutActions {
+    static var start: ((UUID) -> Void)?
     static var log: ((UUID) -> Void)?
     static var skipRest: (() -> Void)?
 }
@@ -64,10 +65,26 @@ struct LogSetIntent: LiveActivityIntent {
 
 struct SkipRestIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Skip rest"
-    static let isDiscoverable = false
 
     @MainActor func perform() async throws -> some IntentResult {
         WorkoutActions.skipRest?()
+        return .result()
+    }
+}
+
+/// Opens the app and starts what is planned. It names the plan, so a tap on an old widget only opens the app.
+struct StartPlanIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start workout"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = .foreground
+
+    @Parameter(title: "Workout") var plan: String
+
+    init() {}
+    init(plan: UUID) { self.plan = plan.uuidString }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: plan) { WorkoutActions.start?(id) }
         return .result()
     }
 }

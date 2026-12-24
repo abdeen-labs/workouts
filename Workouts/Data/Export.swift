@@ -72,6 +72,46 @@ extension ExportFile.SetEntry {
     }
 }
 
+// MARK: Checked
+
+extension ExportFile {
+    /// Without what nobody could have logged. A file can say anything, and a number that is out of range would stop the app
+    /// each time it is counted.
+    var checked: ExportFile {
+        var file = self
+        file.firstUse = firstUse.flatMap { $0.isReal ? $0 : nil }
+        file.ownExercises = ownExercises.filter { !$0.exercise.trimmedName.isEmpty && (1...2).contains($0.exercise.implements) }
+        file.plans = plans.filter(\.day.isReal)
+        file.sessions = sessions.compactMap { session in
+            guard session.day.isReal, DayKey(session.start).isReal else { return nil }
+            var session = session
+            if !(0...604_800).contains(session.end.timeIntervalSince(session.start)) { session.end = session.start }
+            session.exercises = session.exercises.compactMap { exercise in
+                guard let kind = ExerciseKind(rawValue: exercise.type), (1...2).contains(exercise.implements) else { return nil }
+                var exercise = exercise
+                exercise.sets = exercise.sets.filter { $0.isReal && $0.row.values.counts(as: kind) }
+                return exercise.sets.isEmpty ? nil : exercise
+            }
+            return session.exercises.isEmpty ? nil : session
+        }
+        return file
+    }
+}
+
+private extension ExportFile.SetEntry {
+    var isReal: Bool {
+        let counts = [reps, seconds].compactMap { $0 }, numbers = [distance, speed, level].compactMap { $0 }
+        return counts.allSatisfy { (0..<100_000).contains($0) } && numbers.allSatisfy { (0..<100_000).contains($0) }
+            // Help is a negative weight, and a treadmill can go down.
+            && [weight, inclinePercent].compactMap { $0 }.allSatisfy { abs($0) < 100_000 }
+    }
+}
+
+private extension DayKey {
+    /// A day of the calendar, not "2026-13-45".
+    var isReal: Bool { (1970...2200).contains(year) && (1...12).contains(month) && (1...31).contains(day) && DayKey(date()) == self }
+}
+
 // MARK: From another app
 
 extension ForeignLog {

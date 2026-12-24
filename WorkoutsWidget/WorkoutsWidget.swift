@@ -9,7 +9,11 @@ import WidgetKit
 
 @main
 struct WorkoutsWidgets: WidgetBundle {
-    var body: some Widget { WorkoutLiveActivity() }
+    var body: some Widget {
+        TodayWidget()
+        WeekWidget()
+        WorkoutLiveActivity()
+    }
 }
 
 struct WorkoutLiveActivity: Widget {

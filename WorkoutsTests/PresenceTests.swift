@@ -64,7 +64,7 @@ import Testing
         let workout = app.library.saveWorkout(nil, name: "Upper", exercises: ["pull-up"])
         app.library.plan(workout, on: app.today)
         app.start(try #require(app.library.openPlans(on: app.today).first))
-        app.answerLiveActivity()
+        app.answerButtons()
         let engine = try #require(app.engine), row = engine.current.rows[0].id
         engine.enter(.reps, 5, row: row, of: engine.current)
         #expect(engine.rest.phase(at: world.now) == .running)

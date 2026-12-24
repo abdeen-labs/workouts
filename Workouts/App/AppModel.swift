@@ -78,8 +78,16 @@ final class AppModel {
         presence?.show(engine)
     }
 
-    /// Lets the Live Activity's buttons reach this model.
-    func answerLiveActivity() {
+    /// The one that is open, for shortcuts.
+    private(set) static weak var current: AppModel?
+
+    /// Lets shortcuts and the buttons of widgets and the Live Activity reach this model.
+    func answerButtons() {
+        Self.current = self
+        WorkoutActions.start = { [weak self] id in
+            guard let self, let plan = library.openPlans(on: today).first(where: { $0.id == id }) else { return }
+            begin(plan)
+        }
         WorkoutActions.log = { [weak self] row in
             guard let engine = self?.engine, let exercise = engine.exercises.first(where: { $0.rows.contains { $0.id == row } }) else { return }
             engine.logPlaceholder(row: row, of: exercise)
@@ -107,6 +115,19 @@ final class AppModel {
         guard let workout = library.workout(plan.workoutID) else { return }
         engine = SessionEngine.start(workout, plan: plan, library: library, units: settings.units)
         if let engine { follow(engine) }
+    }
+
+    /// Starts it from outside the app, where another one may be running or its summary still open.
+    func begin(_ plan: PlanItem) {
+        guard engine == nil, DayRules.canStart(plan.day, today: today), !plan.isRest else { return }
+        if ending != nil { closeSummary() }
+        start(plan)
+    }
+
+    /// The same for a workout. One that is not planned is put on today first.
+    func begin(_ workout: Workout) {
+        guard engine == nil, let plan = library.openPlans(on: today).first(where: { $0.workoutID == workout.id }) ?? library.plan(workout, on: today) else { return }
+        begin(plan)
     }
 
     func endWorkout() {

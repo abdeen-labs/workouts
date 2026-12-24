@@ -36,10 +36,12 @@ struct CoachActions {
         case .createWorkout(let name, let exercises): create(name, exercises)
         case .changeWorkout(let workout, let name, let exercises): change(workout, name: name, exercises)
         case .deleteWorkout(let name): delete(name)
+        case .createExercise(let name, let logged, let muscles, let helping, let equipment, let isPerSide):
+            create(name, logged: logged, muscles, helping, equipment, isPerSide: isPerSide)
         case .plan(let days): plan(days)
         case .startWorkout(let name): Result(begin(name))
         case .setRest(let exercise, let seconds): rest(exercise, seconds)
-        case .correctSet(let day, let exercise, let set, let numbers): correct(day, exercise, set: set, numbers)
+        case .correctSet(let day, let exercise, let set, let isWarmUp, let numbers): correct(day, exercise, set: set, isWarmUp: isWarmUp, numbers)
         }
         if let kind = result.change?.kind, kind.needsConfirmation, earlier.contains(where: { $0.state == .asking && $0.kind == kind }) {
             return Result("You asked them this already in this chat. It waits for their tap on the button.")
@@ -104,15 +106,16 @@ struct CoachActions {
         if !swaps.isEmpty { lines.append("Similar: \(swaps.map(\.name).joined(separator: ", ")).") }
         let entries = history.entries(for: exercise.id)
         guard !entries.isEmpty else { return (lines + ["They have never logged it."]).joined(separator: "\n") }
-        if let best = history.best(for: exercise.id) { lines.append("All-time best: \(Format.headline(best)).") }
+        if let best = history.best(for: exercise.id) {
+            let most = best.measure == .bestSet ? " Estimated one-rep max: \(Int(units.weight.fromKg(best.score).rounded())) \(units.weight.rawValue)." : ""
+            lines.append("All-time best: \(Format.headline(best)).\(most)")
+        }
         lines.append("Logged \(entries.count) times since \(entries[0].session.day). The latest, newest first:")
         lines += entries.suffix(15).reversed().map { "\($0.session.day): \(sets($0.exercise))" }
         return lines.joined(separator: "\n")
     }
 
-    private func sets(_ exercise: LoggedExercise) -> String {
-        exercise.sets.map { Format.set($0.values, kind: exercise.kind, units: units) }.joined(separator: "; ")
-    }
+    private func sets(_ exercise: LoggedExercise) -> String { CoachSummary.sets(exercise, units) }
 
     private func log(from: String, to: String) -> String {
         let today = library.today
@@ -163,37 +166,46 @@ struct CoachActions {
         library.workouts.contains { $0.id != workout?.id && $0.name.lowercased() == name.lowercased() }
     }
 
+    /// The exercises of a list as a model writes it, and the names there are none for.
+    private func read(_ entries: [String]) -> (list: ExerciseList, missing: [String]) {
+        var groups: [[String]] = [], missing: [String] = []
+        for entry in entries {
+            if let exercise = catalog.named(entry) { groups.append([exercise.id]); continue }
+            let names = entry.components(separatedBy: " + ")
+            missing += names.filter { catalog.named($0) == nil }
+            groups.append(names.compactMap { catalog.named($0)?.id })
+        }
+        return (ExerciseList(groups: groups), missing)
+    }
+
     private func create(_ name: String, _ names: [String]) -> Result {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), found = names.map { ($0, catalog.named($0)) }
-        let missing = found.filter { $0.1 == nil }.map(\.0)
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), (found, missing) = read(names)
         guard missing.isEmpty else { return Result("Nothing was saved. " + unknown(missing)) }
         guard !name.isEmpty, !found.isEmpty else { return Result("Nothing was saved. A workout needs a name and at least one exercise.") }
         guard !isTaken(name) else { return Result("Nothing was saved. There already is a workout called \(name): change that one, or use another name.") }
-        let list = CoachChange.List(name: name, exerciseIDs: found.compactMap { $0.1?.id })
-        let saved = library.saveWorkout(nil, name: list.name, exerciseIDs: list.exerciseIDs)
-        return Result("Saved the new workout \(name): \(CoachSummary.names(list.exerciseIDs, catalog)).", .created(saved.id, list))
+        let saved = library.saveWorkout(nil, name: name, exercises: found)
+        return Result("Saved the new workout \(name): \(CoachSummary.names(found, catalog)).", .created(saved.id, .init(name: name, exercises: found)))
     }
 
     private func change(_ workout: String, name: String, _ names: [String]) -> Result {
         guard let saved = self.workout(workout) else { return Result(noWorkout(workout)) }
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), found = names.map { ($0, catalog.named($0)) }
-        let missing = found.filter { $0.1 == nil }.map(\.0)
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), (found, missing) = read(names)
         guard missing.isEmpty else { return Result("Nothing was changed. " + unknown(missing)) }
-        let before = CoachChange.List(name: saved.name, exerciseIDs: saved.exerciseIDs)
-        let after = CoachChange.List(name: name.isEmpty ? before.name : name, exerciseIDs: found.isEmpty ? before.exerciseIDs : found.compactMap { $0.1?.id })
+        let before = CoachChange.List(name: saved.name, exercises: saved.exercises)
+        let after = CoachChange.List(name: name.isEmpty ? before.name : name, exercises: found.isEmpty ? before.exercises : found)
         guard before != after else { return Result("\(before.name) is like that already.") }
         guard before.name == after.name || !isTaken(after.name, except: saved) else {
             return Result("Nothing was changed. There already is a workout called \(after.name).")
         }
-        library.saveWorkout(saved, name: after.name, exerciseIDs: after.exerciseIDs)
-        return Result("Changed. \(after.name) is now: \(CoachSummary.names(after.exerciseIDs, catalog)). Days it is planned for follow.",
+        library.saveWorkout(saved, name: after.name, exercises: after.exercises)
+        return Result("Changed. \(after.name) is now: \(CoachSummary.names(after.exercises, catalog)). Days it is planned for follow.",
                       .changed(saved.id, before: before, after: after))
     }
 
     private func delete(_ name: String) -> Result {
         guard let saved = workout(name) else { return Result(noWorkout(name)) }
         return Result("Not deleted yet. A question with a Delete button is right above your answer, and only their tap on it deletes \(saved.name).",
-                      .deleted(saved.id, CoachChange.List(name: saved.name, exerciseIDs: saved.exerciseIDs)))
+                      .deleted(saved.id, CoachChange.List(name: saved.name, exercises: saved.exercises)))
     }
 
     // MARK: Days
@@ -248,6 +260,39 @@ struct CoachActions {
 
     // MARK: Exercises
 
+    /// The ways to log an exercise, as a model names them.
+    static let kinds: [(name: String, kind: ExerciseKind)] = [
+        ("weight and reps", .weighted), ("bodyweight and reps", .bodyweight), ("reps", .repsOnly), ("time", .hold),
+        ("time and distance", .cardio), ("weight and distance", .carry),
+    ]
+
+    private func create(_ name: String, logged: String, _ muscles: [String], _ helping: [String], _ equipment: String, isPerSide: Bool) -> Result {
+        var exercise = CustomExercise(name: name.trimmingCharacters(in: .whitespacesAndNewlines), isPerSide: isPerSide)
+        func refuse(_ reason: String) -> Result { Result("Nothing was added. " + reason) }
+        guard !exercise.name.isEmpty else { return refuse("It needs a name.") }
+        guard !library.isTaken(exerciseName: exercise.name) else { return refuse("The app already has an exercise called \(exercise.name). Use that one.") }
+        guard let kind = Self.kinds.first(where: { Self.isMeant(logged, [$0.name]) })?.kind else {
+            return refuse("“\(logged)” is not a way to log it. Use one of: \(Self.kinds.map(\.name).joined(separator: ", ")).")
+        }
+        exercise.kind = kind
+        for text in muscles + helping where Self.muscle(text) == nil {
+            return refuse("There is no muscle called “\(text)”. Use some of: \(MuscleGroup.allCases.map(\.name).joined(separator: ", ")).")
+        }
+        exercise.primary = muscles.compactMap(Self.muscle)
+        exercise.secondary = helping.compactMap(Self.muscle).filter { !exercise.primary.contains($0) }
+        if !equipment.isEmpty, !Self.isMeant(equipment, ["bodyweight", "none"]) {
+            guard let slug = CustomExercise.equipment.first(where: { Self.isMeant(equipment, [$0, Equipment.name($0)]) }) else {
+                return refuse("There is no equipment called “\(equipment)”. Use one of: \(catalog.equipment.map { Equipment.name($0) }.joined(separator: ", ")).")
+            }
+            exercise.equipment = slug
+        }
+        if kind == .weighted, exercise.equipment == "dumbbell", !isPerSide { exercise.implements = 2 }
+        let saved = library.saveExercise(exercise)
+        return Result("Added the exercise \(line(saved)). It can be used in workouts now.", .exercise(exercise))
+    }
+
+    private static func muscle(_ text: String) -> MuscleGroup? { MuscleGroup.allCases.first { isMeant(text, [$0.rawValue, $0.name]) } }
+
     private func rest(_ name: String, _ seconds: Int) -> Result {
         guard let exercise = catalog.named(name) else { return Result(unknown([name])) }
         guard RestTimer.lengths.contains(seconds) else {
@@ -259,15 +304,18 @@ struct CoachActions {
         return Result("The rest after a set of \(exercise.name) is \(seconds) seconds now.", .rest(exerciseID: exercise.id, before: before, after: seconds))
     }
 
-    private func correct(_ dayText: String, _ name: String, set: Int, _ numbers: [SetField: Double]) -> Result {
+    private func correct(_ dayText: String, _ name: String, set: Int, isWarmUp: Bool, _ numbers: [SetField: Double]) -> Result {
         guard let day = day(dayText) else { return Result(notADay(dayText)) }
         guard let exercise = catalog.named(name) else { return Result(unknown([name])) }
-        // Counted through the day, as the log lists them.
+        // Counted through the day, as the log lists them, and the warm-ups apart, as the app numbers them.
         let rows = history.sessions(on: day).flatMap { session in
-            session.exercises.filter { $0.exerciseID == exercise.id }.flatMap { logged in logged.sets.map { (session: session, logged: logged, row: $0) } }
+            session.exercises.filter { $0.exerciseID == exercise.id }.flatMap { logged in
+                logged.sets.filter { $0.isWarmUp == isWarmUp }.map { (session: session, logged: logged, row: $0) }
+            }
         }
-        guard !rows.isEmpty else { return Result("They logged no \(exercise.name) on \(day).") }
-        guard rows.indices.contains(set - 1) else { return Result("There are \(rows.count) sets of \(exercise.name) on \(day).") }
+        let kind = isWarmUp ? "warm-up set" : "set"
+        guard !rows.isEmpty else { return Result("They logged no \(kind) of \(exercise.name) on \(day).") }
+        guard rows.indices.contains(set - 1) else { return Result("There are \(rows.count) \(kind)s of \(exercise.name) on \(day).") }
         let (session, logged, row) = rows[set - 1]
         guard !numbers.isEmpty else { return Result("Say which numbers are wrong and what they should be.") }
         for (field, value) in numbers.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
@@ -285,7 +333,7 @@ struct CoachActions {
         guard wrong.after != row.values else { return Result("It is that already.") }
         guard wrong.after.counts(as: logged.kind) else { return Result("A set needs more than that. Sets cannot be deleted.") }
         let texts = [wrong.before, wrong.after].map { Format.set($0, kind: logged.kind, units: units) }
-        return Result("Not changed yet. A question with a button is right above your answer, and only their tap on it changes set \(set) from \(texts[0]) to \(texts[1]).",
+        return Result("Not changed yet. A question with a button is right above your answer, and only their tap on it changes \(kind) \(set) from \(texts[0]) to \(texts[1]).",
                       .corrected(wrong))
     }
 
@@ -295,7 +343,7 @@ struct CoachActions {
     static func canUndo(_ change: CoachChange, in library: Library) -> Bool {
         guard change.state == .done else { return false }
         func isStill(_ id: UUID, _ list: CoachChange.List) -> Bool {
-            library.workout(id).map { $0.name == list.name && $0.exerciseIDs == list.exerciseIDs } ?? false
+            library.workout(id).map { $0.name == list.name && $0.exercises == list.exercises } ?? false
         }
         switch change.kind {
         case .created(let id, let list): return isStill(id, list) && library.history.last(workoutID: id) == nil && library.active?.workoutID != id
@@ -306,6 +354,8 @@ struct CoachActions {
                     && day.before.allSatisfy { $0.workoutID == nil || library.workout($0.workoutID) != nil }
                     && library.canSetPlans(day.before.map { library.workout($0.workoutID) }, on: day.day)
             }
+        case .exercise(let exercise):
+            return library.ownExercises.contains(exercise) && !library.isLogged(exercise.id) && !library.workouts.contains { $0.exerciseIDs.contains(exercise.id) }
         case .rest(let id, _, let after): return library.restLength(for: id) == after
         case .deleted, .corrected: return false
         }
@@ -315,8 +365,9 @@ struct CoachActions {
         guard canUndo(change, in: library) else { return false }
         switch change.kind {
         case .created(let id, _): library.workout(id).map(library.delete)
-        case .changed(let id, let before, _): library.workout(id).map { _ = library.saveWorkout($0, name: before.name, exerciseIDs: before.exerciseIDs) }
+        case .changed(let id, let before, _): library.workout(id).map { _ = library.saveWorkout($0, name: before.name, exercises: before.exercises) }
         case .planned(let days): for day in days { library.setPlans(day.before.map { library.workout($0.workoutID) }, on: day.day) }
+        case .exercise(let exercise): library.deleteExercise(exercise.id)
         case .rest(let id, let before, _): library.setRestLength(before, for: id)
         case .deleted, .corrected: return false
         }

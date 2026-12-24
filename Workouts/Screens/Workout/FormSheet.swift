@@ -28,7 +28,7 @@ struct FormSheet: View {
                         }
                     }
                     .padding(.top, 16)
-                    let swaps = app.catalog.swaps(for: info, excluding: Set(engine.currentList))
+                    let swaps = app.catalog.swaps(for: info, excluding: Set(engine.currentList.ids))
                     if !swaps.isEmpty {
                         SectionLabel(String(localized: "Swap for")).padding(.top, 22).padding(.bottom, 4)
                         ForEach(swaps) { other in

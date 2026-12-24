@@ -163,7 +163,7 @@ final class Coach {
     /// For a chat, which can change what is saved and planned.
     private func summary(after changes: [CoachChange]) async -> String {
         let log = await summary(planned: 60)
-        let workouts = CoachActions.labeled(library).map { (label: $0.label, exerciseIDs: $0.workout.exerciseIDs) }
+        let workouts = CoachActions.labeled(library).map { (label: $0.label, exercises: $0.workout.exercises) }
         return log + "\n\n" + CoachSummary.chat(workouts: workouts, catalog: library.catalog, today: library.today, changes: changes)
     }
 
@@ -315,7 +315,7 @@ final class Coach {
         switch change.kind {
         case .deleted(let id, _): library.workout(id).map(library.delete)
         case .corrected(let set): correct(set)
-        case .created, .changed, .planned, .rest: return
+        case .created, .changed, .exercise, .planned, .rest: return
         }
         mark(change, .done, in: chat)
     }

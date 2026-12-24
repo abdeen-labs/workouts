@@ -38,7 +38,7 @@ final class AppModel {
     var keepsChanges = true {
         didSet {
             guard let ending, let before = ending.listBefore, let workout = library.workout(ending.logged.workoutID), keepsChanges != oldValue else { return }
-            library.saveWorkout(workout, name: workout.name, exerciseIDs: keepsChanges ? ending.listAfter : before)
+            library.saveWorkout(workout, name: workout.name, exercises: keepsChanges ? ending.listAfter : before)
         }
     }
 

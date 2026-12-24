@@ -69,7 +69,7 @@ struct WorkoutView: View {
         .haptic(on: Entry(sets: engine.enteredSetCount, target: controller.target), Entry.haptic)
         .haptic(on: engine.runningClock?.row.id) { $1 == nil ? nil : .log }
         .onChange(of: phase) { if phase != .active { controller.close() } }
-        .onChange(of: engine.session.currentExerciseID) { controller.close(); isAdjusting = false }
+        .onChange(of: engine.session.currentExerciseID) { controller.leave(); isAdjusting = false }
     }
 
     // MARK: Top
@@ -97,10 +97,14 @@ struct WorkoutView: View {
                 controller.close()
                 sheet = .list
             } label: {
-                HStack(spacing: 4) {
-                    ForEach(Array(engine.exercises.enumerated()), id: \.element.id) { index, _ in
-                        Capsule().fill(index == engine.currentIndex ? Palette.accent : index < engine.currentIndex ? Palette.primary : Palette.upcoming)
+                HStack(spacing: 0) {
+                    let index = engine.currentIndex
+                    ForEach(Array(engine.exercises.enumerated()), id: \.element.id) { i, exercise in
+                        // Those of a superset are close together.
+                        let isJoined = i > 0 && exercise.superset != nil && exercise.superset == engine.exercises[i - 1].superset
+                        Capsule().fill(i == index ? Palette.accent : i < index ? Palette.primary : Palette.upcoming)
                             .frame(height: 4)
+                            .padding(.leading, i == 0 ? 0 : isJoined ? 2 : 6)
                     }
                 }
                 .padding(.top, 16).padding(.bottom, 20)
@@ -115,7 +119,7 @@ struct WorkoutView: View {
     private var pages: some View {
         let index = engine.currentIndex
         return ZStack {
-            ForEach(max(0, index - 1)...min(engine.exercises.count - 1, index + 1), id: \.self) { i in
+            ForEach(nearby, id: \.self) { i in
                 let exercise = engine.exercises[i]
                 ExercisePage(exercise: exercise, controller: controller) {
                     controller.close()
@@ -127,6 +131,7 @@ struct WorkoutView: View {
                 .accessibilityHidden(i != index)
             }
         }
+        .animation(.snappy(duration: 0.28), value: engine.session.currentExerciseID)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .clipped()
@@ -138,20 +143,32 @@ struct WorkoutView: View {
                 drag = atEdge ? x / 4 : x
             case .ended(let x, let velocity):
                 let step = x < -width / 3 || velocity < -600 ? 1 : x > width / 3 || velocity > 600 ? -1 : 0
-                go(engine.exercises.indices.contains(index + step) ? step : 0)
-            case .cancelled: go(0)
+                go(by: step)
+            case .cancelled: go(by: 0)
             }
         })
         .accessibilityScrollAction { edge in
-            if edge == .trailing { go(index + 1 < engine.exercises.count ? 1 : 0) }
-            if edge == .leading { go(index > 0 ? -1 : 0) }
+            if edge == .trailing { go(by: 1) }
+            if edge == .leading { go(by: -1) }
         }
     }
 
-    private func go(_ step: Int) {
+    /// The pages next to this one, and all of its superset, because the turn can pass to any of them.
+    private var nearby: ClosedRange<Int> {
+        let index = engine.currentIndex, superset = engine.current.superset
+        let turns = superset == nil ? [index] : engine.exercises.indices.filter { engine.exercises[$0].superset == superset }
+        return min(max(0, index - 1), turns[0])...max(min(engine.exercises.count - 1, index + 1), turns[turns.count - 1])
+    }
+
+    private func go(by step: Int) {
+        let i = engine.currentIndex + step
+        go(to: engine.exercises.indices.contains(i) ? engine.exercises[i] : engine.current)
+    }
+
+    private func go(to exercise: SessionExercise) {
         withAnimation(.snappy(duration: 0.28)) {
             drag = 0
-            if step != 0 { engine.show(engine.exercises[engine.currentIndex + step]) }
+            engine.show(exercise)
         }
     }
 
@@ -163,9 +180,9 @@ struct WorkoutView: View {
                 RestBar(engine: engine, isAdjusting: $isAdjusting).padding(.bottom, 12)
             }
             if let next = engine.next {
-                Button { go(1) } label: {
+                Button { go(to: next) } label: {
                     HStack {
-                        Text("Next").type(15).foregroundStyle(Palette.secondary)
+                        Text(engine.partner == nil ? "Next" : "Superset").type(15).foregroundStyle(Palette.secondary)
                         Spacer(minLength: 16)
                         HStack(spacing: 6) {
                             Text(engine.info(next)?.name ?? "").type(15, .medium).lineLimit(1)

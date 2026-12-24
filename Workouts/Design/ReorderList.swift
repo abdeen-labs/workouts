@@ -12,6 +12,8 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
     let move: (_ from: Int, _ to: Int) -> Void
     /// Nil when the items have to stay.
     let delete: ((Item) -> Void)?
+    /// False for an item whose own rows are swiped.
+    var canDelete: (Item) -> Bool = { _ in true }
     let name: (Item) -> String
     @ViewBuilder let row: (Item) -> Row
 
@@ -34,7 +36,7 @@ struct ReorderList<Item: Identifiable, Row: View>: View {
                     row(item)
                     if !handleLeads { handle(item, index) }
                 }
-                .swipeToDelete("Remove", isEnabled: delete != nil && held == nil) { delete?(item) }
+                .swipeToDelete("Remove", isEnabled: delete != nil && held == nil && canDelete(item)) { delete?(item) }
                 .background { card.opacity(isHeld ? 1 : 0) }
                 .scaleEffect(isHeld ? 1.02 : 1)
                 .animation(.snappy(duration: 0.2), value: isHeld)

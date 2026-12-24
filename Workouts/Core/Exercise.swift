@@ -74,6 +74,8 @@ struct Exercise: Identifiable, Sendable, Hashable {
     let flatMain: String?
     /// What else people call it.
     let otherNames: [String]
+    /// The user made it.
+    let isOwn: Bool
     let searchText: SearchText
 
     static func == (a: Exercise, b: Exercise) -> Bool { a.id == b.id }
@@ -108,7 +110,34 @@ struct Exercise: Identifiable, Sendable, Hashable {
         flatPeak = record.images.flat?.peak
         flatMain = record.images.flat?.main
         otherNames = override?.names ?? []
+        isOwn = false
         searchText = SearchText([name] + otherNames)
+    }
+
+    /// One the user made. It has no instructions and no pictures.
+    init(id: String, name: String, category: String, equipment: String?, bodyPart: String, primaryMuscles: [String],
+         secondaryMuscles: [String], met: Double, isPerSide: Bool, kind: ExerciseKind, implements: Int) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.equipment = equipment
+        self.bodyPart = bodyPart
+        self.primaryMuscles = primaryMuscles
+        self.secondaryMuscles = secondaryMuscles
+        self.met = met
+        self.isPerSide = isPerSide
+        self.kind = kind
+        self.implements = implements
+        instructions = []
+        forceType = ""
+        mechanic = ""
+        variationGroup = nil
+        flatStart = nil
+        flatPeak = nil
+        flatMain = nil
+        otherNames = []
+        isOwn = true
+        searchText = SearchText([name])
     }
 
     var isStretch: Bool { category == "stretching" }

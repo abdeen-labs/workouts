@@ -50,7 +50,7 @@ struct ProviderService: CoachService {
     func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
         let list: ListDraft = try await fill(access, instructions: Self.listInstructions, request: Self.listRequest, shape: Self.listShape, about: request)
         return list.workouts.map { workout in
-            WorkoutReply(name: workout.name, lines: workout.exercises.map { WorkoutReply.Line(written: $0.written, match: $0.match) })
+            WorkoutReply(name: workout.name, lines: workout.exercises.map { WorkoutReply.Line(written: $0.written, match: $0.match, superset: $0.superset ?? "") })
         }
     }
 
@@ -158,7 +158,8 @@ struct ProviderService: CoachService {
 
     private static let toolInstructions = """
         You can also do things in their app, with your tools: look up exercises and older training, create, change and delete \
-        saved workouts, plan days, start a workout, set rest times, and correct a number they logged.
+        saved workouts, add exercises the app does not have, plan days, start a workout, set rest times, and correct a number \
+        they logged.
         When they are still thinking about a change, help them decide: say what you would do and why, or ask one question that \
         matters. When they ask for something or agree to it, do it right away without asking again. If they leave the details \
         to you, choose them from their log. Do only what they want, and say something was done only after the tool said so.
@@ -169,8 +170,9 @@ struct ProviderService: CoachService {
         Answer in one or two short sentences, 35 words at most, also when you did several things: the one reason that matters \
         most, or what they should know that the cards do not show. Leave out sets, reps, weights and form unless they ask. \
         Only when they ask for an explanation or for detail, write up to 120 words in short paragraphs.
-        A workout is only a name and exercises in order, and all of them have to be in the app. The app shows the sets, reps \
-        and weights of last time by itself, so those cannot be part of it.
+        A workout is only a name and exercises in order, and all of them have to be in the app. Exercises can be joined to a \
+        superset, which is done in turns with one rest after each round. The app shows the sets, reps and weights of last \
+        time by itself, so those cannot be part of it.
         You cannot log sets, add or delete past training, or change the plan of days that are over.
         """
 
@@ -199,7 +201,9 @@ struct ProviderService: CoachService {
         For each exercise, "written" is its name as they wrote it, without sets and reps, and "match" is the name of the \
         same exercise from the list of exercises in the app, copied exactly and without what is in parentheses. The same \
         exercise means the same movement with the same equipment. If they name no equipment, take the version people \
-        usually mean. If the list has no such exercise, leave "match" empty and do not put a similar one in its place.
+        usually mean. If the list has no such exercise, leave "match" empty and do not put a similar one in its place. \
+        "superset" is the same letter for exercises next to each other that are done as one superset, such as A1 and A2, and \
+        empty for all others.
         If they describe a workout instead of listing exercises, choose four to eight from the list that fit. If there is \
         neither, return no workouts.
         """
@@ -208,7 +212,7 @@ struct ProviderService: CoachService {
 
     private static let listShape = """
         Respond with json only, using this exact format: {"workouts": [{"name": "the workout's name", "exercises": \
-        [{"written": "the name as they wrote it", "match": "the app's name for it, or empty"}]}]}
+        [{"written": "the name as they wrote it", "match": "the app's name for it, or empty", "superset": "a letter, or empty"}]}]}
         """
 }
 
@@ -232,6 +236,8 @@ struct ExercisePart {
     var written: String
     @Guide(description: "The name of the same exercise in the app, copied exactly, or empty if the app does not have it")
     var match: String
+    @Guide(description: "The same letter for neighbors that are one superset, or empty")
+    var superset: String?
 }
 
 @Generable(description: "A review of a week of training")

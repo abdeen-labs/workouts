@@ -79,7 +79,7 @@ enum Insights {
         for session in history.sessions {
             let age = session.day.days(until: today)
             guard (0...60).contains(age) else { continue }
-            for exercise in session.exercises where !exercise.sets.isEmpty {
+            for exercise in session.exercises where !exercise.workingSets.isEmpty {
                 for muscle in (catalog[exercise.exerciseID]?.primaryMuscles ?? []).compactMap(MuscleGroup.init(slug:)) {
                     last[muscle] = min(last[muscle] ?? age, age)
                 }

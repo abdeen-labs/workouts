@@ -79,13 +79,13 @@ import Testing
 }
 
 @Suite struct GreyValueTests {
-    let last = [weighted(60, 10), weighted(60, 9), weighted(55, 8)]
+    let last = [weighted(60, 10), weighted(60, 9), weighted(55, 8)].map { SetRow(values: $0) }
 
     @Test func rowsMatchLastTime() {
         let rows = GreyValues.startingRows(last: last)
         #expect(rows.count == 3)
         #expect(rows.allSatisfy { $0.values.isEmpty })
-        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == last)
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == last.map(\.values))
     }
 
     @Test func neverDoneStartsWithThreeEmptyRows() {
@@ -116,14 +116,14 @@ import Testing
     @Test func deletingARowLeavesTheOthersTheirOwnNumbers() {
         var rows = GreyValues.startingRows(last: last)
         rows.remove(at: 1)
-        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == [last[0], last[2]])
+        #expect(GreyValues.placeholders(rows: rows, last: last, units: lb) == [last[0].values, last[2].values])
     }
 
     @Test func otherUnitsAreConvertedForShowOnly() {
         let rows = GreyValues.startingRows(last: last)
         let grey = GreyValues.placeholders(rows: rows, last: last, units: kg)
         #expect(grey[0].weight == 27 && grey[0].weightUnit == .kg)
-        #expect(last[0].weight == 60 && last[0].weightUnit == .lb)
+        #expect(last[0].values.weight == 60 && last[0].values.weightUnit == .lb)
         #expect(weighted(60, 10).shown(in: lb) == weighted(60, 10))
     }
 }

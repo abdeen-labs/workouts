@@ -6,7 +6,12 @@ import SwiftUI
 
 /// Search first, two filters, recent exercises on top, pick several.
 struct PickerSheet: View {
-    let onAdd: ([Exercise]) -> Void
+    /// The first tap is the answer.
+    var picksOne = false
+    /// What it opens with in the search field.
+    var search = ""
+    /// The exercises in the order they were picked, and whether they are to be done in turns.
+    let onAdd: (_ exercises: [Exercise], _ asSuperset: Bool) -> Void
 
     private enum Filter: Identifiable { case muscle, equipment; var id: Self { self } }
 
@@ -17,16 +22,21 @@ struct PickerSheet: View {
     @State private var equipment: String?
     @State private var picked: [Exercise] = []
     @State private var filter: Filter?
+    @State private var editing: EditorTask?
 
     private var isSearching: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty || muscle != nil || equipment != nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            search.padding(.top, 14)
+            searchField.padding(.top, 14)
             HStack(spacing: 22) {
                 filterButton(muscle?.name ?? String(localized: "Muscle"), isOn: muscle != nil) { filter = .muscle }
                 filterButton(equipment.map { Equipment.name($0) } ?? String(localized: "Equipment"), isOn: equipment != nil) { filter = .equipment }
                 Spacer(minLength: 0)
+                Button { editing = .new(text) } label: { Icon("plus", size: 17).frame(width: Metric.touch, height: Metric.touch, alignment: .trailing) }
+                    .buttonStyle(.quiet)
+                    .foregroundStyle(Palette.secondary)
+                    .accessibilityLabel(Text("New exercise"))
             }
             .padding(.top, 6)
             ScrollView {
@@ -37,6 +47,11 @@ struct PickerSheet: View {
                             Text("No exercises found").type(15).foregroundStyle(Palette.secondary).padding(.top, 40)
                         }
                         ForEach(found) { row($0) }
+                        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !name.isEmpty, !app.library.isTaken(exerciseName: name) {
+                            Button { editing = .new(name) } label: { SheetRow(icon: "plus", title: String(localized: "Create “\(name)”"), isQuiet: true) }
+                                .buttonStyle(.quiet)
+                        }
                     } else {
                         let recent = app.library.history.recentExerciseIDs.prefix(6).compactMap { app.catalog[$0] }
                         if !recent.isEmpty {
@@ -51,11 +66,10 @@ struct PickerSheet: View {
             }
             .scrollDismissesKeyboard(.immediately)
             if !picked.isEmpty {
-                Button("Add \(picked.count)") {
-                    onAdd(picked)
-                    dismiss()
+                VStack(spacing: 8) {
+                    if picked.count > 1 { Button("Add as superset") { add(asSuperset: true) }.buttonStyle(.wide(.outline)) }
+                    Button("Add \(picked.count)") { add() }.buttonStyle(.wide)
                 }
-                .buttonStyle(.wide)
                 .padding(.top, 12).padding(.bottom, 8)
             }
         }
@@ -64,6 +78,8 @@ struct PickerSheet: View {
         .haptic(.pick, on: picked.map(\.id))
         .haptic(.pick, on: muscle)
         .haptic(.pick, on: equipment)
+        .onAppear { if text.isEmpty { text = search } }
+        .sheet(item: $editing) { task in ExerciseEditor(task.exercise, isNew: task.isNew, onSave: pick) }
         .sheet(item: $filter) { filter in
             switch filter {
             case .muscle:
@@ -74,7 +90,17 @@ struct PickerSheet: View {
         }
     }
 
-    private var search: some View {
+    private func add(asSuperset: Bool = false) {
+        onAdd(picked, asSuperset)
+        dismiss()
+    }
+
+    private func pick(_ exercise: Exercise) {
+        picked.append(exercise)
+        if picksOne { add() }
+    }
+
+    private var searchField: some View {
         HStack(spacing: 10) {
             Icon("magnifyingglass", size: 16).frame(width: 20)
             TextField("Search exercises", text: $text,
@@ -108,7 +134,7 @@ struct PickerSheet: View {
     private func row(_ exercise: Exercise) -> some View {
         let isOn = picked.contains { $0.id == exercise.id }
         return Button {
-            if isOn { picked.removeAll { $0.id == exercise.id } } else { picked.append(exercise) }
+            if isOn { picked.removeAll { $0.id == exercise.id } } else { pick(exercise) }
         } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -117,7 +143,7 @@ struct PickerSheet: View {
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SelectionMark(isOn: isOn)
+                if !picksOne { SelectionMark(isOn: isOn) }
             }
             .padding(.vertical, 8)
             .frame(minHeight: 58)
@@ -132,11 +158,14 @@ struct PickerSheet: View {
 struct FilterSheet<Value: Hashable>: View {
     let title: String
     let options: [(value: Value, name: String)]
+    /// What no choice is called. Nil when there has to be one.
+    let none: String?
     @Binding var selection: Value?
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, options: [(Value, String)], selection: Binding<Value?>) {
+    init(title: String, options: [(Value, String)], none: String? = String(localized: "All"), selection: Binding<Value?>) {
         self.title = title
+        self.none = none
         self.options = options.map { (value: $0.0, name: $0.1) }
         _selection = selection
     }
@@ -145,7 +174,7 @@ struct FilterSheet<Value: Hashable>: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text(title).type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
-                row(String(localized: "All"), nil)
+                if let none { row(none, nil) }
                 ForEach(options, id: \.value) { row($0.name, $0.value) }
             }
             .padding(.horizontal, Metric.margin)

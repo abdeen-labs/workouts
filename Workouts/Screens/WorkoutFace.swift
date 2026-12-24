@@ -25,6 +25,12 @@ struct WorkoutFace: View {
         enum Look { case usual, added, removed }
         let name: String
         var look = Look.usual
+        /// Part of a superset together with the line above it.
+        var isJoined = false
+
+        static func all(_ list: ExerciseList, _ name: (String) -> String) -> [Line] {
+            list.groups.flatMap { group in group.enumerated().map { Line(name: name($1), isJoined: $0 > 0) } }
+        }
     }
 
     var body: some View {
@@ -62,7 +68,12 @@ struct WorkoutFace: View {
         VStack(alignment: .leading, spacing: 3) {
             let lines = lines ?? exercises.map { Line(name: $0.name) }
             let shown = lines.count > most ? most - 1 : lines.count
-            ForEach(Array(lines.prefix(shown).enumerated()), id: \.offset) { text($1).lineLimit(1) }
+            ForEach(Array(lines.prefix(shown).enumerated()), id: \.offset) { i, line in
+                let isJoined = line.isJoined, goesOn = i + 1 < shown && lines[i + 1].isJoined
+                text(line).lineLimit(1)
+                    .padding(.leading, isJoined || goesOn ? SupersetBar.indent : 0)
+                    .background { if isJoined || goesOn { SupersetBar(isFirst: !isJoined, isLast: !goesOn, spacing: 3) } }
+            }
             if lines.count > shown { Text("\(lines.count - shown) more") }
         }
     }
@@ -73,5 +84,25 @@ struct WorkoutFace: View {
         case .added: Text(line.name).fontWeight(.semibold).foregroundStyle(Palette.primary).accessibilityLabel(Text("Added \(line.name)"))
         case .removed: Text(line.name).strikethrough().foregroundStyle(Palette.placeholder).accessibilityLabel(Text("Removed \(line.name)"))
         }
+    }
+}
+
+/// The line at the side of exercises that are done in turns. Each of them draws its part, so it takes any height.
+struct SupersetBar: View {
+    static let indent: CGFloat = 12
+    let isFirst: Bool
+    let isLast: Bool
+    /// The gap to the next one, which it bridges.
+    var spacing: CGFloat = 0
+
+    var body: some View {
+        UnevenRoundedRectangle(topLeadingRadius: isFirst ? 1 : 0, bottomLeadingRadius: isLast ? 1 : 0,
+                               bottomTrailingRadius: isLast ? 1 : 0, topTrailingRadius: isFirst ? 1 : 0)
+            .fill(Palette.placeholder)
+            .frame(width: 2)
+            .padding(.top, isFirst ? 3 : 0)
+            .padding(.bottom, isLast ? 3 : -spacing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
     }
 }

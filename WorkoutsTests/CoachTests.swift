@@ -436,7 +436,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
         let coach = try await ready()
         service.replies = [WorkoutReply(name: " Push ", lines: [.init(written: "bench", match: "Barbell Bench Press"), .init(written: "JM press", match: "")])]
         let drafts = try await coach.workouts(typed: "bench 3x5\nJM press", pictures: [])
-        #expect(drafts == [WorkoutDraft(name: "Push", exerciseIDs: ["bench-press"], missing: ["JM press"])])
+        #expect(drafts == [WorkoutDraft(name: "Push", exercises: ["bench-press"], missing: ["JM press"])])
         #expect(service.lists.count == 1)
         #expect(service.lists[0].contains("bench 3x5"))
         // Nothing is saved before the user does.

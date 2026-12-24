@@ -5,20 +5,31 @@
 import Foundation
 import SwiftData
 
-/// A name and an ordered list of exercises. Nothing else: sets and weights come from what was done last time.
+/// A name and its exercises. Nothing else: sets and weights come from what was done last time.
 @Model
 final class Workout {
     @Attribute(.unique) var id: UUID
     var name: String
-    var exerciseIDs: [String]
+    private var listData: Data
     var createdAt: Date
 
-    init(id: UUID = UUID(), name: String, exerciseIDs: [String], createdAt: Date) {
+    var exercises: ExerciseList {
+        get { ExerciseList(data: listData) }
+        set { listData = newValue.data }
+    }
+    var exerciseIDs: [String] { exercises.ids }
+
+    init(id: UUID = UUID(), name: String, exercises: ExerciseList, createdAt: Date) {
         self.id = id
         self.name = name
-        self.exerciseIDs = exerciseIDs
+        listData = exercises.data
         self.createdAt = createdAt
     }
+}
+
+private extension ExerciseList {
+    init(data: Data) { self = (try? JSONDecoder().decode(ExerciseList.self, from: data)) ?? [] }
+    var data: Data { (try? JSONEncoder().encode(self)) ?? Data() }
 }
 
 /// One thing planned for one day: a rest day or a workout.
@@ -31,18 +42,23 @@ final class PlanItem {
     /// The workout as it was planned. Kept up to date until the day ends, then left alone, so later edits to the
     /// workout do not rewrite the past.
     var name: String
-    var exerciseIDs: [String]
+    private var listData: Data
     var createdAt: Date
 
     var day: DayKey { DayKey(dayText) ?? DayKey(year: 1970, month: 1, day: 1) }
+    var exercises: ExerciseList {
+        get { ExerciseList(data: listData) }
+        set { listData = newValue.data }
+    }
+    var exerciseIDs: [String] { exercises.ids }
 
-    init(day: DayKey, workout: Workout?, createdAt: Date) {
-        id = UUID()
+    init(id: UUID = UUID(), day: DayKey, workout: Workout?, createdAt: Date) {
+        self.id = id
         dayText = day.description
         isRest = workout == nil
         workoutID = workout?.id
         name = workout?.name ?? ""
-        exerciseIDs = workout?.exerciseIDs ?? []
+        listData = (workout?.exercises ?? []).data
         self.createdAt = createdAt
     }
 }
@@ -60,8 +76,7 @@ final class Session {
     var endedAt: Date?
     var currentExerciseID: UUID?
     private var restData: Data?
-    /// The workout's exercises when the session started, to tell whether the user changed them.
-    var originalExerciseIDs: [String]
+    private var originalData: Data
     @Relationship(deleteRule: .cascade, inverse: \SessionExercise.session) var exercises: [SessionExercise] = []
 
     /// The day it started on, whenever it ends.
@@ -74,13 +89,16 @@ final class Session {
 
     var ordered: [SessionExercise] { exercises.sorted { $0.order < $1.order } }
 
-    init(id: UUID = UUID(), workoutID: UUID?, planItemID: UUID? = nil, name: String, exerciseIDs: [String], startedAt: Date,
+    /// The workout's exercises when the session started, to tell whether the user changed them.
+    var original: ExerciseList { ExerciseList(data: originalData) }
+
+    init(id: UUID = UUID(), workoutID: UUID?, planItemID: UUID? = nil, name: String, exercises: ExerciseList, startedAt: Date,
          day: DayKey? = nil) {
         self.id = id
         self.workoutID = workoutID
         self.planItemID = planItemID
         self.name = name
-        self.originalExerciseIDs = exerciseIDs
+        originalData = exercises.data
         self.startedAt = startedAt
         dayText = (day ?? DayKey(startedAt)).description
     }
@@ -96,6 +114,8 @@ final class SessionExercise {
     var implements: Int
     var isPerSide: Bool
     private var rowsData: Data
+    /// The same for the exercises done in turns with this one, which are next to it. Nil when there are none.
+    var superset: UUID?
     /// Swapped for another exercise after sets were entered. They stay logged; the workout gets the replacement.
     var wasSwappedOut = false
     var session: Session?
@@ -108,15 +128,40 @@ final class SessionExercise {
     }
 
     var enteredSets: [SetRow] { rows.filter { $0.values.counts(as: kind) } }
+    /// How many of them are not warm-ups.
+    var workingSetCount: Int { rows.count { !$0.isWarmUp && $0.values.counts(as: kind) } }
+    var hasSetsLeft: Bool { rows.contains { !$0.isWarmUp && !$0.values.counts(as: kind) } }
 
-    init(exercise: Exercise, order: Int, rows: [SetRow]) {
+    init(exercise: Exercise, order: Int, superset: UUID? = nil, rows: [SetRow]) {
         id = UUID()
         exerciseID = exercise.id
         self.order = order
+        self.superset = superset
         kindText = exercise.kind.rawValue
         implements = exercise.implements
         isPerSide = exercise.isPerSide
         rowsData = (try? JSONEncoder().encode(rows)) ?? Data()
+    }
+}
+
+/// An exercise the user made.
+@Model
+final class OwnExercise {
+    @Attribute(.unique) var id: String
+    private var detailsData: Data
+    /// Deleted, and still in the log: past sets keep its name, and it is offered nowhere.
+    var isRemoved = false
+    var createdAt: Date
+
+    var details: CustomExercise {
+        get { (try? JSONDecoder().decode(CustomExercise.self, from: detailsData)) ?? CustomExercise(id: id) }
+        set { detailsData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
+
+    init(_ details: CustomExercise, createdAt: Date) {
+        id = details.id
+        detailsData = (try? JSONEncoder().encode(details)) ?? Data()
+        self.createdAt = createdAt
     }
 }
 
@@ -185,7 +230,7 @@ final class Chat {
 }
 
 enum Store {
-    static let schema = Schema([Workout.self, PlanItem.self, Session.self, SessionExercise.self, RestLength.self, Chat.self])
+    static let schema = Schema([Workout.self, PlanItem.self, Session.self, SessionExercise.self, OwnExercise.self, RestLength.self, Chat.self])
 
     /// The user's log, in a file of its own: Application Support/Workouts.store. Version 1.4 kept its workouts in
     /// SwiftData's `default.store`, with other models under the same names. Opening that file fails or empties it, so it
@@ -211,7 +256,7 @@ extension LoggedSession {
             let sets = exercise.enteredSets
             guard !sets.isEmpty else { return nil }
             return LoggedExercise(id: exercise.id, exerciseID: exercise.exerciseID, kind: exercise.kind,
-                                  implements: exercise.implements, isPerSide: exercise.isPerSide, sets: sets)
+                                  implements: exercise.implements, isPerSide: exercise.isPerSide, superset: exercise.superset, sets: sets)
         }
         guard !exercises.isEmpty else { return nil }
         self.init(id: session.id, workoutID: session.workoutID, name: session.name, day: session.day,

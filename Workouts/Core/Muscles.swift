@@ -5,7 +5,7 @@
 import Foundation
 
 /// The muscles as people name them. Several dataset slugs can share one.
-enum MuscleGroup: String, CaseIterable, Sendable, Identifiable {
+enum MuscleGroup: String, CaseIterable, Codable, Sendable, Identifiable {
     case chest, frontDelts, sideDelts, rearDelts, rotatorCuff, lats, rhomboids, traps, lowerBack
     case biceps, triceps, forearms, core, obliques, serratus
     case glutes, quads, hamstrings, adductors, abductors, hipFlexors, calves, shins

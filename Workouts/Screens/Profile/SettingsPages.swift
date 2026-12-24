@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
-    case units, body, health, coach, provider, key(CoachProvider), model, sources, license(String)
+    case units, body, exercises, health, coach, provider, key(CoachProvider), model, sources, license(String)
     #if DEBUG
     case samples
     #endif
@@ -51,6 +51,7 @@ struct SettingsStack<Root: View>: View {
                             switch page {
                             case .units: UnitsPage()
                             case .body: BodyPage()
+                            case .exercises: OwnExercisesPage()
                             case .health: HealthPage()
                             case .coach: CoachPage()
                             case .provider: ProviderPage()

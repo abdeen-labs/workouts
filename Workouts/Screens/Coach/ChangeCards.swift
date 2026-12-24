@@ -63,7 +63,7 @@ private struct ChangeCard: View {
     @ViewBuilder private var card: some View {
         switch change.kind {
         case .created(let id, let list):
-            face(id, list, lines: list.exerciseIDs.map { .init(name: name($0)) }, status: status(id), isCompact: isCompact)
+            face(id, list, lines: WorkoutFace.Line.all(list.exercises, name), status: status(id), isCompact: isCompact)
             footer(String(localized: "New workout"))
         case .changed(let id, let before, let after):
             let isNamed = before.name != after.name, isSorted = !isNamed && Set(before.exerciseIDs) == Set(after.exerciseIDs)
@@ -72,7 +72,7 @@ private struct ChangeCard: View {
             footer(String(localized: "Changed"))
         case .deleted(let id, let list):
             if change.state == .asking {
-                face(id, list, lines: list.exerciseIDs.map { .init(name: name($0)) }, status: status(id), isCompact: true)
+                face(id, list, lines: WorkoutFace.Line.all(list.exercises, name), status: status(id), isCompact: true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Delete \(list.name)?").type(17, .semibold)
                     Text("Planned days go too. Past workouts stay.").type(14).foregroundStyle(Palette.secondary)
@@ -83,6 +83,15 @@ private struct ChangeCard: View {
             } else {
                 over(String(localized: "Deleted"))
             }
+        case .exercise(let exercise):
+            plain {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(exercise.name).type(16, .medium)
+                    Text(Exercise(exercise).summaryWithEquipment).type(13).foregroundStyle(Palette.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            footer(String(localized: "New exercise"))
         case .planned(let days):
             plain { DayList(days: days) }
             footer(days.contains { !$0.before.isEmpty } ? String(localized: "Plan changed") : String(localized: "Planned"))
@@ -157,6 +166,7 @@ private struct ChangeCard: View {
     private var title: String {
         switch change.kind {
         case .created(_, let list), .changed(_, _, let list), .deleted(_, let list): list.name
+        case .exercise(let exercise): exercise.name
         case .planned(let days): days.count == 1 ? Format.shortDay(days[0].day) : String(localized: "\(days.count) days planned")
         case .rest(let id, _, _): name(id)
         case .corrected(let wrong): name(wrong.exerciseID)
@@ -238,10 +248,10 @@ enum ChangeWords {
     static func lines(_ before: CoachChange.List, _ after: CoachChange.List, _ name: (String) -> String) -> [WorkoutFace.Line] {
         // What is in one list more often than in the other.
         var left = before.exerciseIDs
-        let now = after.exerciseIDs.map { id in
-            guard let i = left.firstIndex(of: id) else { return WorkoutFace.Line(name: name(id), look: .added) }
-            left.remove(at: i)
-            return WorkoutFace.Line(name: name(id))
+        let now = zip(after.exerciseIDs, WorkoutFace.Line.all(after.exercises, name)).map { id, line in
+            var line = line
+            if let i = left.firstIndex(of: id) { left.remove(at: i) } else { line.look = .added }
+            return line
         }
         return now + left.map { WorkoutFace.Line(name: name($0), look: .removed) }
     }

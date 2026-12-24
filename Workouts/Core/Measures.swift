@@ -15,7 +15,7 @@ enum Volume {
     }
 
     static func kg(_ exercise: LoggedExercise, bodyKg: Double?) -> Double {
-        exercise.sets.reduce(0) {
+        exercise.workingSets.reduce(0) {
             $0 + kg($1.values, kind: exercise.kind, implements: exercise.implements, isPerSide: exercise.isPerSide, bodyKg: bodyKg)
         }
     }
@@ -33,9 +33,10 @@ struct Headline: Sendable, Equatable {
     /// The set it came from, in the units it was entered in.
     var values: SetValues
 
+    /// What could be lifted once, in kilograms, by Epley's formula. A single is not an estimate.
     static func estimatedMax(_ values: SetValues) -> Double? {
         guard let weight = values.weight, let reps = values.reps, reps > 0 else { return nil }
-        return (values.weightUnit ?? .kg).toKg(weight) * (1 + Double(reps) / 30)
+        return (values.weightUnit ?? .kg).toKg(weight) * (reps == 1 ? 1 : 1 + Double(reps) / 30)
     }
 
     static func of(_ exercise: LoggedExercise) -> Headline? { of([exercise]) }
@@ -43,7 +44,7 @@ struct Headline: Sendable, Equatable {
     /// The best across several sessions of the same exercise. Distance wins over time whenever any was entered.
     static func of(_ exercises: [LoggedExercise]) -> Headline? {
         guard let kind = exercises.last?.kind else { return nil }
-        let sets = exercises.flatMap(\.sets).map(\.values).filter { $0.counts(as: kind) }
+        let sets = exercises.flatMap(\.workingSets).map(\.values).filter { $0.counts(as: kind) }
         func best(_ measure: Measure, _ score: (SetValues) -> Double?) -> Headline? {
             sets.compactMap { values in score(values).map { Headline(measure: measure, score: $0, values: values) } }
                 .max { $0.score < $1.score }

@@ -31,19 +31,24 @@ final class SessionEngine {
     static func start(_ workout: Workout, plan: PlanItem?, library: Library, units: UnitPreference) -> SessionEngine? {
         guard library.active == nil else { return nil }
         if let plan { guard DayRules.canStart(plan.day, today: library.today) else { return nil } }
-        let known = workout.exerciseIDs.compactMap { library.catalog[$0] }
-        guard !known.isEmpty else { return nil }
+        let known = workout.exercises.groups.map { $0.compactMap { library.catalog[$0] } }.filter { !$0.isEmpty }
+        guard let first = known.first?.first else { return nil }
         let session = Session(workoutID: workout.id, planItemID: plan?.id, name: workout.name,
-                              exerciseIDs: workout.exerciseIDs, startedAt: library.now())
+                              exercises: workout.exercises, startedAt: library.now())
         library.context.insert(session)
-        for (order, exercise) in known.enumerated() {
-            let item = SessionExercise(exercise: exercise, order: order,
-                                       rows: GreyValues.startingRows(last: library.history.lastSets(for: exercise.id)))
-            library.context.insert(item)
-            item.session = session
+        var order = 0
+        for group in known {
+            let superset = group.count > 1 ? UUID() : nil
+            for exercise in group {
+                let item = SessionExercise(exercise: exercise, order: order, superset: superset,
+                                           rows: GreyValues.startingRows(last: library.history.lastSets(for: exercise.id)))
+                library.context.insert(item)
+                item.session = session
+                order += 1
+            }
         }
         session.currentExerciseID = session.ordered.first?.id
-        session.rest = RestTimer(length: library.restLength(for: known[0].id))
+        session.rest = RestTimer(length: library.restLength(for: first.id))
         library.save()
         library.reload()
         return SessionEngine(session: session, library: library, units: units)
@@ -59,7 +64,32 @@ final class SessionEngine {
 
     var currentIndex: Int { exercises.firstIndex { $0.id == session.currentExerciseID } ?? 0 }
     var current: SessionExercise { exercises[currentIndex] }
-    var next: SessionExercise? { exercises.indices.contains(currentIndex + 1) ? exercises[currentIndex + 1] : nil }
+    /// The exercises as they are arranged, with those of a superset together.
+    var groups: [[SessionExercise]] { exercises.supersets(\.superset) }
+
+    /// What to go to from here: in a superset the one whose turn it is, for as long as there are sets left in it.
+    var next: SessionExercise? {
+        if let partner { return partner }
+        let last = turns(of: current).last?.id ?? current.id
+        guard let i = exercises.firstIndex(where: { $0.id == last }), exercises.indices.contains(i + 1) else { return nil }
+        return exercises[i + 1]
+    }
+
+    /// The other exercise of this superset that is next, when it has sets left.
+    var partner: SessionExercise? { others(after: current).first(where: \.hasSetsLeft) }
+
+    /// The exercises that are done in turns with this one, itself included.
+    private func turns(of exercise: SessionExercise) -> [SessionExercise] {
+        guard let superset = exercise.superset else { return [exercise] }
+        return exercises.filter { $0.superset == superset && !$0.wasSwappedOut }
+    }
+
+    /// The others of its superset, from the one after it and around.
+    private func others(after exercise: SessionExercise) -> [SessionExercise] {
+        let turns = turns(of: exercise)
+        guard let i = turns.firstIndex(where: { $0.id == exercise.id }) else { return turns }
+        return Array(turns[(i + 1)...] + turns[..<i])
+    }
 
     func info(_ exercise: SessionExercise) -> Exercise? { library.catalog[exercise.exerciseID] }
 
@@ -70,7 +100,7 @@ final class SessionEngine {
     /// Last time's numbers for one row, untouched by anything entered since.
     func lastValues(for row: SetRow, of exercise: SessionExercise) -> SetValues? {
         let last = library.history.lastSets(for: exercise.exerciseID)
-        return row.sourceIndex.flatMap { last.indices.contains($0) ? last[$0].shown(in: units) : nil }
+        return row.sourceIndex.flatMap { last.indices.contains($0) ? last[$0].values.shown(in: units) : nil }
     }
 
     var enteredSetCount: Int { exercises.reduce(0) { $0 + $1.enteredSets.count } }
@@ -115,6 +145,7 @@ final class SessionEngine {
         guard grey.counts(as: exercise.kind) else { return false }
         rows[i].values = grey
         finish(&rows, at: i, of: exercise, wasCounted: false)
+        moveOn(after: rowID, of: exercise)
         return true
     }
 
@@ -123,8 +154,44 @@ final class SessionEngine {
         if counts != wasCounted { rows[i].enteredAt = counts ? now : nil }
         exercise.rows = rows
         if counts, !wasCounted {
-            rest.start(length: library.restLength(for: exercise.exerciseID), for: exercise.id, at: now)
+            if turn(after: rows[i].id, of: exercise).isRest {
+                rest.start(length: library.restLength(for: exercise.exerciseID), for: exercise.id, at: now)
+            } else {
+                rest.clear()
+            }
         }
+        saved()
+    }
+
+    /// Whose turn it is in a superset once this set is in, and whether there is a rest before it. The next exercise follows
+    /// right away. The rest comes when each of them had its turn, and then it starts over with the first that has sets left.
+    func turn(after rowID: UUID, of exercise: SessionExercise) -> (next: SessionExercise?, isRest: Bool) {
+        let others = others(after: exercise), rows = exercise.rows
+        guard !others.isEmpty, rows.first(where: { $0.id == rowID })?.isWarmUp == false else { return (nil, true) }
+        let left = rows.count { !$0.isWarmUp && $0.id != rowID && !$0.values.counts(as: exercise.kind) }
+        let count = rows.count { !$0.isWarmUp } - left
+        if let behind = others.first(where: { $0.workingSetCount < count && $0.hasSetsLeft }) { return (behind, false) }
+        let next = turns(of: exercise).first { $0.id == exercise.id ? left > 0 : $0.hasSetsLeft }
+        return (next?.id == exercise.id ? nil : next, true)
+    }
+
+    /// Goes to the exercise whose turn it is. Apart from entering, because a set can count before its last number is in.
+    func moveOn(after rowID: UUID, of exercise: SessionExercise) {
+        guard exercise.id == session.currentExerciseID, let next = turn(after: rowID, of: exercise).next else { return }
+        show(next)
+    }
+
+    /// The row to do next: the first one without a set, but no warm-up once the sets have begun.
+    func openRow(of exercise: SessionExercise) -> SetRow? {
+        exercise.rows.first { !$0.values.counts(as: exercise.kind) && !($0.isWarmUp && exercise.workingSetCount > 0) }
+    }
+
+    /// Makes a row a warm-up, or a set again.
+    func toggleWarmUp(row rowID: UUID, of exercise: SessionExercise) {
+        guard exercise.kind != .cardio, let i = exercise.rows.firstIndex(where: { $0.id == rowID }) else { return }
+        var rows = exercise.rows
+        GreyValues.toggleWarmUp(&rows, at: i, last: library.history.lastSets(for: exercise.exerciseID))
+        exercise.rows = rows
         saved()
     }
 
@@ -158,6 +225,8 @@ final class SessionEngine {
         let seconds = Int(now.timeIntervalSince(started))
         if seconds >= 1 {
             enter(.time, Double(seconds), row: rowID, of: exercise)
+            // A distance is typed after it.
+            if info(exercise)?.fields.last == .time { moveOn(after: rowID, of: exercise) }
         } else if let i = exercise.rows.firstIndex(where: { $0.id == rowID }) {
             exercise.rows[i].clockStartedAt = nil
             saved()
@@ -197,8 +266,8 @@ final class SessionEngine {
 
     // MARK: Exercises
 
-    private func insert(_ exercise: Exercise, at position: Int) -> SessionExercise {
-        let item = SessionExercise(exercise: exercise, order: 0,
+    private func insert(_ exercise: Exercise, at position: Int, superset: UUID? = nil) -> SessionExercise {
+        let item = SessionExercise(exercise: exercise, order: 0, superset: superset,
                                    rows: GreyValues.startingRows(last: library.history.lastSets(for: exercise.id)))
         library.context.insert(item)
         item.session = session
@@ -210,16 +279,48 @@ final class SessionEngine {
         for (order, exercise) in exercises.enumerated() { exercise.order = order }
     }
 
-    func add(_ new: [Exercise]) {
-        for exercise in new { _ = insert(exercise, at: exercises.count) }
+    /// Puts the exercises in this order. A superset of one is an exercise.
+    private func arrange(_ groups: [[SessionExercise]]) {
+        for group in groups {
+            let superset = group.count(where: { !$0.wasSwappedOut }) > 1 ? group.lazy.compactMap(\.superset).first ?? UUID() : nil
+            for exercise in group where exercise.superset != superset { exercise.superset = superset }
+        }
+        exercises = groups.flatMap { $0 }
+        renumber()
+    }
+
+    func add(_ new: [Exercise], asSuperset: Bool = false) {
+        let superset = asSuperset && new.count > 1 ? UUID() : nil
+        for exercise in new { _ = insert(exercise, at: exercises.count, superset: superset) }
         renumber()
         saved()
     }
 
+    /// Moves an exercise, or a superset as a whole. Counted in `groups`.
     func move(from: Int, to: Int) {
-        guard exercises.indices.contains(from), exercises.indices.contains(to), from != to else { return }
-        exercises.insert(exercises.remove(at: from), at: to)
-        renumber()
+        var groups = groups
+        guard groups.indices.contains(from), groups.indices.contains(to), from != to else { return }
+        groups.insert(groups.remove(at: from), at: to)
+        arrange(groups)
+        saved()
+    }
+
+    /// Makes one superset of a group and the one after it.
+    func joinNext(_ group: Int) {
+        var groups = groups
+        groups.joinNext(group)
+        arrange(groups)
+        saved()
+    }
+
+    /// Takes an exercise out of its superset. It comes right after it.
+    func separate(_ exercise: SessionExercise) {
+        var groups = groups
+        guard let i = groups.firstIndex(where: { $0.contains { $0.id == exercise.id } }),
+              let member = groups[i].firstIndex(where: { $0.id == exercise.id }) else { return }
+        groups.separate(i, member)
+        exercise.superset = nil
+        arrange(groups)
         saved()
     }
 
@@ -230,7 +331,7 @@ final class SessionEngine {
         if session.currentExerciseID == exercise.id { session.currentExerciseID = exercises[min(i, exercises.count - 1)].id }
         if rest.exerciseID == exercise.id { rest.clear() }
         library.context.delete(exercise)
-        renumber()
+        arrange(groups)
         saved()
     }
 
@@ -241,13 +342,13 @@ final class SessionEngine {
         let entered = exercise.enteredSets
         let new: SessionExercise
         if entered.isEmpty {
-            new = insert(replacement, at: i)
+            new = insert(replacement, at: i, superset: exercise.superset)
             exercises.remove(at: i + 1)
             library.context.delete(exercise)
         } else {
             exercise.rows = entered
             exercise.wasSwappedOut = true
-            new = insert(replacement, at: i + 1)
+            new = insert(replacement, at: i + 1, superset: exercise.superset)
         }
         session.currentExerciseID = new.id
         renumber()
@@ -260,18 +361,18 @@ final class SessionEngine {
     struct Ending {
         var logged: LoggedSession
         /// The workout's exercises before this session changed them. Nil when nothing was changed.
-        var listBefore: [String]?
+        var listBefore: ExerciseList?
         /// The list as the session left it.
-        var listAfter: [String] = []
+        var listAfter: ExerciseList = []
     }
 
     /// The exercise list as it stands, which the workout can be updated to.
-    var currentList: [String] { exercises.filter { !$0.wasSwappedOut }.map(\.exerciseID) }
+    var currentList: ExerciseList { ExerciseList(groups: groups.map { $0.filter { !$0.wasSwappedOut }.map(\.exerciseID) }) }
 
     /// Keeps the rows that count and drops every other one. Nil when nothing was entered, which leaves no trace.
     func end() -> Ending? {
         let list = currentList
-        let before = session.originalExerciseIDs
+        let before = session.original
         let (kept, dropped) = (exercises.filter { !$0.enteredSets.isEmpty }, exercises.filter(\.enteredSets.isEmpty))
         for exercise in kept {
             exercise.rows = exercise.enteredSets.map { row in
@@ -293,7 +394,7 @@ final class SessionEngine {
         library.reload()
         guard let logged = library.history[session.id] else { return nil }
         guard list != before, let workout = library.workout(session.workoutID) else { return Ending(logged: logged) }
-        library.saveWorkout(workout, name: workout.name, exerciseIDs: list)
+        library.saveWorkout(workout, name: workout.name, exercises: list)
         return Ending(logged: logged, listBefore: before, listAfter: list)
     }
 

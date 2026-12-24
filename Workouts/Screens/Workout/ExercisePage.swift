@@ -35,8 +35,9 @@ struct ExercisePage: View {
 
                     SetHeader(kind: exercise.kind, fields: fields, implements: exercise.implements, isPerSide: exercise.isPerSide, units: engine.units)
                         .padding(.top, 26).padding(.horizontal, Metric.margin)
+                    let numbers = rows.numbers
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        SetRowView(number: index + 1, row: row, grey: index < grey.count ? grey[index] : SetValues(),
+                        SetRowView(number: numbers[index], name: rows.spokenNumber(index, exercise.kind), row: row, grey: index < grey.count ? grey[index] : SetValues(),
                                    exercise: exercise, fields: fields, controller: controller)
                             .swipeToDelete("Delete set") { withAnimation(.snappy) { controller.deleteRow(row.id, of: exercise) } }
                             .hairline()
@@ -171,8 +172,28 @@ struct SetHeader: View {
     }
 }
 
+/// The number of a set, or W for a warm-up.
+struct SetNumber: View {
+    let number: Int?
+
+    var body: some View {
+        Text(number?.formatted() ?? String(localized: "W", comment: "Short for warm-up, in place of a set's number"))
+            .type(15, .medium, digits: true).foregroundStyle(Palette.placeholder)
+    }
+}
+
+extension [SetRow] {
+    /// "Set 2", "Segment 1" or "Warm-up".
+    func spokenNumber(_ i: Int, _ kind: ExerciseKind) -> String {
+        guard let number = numbers[i] else { return String(localized: "Warm-up") }
+        return kind == .cardio ? String(localized: "Segment \(number)") : String(localized: "Set \(number)")
+    }
+}
+
 private struct SetRowView: View {
-    let number: Int
+    /// Nil for a warm-up.
+    let number: Int?
+    let name: String
     let row: SetRow
     let grey: SetValues
     let exercise: SessionExercise
@@ -184,8 +205,7 @@ private struct SetRowView: View {
 
     var body: some View {
         SetColumns(kind: kind) {
-            Text(number.formatted()).type(15, .medium, digits: true).foregroundStyle(Palette.placeholder)
-                .accessibilityHidden(true)
+            if exercise.kind == .cardio { SetNumber(number: number).accessibilityHidden(true) } else { warmUp }
             switch kind {
             case .pair:
                 cell(fields[0])
@@ -202,6 +222,17 @@ private struct SetRowView: View {
         }
         .padding(.vertical, 6)
         .background(Palette.background)
+    }
+
+    /// A tap on the number makes a warm-up of the set, and back. It can be hit from the edge of the screen.
+    private var warmUp: some View {
+        Button { withAnimation(.snappy) { engine.toggleWarmUp(row: row.id, of: exercise) } } label: {
+            SetNumber(number: number).frame(width: 28, height: 60, alignment: .leading)
+                .padding(.leading, 20).contentShape(.rect).padding(.leading, -20)
+        }
+        .buttonStyle(.quiet(.press))
+        .accessibilityLabel(Text(name))
+        .accessibilityHint(number == nil ? Text("Makes it a set") : Text("Makes it a warm-up"))
     }
 
     private var stop: some View {
@@ -240,7 +271,7 @@ private struct SetRowView: View {
                 .onLongPressGesture { controller.open(field, row: row.id, of: exercise) }
                 .accessibilityElement()
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(Text("\(exercise.kind == .cardio ? String(localized: "Segment \(self.number)") : String(localized: "Set \(self.number)")), \(field.spoken)"))
+                .accessibilityLabel(Text("\(name), \(field.spoken)"))
                 .accessibilityValue(spoken(entered, placeholder))
                 .accessibilityAction(named: Text("Enter a value")) { controller.open(field, row: row.id, of: exercise) }
         }

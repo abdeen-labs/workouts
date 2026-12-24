@@ -4,23 +4,29 @@
 
 import SwiftUI
 
-/// A workout is a name and an ordered list. Nothing else is configured here.
+/// A workout is a name and its exercises, some of them as supersets. Nothing else is configured here.
 struct BuilderView: View {
     let workout: Workout?
     let onSave: (Workout) -> Void
 
     private struct Entry: Identifiable { let id = UUID(); let exercise: Exercise }
+    /// One exercise, or a superset, which moves as a whole.
+    private struct Block: Identifiable {
+        let entries: [Entry]
+        var id: UUID { entries[0].id }
+    }
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var entries: [Entry] = []
+    @State private var groups: [[Entry]] = []
     @State private var isPicking = false
     @State private var isImporting = false
     /// Workouts made from a list, each checked and saved in turn. The first of them is the one on screen.
     @State private var drafts: [WorkoutDraft] = []
     @State private var draftCount = 0
     @State private var missing: [String] = []
+    @State private var editing: EditorTask?
     @State private var firstSaved: Workout?
     @State private var saves = 0
     @State private var deleting: DoomedWorkout?
@@ -32,6 +38,7 @@ struct BuilderView: View {
         _name = State(initialValue: workout?.name ?? "")
     }
 
+    private var entries: [Entry] { groups.flatMap { $0 } }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -65,22 +72,33 @@ struct BuilderView: View {
                     if !entries.isEmpty {
                         SectionLabel(Format.exercises(entries.count)).padding(.top, 16).padding(.bottom, 4)
                     }
-                    ReorderList(items: entries) { from, to in
-                        entries.insert(entries.remove(at: from), at: to)
-                    } delete: { entry in
-                        withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
-                    } name: { $0.exercise.name } row: { entry in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.exercise.name).type(16, .medium)
-                            Text(entry.exercise.summary).type(13).foregroundStyle(Palette.secondary)
+                    ReorderList(items: groups.map(Block.init)) { from, to in
+                        groups.insert(groups.remove(at: from), at: to)
+                    } delete: { block in
+                        remove(block.entries[0])
+                    } canDelete: { $0.entries.count == 1 } name: { $0.entries.map(\.exercise.name).formatted(.list(type: .and, width: .narrow)) } row: { block in
+                        SupersetRows(items: block.entries, delete: remove) { entry in
+                            Menu { menu(for: entry) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(entry.exercise.name).type(16, .medium)
+                                    Text(entry.exercise.summary).type(13).foregroundStyle(Palette.secondary)
+                                }
+                                .multilineTextAlignment(.leading)
+                                .padding(.vertical, 6)
+                                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.quiet)
                         }
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                        .contentShape(.rect)
                     }
                     if !missing.isEmpty {
-                        Text("Not in the app: \(missing.formatted(.list(type: .and, width: .narrow)))")
-                            .type(14).lineSpacing(3).foregroundStyle(Palette.secondary).padding(.vertical, 14)
+                        SectionLabel(String(localized: "Not in the app")).padding(.top, 24).padding(.bottom, 4)
+                        ForEach(missing, id: \.self) { name in
+                            Button { editing = .new(name) } label: {
+                                SheetRow(title: name) { Text("Create").type(15, .medium).foregroundStyle(Palette.secondary) }
+                            }
+                            .buttonStyle(.quiet)
+                        }
                     }
                     addButton("plus", "Add exercise") { isPicking = true }
                     if entries.isEmpty, app.coach.isReady { addButton("sparkles", "From a list or screenshot") { isImporting = true } }
@@ -105,11 +123,25 @@ struct BuilderView: View {
         .haptic(.success, on: saves)
         .haptic(on: draftCount) { $1 > 0 ? .success : nil }
         .onAppear {
-            if let workout, entries.isEmpty { entries = workout.exerciseIDs.compactMap { app.catalog[$0] }.map(Entry.init) }
+            if let workout, groups.isEmpty { show(workout.exercises) }
             if workout == nil { nameIsFocused = true }
         }
         .sheet(isPresented: $isPicking) {
-            PickerSheet { entries += $0.map(Entry.init) }
+            PickerSheet { exercises, asSuperset in
+                let new = exercises.map { Entry(exercise: $0) }
+                groups += asSuperset ? [new] : new.map { [$0] }
+            }
+        }
+        .sheet(item: $editing) { task in
+            ExerciseEditor(task.exercise, isNew: task.isNew) { saved in
+                if task.isNew {
+                    missing.removeAll { $0.capitalizedFirst == task.exercise.name }
+                    groups.append([Entry(exercise: saved)])
+                } else {
+                    // An entry keeps the exercise as it was picked.
+                    groups = groups.map { $0.map { $0.exercise.id == saved.id ? Entry(exercise: saved) : $0 } }
+                }
+            }
         }
         .sheet(isPresented: $isImporting) {
             ImportSheet {
@@ -129,16 +161,45 @@ struct BuilderView: View {
         .buttonStyle(.quiet)
     }
 
+    /// What can be done with an exercise besides dragging and swiping it.
+    @ViewBuilder private func menu(for entry: Entry) -> some View {
+        if let i = groups.firstIndex(where: { $0.contains { $0.id == entry.id } }), let member = groups[i].firstIndex(where: { $0.id == entry.id }) {
+            SupersetButtons(above: i > 0 ? groups[i - 1].last?.exercise.name : nil, below: i + 1 < groups.count ? groups[i + 1].first?.exercise.name : nil,
+                            isInSuperset: groups[i].count > 1) { change in
+                withAnimation(.snappy) {
+                    switch change {
+                    case .joinAbove: groups.joinNext(i - 1)
+                    case .joinBelow: groups.joinNext(i)
+                    case .separate: groups.separate(i, member)
+                    }
+                }
+            }
+            if let own = app.library.ownExercises.first(where: { $0.id == entry.exercise.id }) {
+                Button("Edit exercise", systemImage: "pencil") { editing = .edit(own) }
+            }
+            Button("Remove", systemImage: "trash", role: .destructive) { remove(entry) }
+        }
+    }
+
+    private func remove(_ entry: Entry) {
+        guard let i = groups.firstIndex(where: { $0.contains { $0.id == entry.id } }), let member = groups[i].firstIndex(where: { $0.id == entry.id }) else { return }
+        withAnimation(.snappy) { groups.remove(i, member) }
+    }
+
+    private func show(_ list: ExerciseList) {
+        groups = list.groups.map { $0.compactMap { app.catalog[$0] }.map { Entry(exercise: $0) } }.filter { !$0.isEmpty }
+    }
+
     private func showDraft() {
         guard let draft = drafts.first else { return }
         // A name the user had already typed stays.
         if drafts.count < draftCount || trimmed.isEmpty { name = draft.name }
-        entries = draft.exerciseIDs.compactMap { app.catalog[$0] }.map(Entry.init)
+        show(draft.exercises)
         missing = draft.missing
     }
 
     private func save() {
-        let saved = app.library.saveWorkout(workout, name: trimmed, exerciseIDs: entries.map(\.exercise.id))
+        let saved = app.library.saveWorkout(workout, name: trimmed, exercises: ExerciseList(groups: groups.map { $0.map(\.exercise.id) }))
         firstSaved = firstSaved ?? saved
         saves += 1
         guard drafts.count > 1 else { return close() }
@@ -152,6 +213,45 @@ struct BuilderView: View {
     private func close() {
         if let firstSaved { onSave(firstSaved) }
         dismiss()
+    }
+}
+
+/// The exercises of one block, with a line at the side when they are a superset.
+struct SupersetRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    /// Each of several is swiped on its own. A single one is swiped by the list it is in.
+    let delete: (Item) -> Void
+    @ViewBuilder let row: (Item) -> Row
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                row(item)
+                    .swipeToDelete("Remove", isEnabled: items.count > 1) { delete(item) }
+                    .padding(.leading, items.count > 1 ? 14 : 0)
+                    .background {
+                        if items.count > 1 { SupersetBar(isFirst: i == 0, isLast: i == items.count - 1).padding(.top, i == 0 ? 8 : 0).padding(.bottom, i == items.count - 1 ? 8 : 0) }
+                    }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(items.count > 1 ? Text("Superset") : Text(verbatim: ""))
+    }
+}
+
+/// Making and undoing supersets, in the menu of an exercise.
+struct SupersetButtons: View {
+    enum Change { case joinAbove, joinBelow, separate }
+    /// The names of its neighbors.
+    let above: String?
+    let below: String?
+    let isInSuperset: Bool
+    let perform: (Change) -> Void
+
+    var body: some View {
+        if let above { Button("Superset with \(above)", systemImage: "arrow.up") { perform(.joinAbove) } }
+        if let below { Button("Superset with \(below)", systemImage: "arrow.down") { perform(.joinBelow) } }
+        if isInSuperset { Button("Take out of superset", systemImage: "scissors") { perform(.separate) } }
     }
 }
 

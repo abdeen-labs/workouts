@@ -28,8 +28,9 @@ struct CorrectionSheet: View {
                         Text(Format.longDay(day)).type(15, digits: true).foregroundStyle(Palette.secondary).padding(.top, 4)
                         SetHeader(kind: logged.kind, fields: fields, implements: logged.implements, isPerSide: logged.isPerSide, units: units(of: logged))
                             .padding(.top, 22)
+                        let numbers = logged.sets.numbers
                         ForEach(Array(logged.sets.enumerated()), id: \.element.id) { i, row in
-                            rowView(i + 1, row, logged, fields)
+                            rowView(numbers[i], row, logged, fields)
                         }
                         Text("Tap a number to edit it.").type(14).foregroundStyle(Palette.secondary).padding(.top, 14)
                     }
@@ -53,10 +54,11 @@ struct CorrectionSheet: View {
         .sheetStyle([.large])
     }
 
-    private func rowView(_ number: Int, _ row: SetRow, _ logged: LoggedExercise, _ fields: [SetField]) -> some View {
+    private func rowView(_ number: Int?, _ row: SetRow, _ logged: LoggedExercise, _ fields: [SetField]) -> some View {
         let columns = SetColumns.kind(fields, logged.kind)
         return SetColumns(kind: columns) {
-            Text(number.formatted()).type(15, .medium, digits: true).foregroundStyle(Palette.placeholder)
+            SetNumber(number: number)
+                .accessibilityLabel(Text(logged.sets.firstIndex { $0.id == row.id }.map { logged.sets.spokenNumber($0, logged.kind) } ?? ""))
             switch columns {
             case .pair:
                 cell(fields[0], row, logged, 38)
@@ -115,7 +117,7 @@ struct CorrectionSheet: View {
     private func hint(_ logged: LoggedExercise) -> String {
         guard let i = logged.sets.firstIndex(where: { $0.id == target?.row }) else { return "" }
         let was = Format.set(logged.sets[i].values, kind: logged.kind, units: app.settings.units)
-        return logged.kind == .cardio ? String(localized: "Segment \(i + 1) · was \(was)") : String(localized: "Set \(i + 1) · was \(was)")
+        return String(localized: "\(logged.sets.spokenNumber(i, logged.kind)) · was \(was)")
     }
 
     private func fields(of logged: LoggedExercise) -> [SetField] {

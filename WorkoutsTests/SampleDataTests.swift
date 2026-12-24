@@ -29,7 +29,7 @@ import Testing
 
     @Test func whatIsChangedStaysUntilItIsStartedOver() throws {
         let first = try open(.week)
-        _ = first.library.saveWorkout(nil, name: "Mine", exerciseIDs: ["pull-up"])
+        _ = first.library.saveWorkout(nil, name: "Mine", exercises: ["pull-up"])
         let again = try open(.week)
         #expect(again.library.workouts.map(\.name).sorted() == ["Lower Body", "Mine", "Upper Body"])
         folder = .temporaryDirectory.appending(path: "\(name)-2")

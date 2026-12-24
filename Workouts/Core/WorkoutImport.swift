@@ -8,7 +8,7 @@ import Foundation
 /// A workout read from a list, for the user to check before it is saved.
 struct WorkoutDraft: Sendable, Equatable {
     var name: String
-    var exerciseIDs: [String]
+    var exercises: ExerciseList
     /// What was on the list and is not in the catalog, as it was written.
     var missing: [String] = []
 }
@@ -19,6 +19,8 @@ struct WorkoutReply: Sendable, Equatable {
         var written: String
         /// The catalog's name for it. Empty when it has none.
         var match: String
+        /// The same for neighbors that are done in turns. Empty for all others.
+        var superset = ""
     }
     var name: String
     var lines: [Line]
@@ -50,17 +52,21 @@ enum WorkoutImport {
     /// The model's names are looked up, so an exercise it made up ends as missing.
     static func drafts(_ replies: [WorkoutReply], catalog: Catalog) -> [WorkoutDraft] {
         replies.compactMap { reply in
-            var draft = WorkoutDraft(name: reply.name.trimmingCharacters(in: .whitespacesAndNewlines), exerciseIDs: [])
+            var draft = WorkoutDraft(name: reply.name.trimmingCharacters(in: .whitespacesAndNewlines), exercises: [])
+            var groups: [[String]] = [], open = ""
             for line in reply.lines {
                 if let exercise = catalog.named(line.match) ?? catalog.named(line.written) {
-                    if !draft.exerciseIDs.contains(exercise.id) { draft.exerciseIDs.append(exercise.id) }
+                    guard !groups.contains(where: { $0.contains(exercise.id) }) else { continue }
+                    if !line.superset.isEmpty, line.superset == open { groups[groups.count - 1].append(exercise.id) } else { groups.append([exercise.id]) }
+                    open = line.superset
                 } else {
                     // Some models leave the sets on: "JM Press 3x10".
                     let written = (line.written.isEmpty ? line.match : line.written).replacing(#/[\s,:–-]*\d+\s*[x×]\s*\d.*$/#, with: "")
                     if !written.isEmpty, !draft.missing.contains(written) { draft.missing.append(written) }
                 }
             }
-            return draft.exerciseIDs.isEmpty && draft.missing.isEmpty ? nil : draft
+            draft.exercises = ExerciseList(groups: groups)
+            return draft.exercises.isEmpty && draft.missing.isEmpty ? nil : draft
         }
     }
 

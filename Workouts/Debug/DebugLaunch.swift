@@ -200,7 +200,7 @@ struct DebugStage<Content: View>: View {
         case "change": if let item = app.library.openPlans(on: day).first { ChangePlanSheet(item: item) {} }
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }
-        case "picker": PickerSheet { _ in }
+        case "picker": PickerSheet { _, _ in }
         case "import": ImportSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))
@@ -228,9 +228,9 @@ struct Seed {
 
     func fill() {
         let created = today.adding(-400).date()
-        let upper = Workout(name: "Upper Body", exerciseIDs: Self.upper, createdAt: created)
-        let lower = Workout(name: "Lower Body", exerciseIDs: Self.lower.filter { catalog[$0] != nil }, createdAt: created + 1)
-        let walk = Workout(name: "Incline Walk", exerciseIDs: Self.walk, createdAt: created + 2)
+        let upper = Workout(name: "Upper Body", exercises: ExerciseList(Self.upper), createdAt: created)
+        let lower = Workout(name: "Lower Body", exercises: ExerciseList(Self.lower).filter { catalog[$0] != nil }, createdAt: created + 1)
+        let walk = Workout(name: "Incline Walk", exercises: ExerciseList(Self.walk), createdAt: created + 2)
         [upper, lower, walk].forEach(context.insert)
 
         // Newest first: what was done on each day before today, until there are 148 workouts.
@@ -281,8 +281,8 @@ struct Seed {
     /// Someone who started six days ago.
     func fillWeek() {
         let created = today.adding(-6).date()
-        let upper = Workout(name: "Upper Body", exerciseIDs: Self.upper, createdAt: created)
-        let lower = Workout(name: "Lower Body", exerciseIDs: Self.lower.filter { catalog[$0] != nil }, createdAt: created + 1)
+        let upper = Workout(name: "Upper Body", exercises: ExerciseList(Self.upper), createdAt: created)
+        let lower = Workout(name: "Lower Body", exercises: ExerciseList(Self.lower).filter { catalog[$0] != nil }, createdAt: created + 1)
         [upper, lower].forEach(context.insert)
         log(upper, on: today.adding(-6), recent: 40, progress: 0.1)
         rest(today.adding(-5))
@@ -300,7 +300,7 @@ struct Seed {
         let start = Calendar.current.date(bySettingHour: 18, minute: 5, second: 0, of: day.date())!
         let plan = PlanItem(day: day, workout: workout, createdAt: start)
         context.insert(plan)
-        let session = Session(workoutID: workout.id, planItemID: plan.id, name: workout.name, exerciseIDs: workout.exerciseIDs,
+        let session = Session(workoutID: workout.id, planItemID: plan.id, name: workout.name, exercises: workout.exercises,
                               startedAt: start, day: day)
         session.endedAt = start + minutes * 60
         context.insert(session)

@@ -11,9 +11,15 @@ struct Catalog: Sendable {
 
     enum LoadError: Error { case missing(String) }
 
-    init(exercises: [Exercise]) {
+    /// - Parameter removed: Known by their ids because they are in the log, and offered nowhere.
+    init(exercises: [Exercise], removed: [Exercise] = []) {
         self.exercises = exercises.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        byID = Dictionary((exercises + removed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// With the user's own exercises among the others.
+    func with(_ own: [Exercise], removed: [Exercise]) -> Catalog {
+        own.isEmpty && removed.isEmpty ? self : Catalog(exercises: exercises + own, removed: removed)
     }
 
     /// `own` holds the exercises the dataset does not have. Where both have one, the dataset's is used.
@@ -65,7 +71,9 @@ struct Catalog: Sendable {
         let candidates = exercises.filter { other in
             guard other.id != exercise.id, !used.contains(other.id) else { return false }
             if let group = exercise.variationGroup { return other.variationGroup == group }
-            return other.mechanic == exercise.mechanic && !primary.isDisjoint(with: other.primaryMuscles)
+            // Nobody asks for the mechanic of an exercise they made.
+            let isAlike = other.mechanic == exercise.mechanic || other.isOwn || exercise.isOwn
+            return isAlike && !primary.isDisjoint(with: other.primaryMuscles)
         }
         let words = Self.words(exercise.name)
         func score(_ other: Exercise) -> (Int, Int, Int) {

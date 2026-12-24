@@ -48,7 +48,7 @@ struct ExerciseHistoryView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             Text(Format.shortDay(entry.session.day)).foregroundStyle(Palette.secondary)
                                 .fixedSize()
-                            Text(entry.exercise.sets.map { Format.set($0.values, kind: entry.exercise.kind, units: units).joinedByHardSpaces }.joined(separator: " · "))
+                            Text(entry.exercise.workingSets.map { Format.set($0.values, kind: entry.exercise.kind, units: units).joinedByHardSpaces }.joined(separator: " · "))
                                 .fontWeight(.medium)
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: .infinity, alignment: .trailing)

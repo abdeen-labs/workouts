@@ -44,6 +44,15 @@ enum CoachSummary {
         }
         if !regions.isEmpty { lines += ["", "VOLUME BY BODY PART (\(units.weight.rawValue), newest week first)"] + regions }
 
+        let muscles = (0..<(days / 7)).map { week in
+            MuscleSets.count(recent.filter { (week * 7..<week * 7 + 7).contains($0.day.days(until: today)) }, catalog: catalog)
+        }
+        let trained = MuscleGroup.allCases.filter { muscle in muscles.contains { $0[muscle] != nil } }
+        if !trained.isEmpty {
+            lines += ["", "SETS PER MUSCLE (newest week first; one where it helps counts half, warm-ups do not count)"]
+            lines += trained.map { muscle in "\(muscle.name): \(muscles.map { Format.plain($0[muscle] ?? 0) }.joined(separator: ", "))" }
+        }
+
         lines += ["", "WORKOUTS (newest first)"]
         lines += recent.reversed().map { session in
             "\(session.day) \(weekday(session.day)): \(session.name), \(Int((session.duration / 60).rounded())) min, \(session.setCount) sets"
@@ -59,7 +68,7 @@ enum CoachSummary {
             if let best = history.best(for: id) { notes.append("all-time best \(Format.headline(best))") }
             lines.append("\(info.name) [\((info.primaryMuscles).joined(separator: ", "))]" + (notes.isEmpty ? "" : " (\(notes.joined(separator: "; ")))"))
             lines += entries.reversed().map { entry in
-                "  \(entry.session.day): " + entry.exercise.sets.map { Format.set($0.values, kind: entry.exercise.kind, units: units) }.joined(separator: "; ")
+                "  \(entry.session.day): " + sets(entry.exercise, units)
             }
         }
 

@@ -213,9 +213,9 @@ import Testing
         engine.add([catalog["front-squat"]!])
         engine.remove(engine.exercises.first { $0.exerciseID == "incline-db-press" }!)
         let ending = try #require(engine.end())
-        #expect(ending.listBefore == ids)
+        #expect(ending.listBefore == ExerciseList(ids))
         #expect(workout.exerciseIDs == ["high-plank", "pull-up", "front-squat"])
-        world.library.saveWorkout(workout, name: workout.name, exerciseIDs: try #require(ending.listBefore))
+        world.library.saveWorkout(workout, name: workout.name, exercises: try #require(ending.listBefore))
         #expect(workout.exerciseIDs == ids)
     }
 
@@ -264,7 +264,7 @@ import Testing
         #expect(!world.library.remove(item))
         #expect(!world.library.replace(item, with: nil))
         #expect(SessionEngine.start(workout, plan: item, library: world.library, units: lb) == nil)
-        world.library.saveWorkout(workout, name: "Renamed", exerciseIDs: ["pull-up", "front-squat"])
+        world.library.saveWorkout(workout, name: "Renamed", exercises: ["pull-up", "front-squat"])
         #expect(item.name == "Upper Body" && item.exerciseIDs == ["pull-up"])
         #expect(world.library.dayLog.status(day("2026-12-19")) == .missed)
     }
@@ -272,7 +272,7 @@ import Testing
     @Test func openDaysFollowTheWorkout() throws {
         let workout = world.workout("Upper Body", ["pull-up"])
         let item = try #require(world.library.plan(workout, on: day("2026-12-21")))
-        world.library.saveWorkout(workout, name: "Pull", exerciseIDs: ["pull-up", "front-squat"])
+        world.library.saveWorkout(workout, name: "Pull", exercises: ["pull-up", "front-squat"])
         #expect(item.name == "Pull" && item.exerciseIDs.count == 2)
         world.library.delete(workout)
         #expect(world.library.openPlans(on: day("2026-12-21")).isEmpty)

@@ -68,7 +68,7 @@ final class World {
     func workout(_ ids: [String]) -> Workout { workout("Upper Body", ids) }
 
     func workout(_ name: String, _ ids: [String]) -> Workout {
-        library.saveWorkout(nil, name: name, exerciseIDs: ids)
+        library.saveWorkout(nil, name: name, exercises: ExerciseList(ids))
     }
 
     func start(_ workout: Workout, plan: PlanItem? = nil) -> SessionEngine {

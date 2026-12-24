@@ -89,6 +89,8 @@ struct SetRow: Codable, Sendable, Equatable, Identifiable {
     var id = UUID()
     /// Which of last time's rows this one shows in grey. Nil for rows the user added.
     var sourceIndex: Int?
+    /// Kept in the log, but it adds nothing to the totals and cannot be a best.
+    var isWarmUp = false
     var values = SetValues()
     var clockStartedAt: Date?
     /// When the row became a set.
@@ -98,19 +100,21 @@ struct SetRow: Codable, Sendable, Equatable, Identifiable {
 enum GreyValues {
     static let rowsWhenNeverDone = 3
 
-    /// The rows an exercise starts with: one per set last time, or three empty ones.
-    static func startingRows(last: [SetValues]) -> [SetRow] {
-        let count = last.isEmpty ? rowsWhenNeverDone : last.count
-        return (0..<count).map { SetRow(sourceIndex: last.isEmpty ? nil : $0) }
+    /// The rows an exercise starts with: one per set last time, warm-ups too, or three empty ones.
+    static func startingRows(last: [SetRow]) -> [SetRow] {
+        guard !last.isEmpty else { return (0..<rowsWhenNeverDone).map { _ in SetRow() } }
+        return last.enumerated().map { SetRow(sourceIndex: $0, isWarmUp: $1.isWarmUp) }
     }
 
     /// What each row shows in grey, top to bottom. Last time's numbers, except that a weight the user changed
     /// carries down to the rows after it, and a row with no last time takes the weight of the row above.
-    static func placeholders(rows: [SetRow], last: [SetValues], units: UnitPreference) -> [SetValues] {
+    /// A warm-up has a weight of its own: it neither takes one nor passes it on.
+    static func placeholders(rows: [SetRow], last: [SetRow], units: UnitPreference) -> [SetValues] {
         var changed: Double?
         var above: Double?
         return rows.map { row in
-            var grey = row.sourceIndex.flatMap { last.indices.contains($0) ? last[$0].shown(in: units) : nil } ?? SetValues()
+            var grey = row.sourceIndex.flatMap { last.indices.contains($0) ? last[$0].values.shown(in: units) : nil } ?? SetValues()
+            if row.isWarmUp { return grey }
             if let weight = changed ?? (row.sourceIndex == nil ? above : nil) {
                 grey.weight = weight
                 grey.weightUnit = units.weight
@@ -122,6 +126,34 @@ enum GreyValues {
                 above = grey.weight
             }
             return grey
+        }
+    }
+
+    /// Makes a row a warm-up, or a set again. The warm-up comes on top of the sets, so a row is added below for the one it
+    /// took, and goes again with it. Last time's numbers stay with the sets, in their order.
+    static func toggleWarmUp(_ rows: inout [SetRow], at i: Int, last: [SetRow]) {
+        guard rows.indices.contains(i) else { return }
+        var sources = rows.filter { !$0.isWarmUp }.map(\.sourceIndex)
+        rows[i].isWarmUp.toggle()
+        if rows[i].isWarmUp {
+            let taken = Set(rows.indices.filter { $0 != i && rows[$0].isWarmUp }.map { rows[$0].sourceIndex })
+            rows[i].sourceIndex = last.indices.first { last[$0].isWarmUp && !taken.contains($0) }
+            rows.append(SetRow())
+        } else if let spare = rows.indices.last(where: { $0 != i && !rows[$0].isWarmUp && rows[$0].values.isEmpty && rows[$0].clockStartedAt == nil }) {
+            rows.remove(at: spare)
+        }
+        for row in rows.indices where !rows[row].isWarmUp { rows[row].sourceIndex = sources.isEmpty ? nil : sources.removeFirst() }
+    }
+}
+
+extension [SetRow] {
+    /// What each row is called: 1, 2, 3 for the sets, and nil for a warm-up.
+    var numbers: [Int?] {
+        var count = 0
+        return map { row in
+            if row.isWarmUp { return nil }
+            count += 1
+            return count
         }
     }
 }

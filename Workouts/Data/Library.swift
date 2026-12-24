@@ -10,8 +10,14 @@ import SwiftData
 @MainActor @Observable
 final class Library {
     @ObservationIgnored let context: ModelContext
-    @ObservationIgnored let catalog: Catalog
+    /// The exercises that come with the app.
+    @ObservationIgnored private let bundled: Catalog
     @ObservationIgnored let now: () -> Date
+
+    /// All exercises there are, with the user's own.
+    private(set) var catalog: Catalog
+    /// The user's own, by name.
+    private(set) var ownExercises: [CustomExercise] = []
 
     private(set) var history = History()
     private(set) var workouts: [Workout] = []
@@ -28,6 +34,7 @@ final class Library {
 
     init(context: ModelContext, catalog: Catalog, firstUse: DayKey, now: @escaping () -> Date = { Date() }) {
         self.context = context
+        bundled = catalog
         self.catalog = catalog
         self.firstUse = firstUse
         self.now = now
@@ -41,12 +48,22 @@ final class Library {
     }
 
     func reload() {
+        reloadExercises()
         let sessions = (try? context.fetch(FetchDescriptor<Session>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
         history = History(sessions.compactMap(LoggedSession.init).map { $0.weighed(bodyWeights) })
         active = sessions.last { $0.endedAt == nil }
         startedPlanIDs = Set(sessions.compactMap(\.planItemID))
         reloadWorkouts()
         reloadPlans()
+    }
+
+    private func reloadExercises() {
+        let all = (try? context.fetch(FetchDescriptor<OwnExercise>())) ?? []
+        let own = all.filter { !$0.isRemoved }.map(\.details).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let removed = all.filter(\.isRemoved).map(\.details)
+        guard own != ownExercises || catalog.exercises.count != bundled.exercises.count + own.count || removed.contains(where: { catalog[$0.id] == nil }) else { return }
+        ownExercises = own
+        catalog = bundled.with(own.map(Exercise.init), removed: removed.map(Exercise.init))
     }
 
     private func reloadWorkouts() {
@@ -117,7 +134,7 @@ final class Library {
         item.isRest = workout == nil
         item.workoutID = workout?.id
         item.name = workout?.name ?? ""
-        item.exerciseIDs = workout?.exerciseIDs ?? []
+        item.exercises = workout?.exercises ?? []
         save()
         reloadPlans()
         return true
@@ -146,20 +163,20 @@ final class Library {
     func workout(_ id: UUID?) -> Workout? { workouts.first { $0.id == id } }
 
     @discardableResult
-    func saveWorkout(_ workout: Workout?, name: String, exerciseIDs: [String]) -> Workout {
+    func saveWorkout(_ workout: Workout?, name: String, exercises: ExerciseList) -> Workout {
         let saved: Workout
         if let workout {
             workout.name = name
-            workout.exerciseIDs = exerciseIDs
+            workout.exercises = exercises
             saved = workout
         } else {
-            saved = Workout(name: name, exerciseIDs: exerciseIDs, createdAt: now())
+            saved = Workout(name: name, exercises: exercises, createdAt: now())
             context.insert(saved)
         }
         // Days that have not ended follow the workout. Days that have, do not.
         for item in plans.values.joined() where item.workoutID == saved.id && item.day >= today && !startedPlanIDs.contains(item.id) {
             item.name = name
-            item.exerciseIDs = exerciseIDs
+            item.exercises = exercises
         }
         save()
         reloadWorkouts()
@@ -185,6 +202,48 @@ final class Library {
             let first = lastDone[a.id] ?? .distantPast, second = lastDone[b.id] ?? .distantPast
             return first == second ? a.createdAt < b.createdAt : first < second
         }
+    }
+
+    // MARK: Exercises
+
+    /// Whether another exercise already has this name, so that two cannot be mixed up.
+    func isTaken(exerciseName name: String, except id: String? = nil) -> Bool {
+        let key = SearchText.key(name)
+        return catalog.exercises.contains { $0.id != id && SearchText.key($0.name) == key }
+    }
+
+    /// Adds an exercise of the user's own, or changes it. What was logged keeps the way it was logged.
+    @discardableResult
+    func saveExercise(_ details: CustomExercise) -> Exercise {
+        var details = details
+        details.name = details.trimmedName
+        let id = details.id
+        if let saved = try? context.fetch(FetchDescriptor<OwnExercise>(predicate: #Predicate { $0.id == id })).first {
+            saved.details = details
+            saved.isRemoved = false
+        } else {
+            context.insert(OwnExercise(details, createdAt: now()))
+        }
+        save()
+        reloadExercises()
+        return Exercise(details)
+    }
+
+    /// Takes it out of the saved workouts too. One that was logged is still known by its name.
+    func deleteExercise(_ id: String) {
+        guard let saved = try? context.fetch(FetchDescriptor<OwnExercise>(predicate: #Predicate { $0.id == id })).first else { return }
+        for workout in workouts where workout.exerciseIDs.contains(id) {
+            let left = workout.exercises.filter { $0 != id }
+            if left.isEmpty { delete(workout) } else { saveWorkout(workout, name: workout.name, exercises: left) }
+        }
+        if isLogged(id) { saved.isRemoved = true } else { context.delete(saved) }
+        save()
+        reloadExercises()
+    }
+
+    /// Also in a running workout.
+    func isLogged(_ exerciseID: String) -> Bool {
+        ((try? context.fetchCount(FetchDescriptor<SessionExercise>(predicate: #Predicate { $0.exerciseID == exerciseID }))) ?? 0) > 0
     }
 
     // MARK: Rest lengths

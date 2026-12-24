@@ -33,7 +33,7 @@ struct WorkoutsScreen: View {
                         .padding(.bottom, 8)
                         ForEach(workouts) { workout in
                             WorkoutCard(workout: workout, name: workout.name, status: app.library.status(of: workout),
-                                        exercises: workout.exerciseIDs.compactMap { app.catalog[$0] }) { building = .edit(workout) }
+                                        exercises: workout.exercises.filter { app.catalog[$0] != nil }) { building = .edit(workout) }
                         }
                     }
                     .padding(.horizontal, Metric.margin)
@@ -57,13 +57,16 @@ private struct WorkoutCard: View {
     /// Copied, so a card on its way out does not read a deleted workout.
     let name: String
     let status: String?
-    let exercises: [Exercise]
+    let exercises: ExerciseList
     let edit: () -> Void
     @State private var isDeleting = false
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Button(action: edit) { WorkoutFace(name: name, status: status, exercises: exercises) }
+        Button(action: edit) { 
+            WorkoutFace(name: name, status: status, exercises: exercises.ids.compactMap { app.catalog[$0] },
+                        lines: WorkoutFace.Line.all(exercises) { app.catalog[$0]?.name ?? $0 })
+        }
             .buttonStyle(.quiet)
             .swipeToDelete("Delete workout", radius: WorkoutFace.radius, isAsking: $isDeleting) { withAnimation(.snappy) { app.library.delete(workout) } }
     }

@@ -18,14 +18,17 @@ enum CoachRequest: Sendable, Equatable {
     case showExercise(String)
     /// An empty day leaves that end open.
     case showLog(from: String, to: String)
+    /// An entry is one exercise, or several joined by " + " for a superset.
     case createWorkout(name: String, exercises: [String])
     /// An empty name or list stays as it is.
     case changeWorkout(String, name: String, exercises: [String])
     case deleteWorkout(String)
+    /// For one the app does not have. How it is logged is one of `CoachActions.kinds`.
+    case createExercise(name: String, logged: String, muscles: [String], helping: [String], equipment: String, isPerSide: Bool)
     case plan([Day])
     case startWorkout(String)
     case setRest(exercise: String, seconds: Int)
-    case correctSet(day: String, exercise: String, set: Int, numbers: [SetField: Double])
+    case correctSet(day: String, exercise: String, set: Int, isWarmUp: Bool = false, numbers: [SetField: Double])
 }
 
 /// Something the Coach did, or asks to do. Kept with the answer it belongs to, as values, so it can still be shown when what
@@ -33,7 +36,8 @@ enum CoachRequest: Sendable, Equatable {
 struct CoachChange: Codable, Sendable, Equatable, Identifiable {
     struct List: Codable, Sendable, Equatable {
         var name: String
-        var exerciseIDs: [String]
+        var exercises: ExerciseList
+        var exerciseIDs: [String] { exercises.ids }
     }
 
     struct Planned: Codable, Sendable, Equatable {
@@ -72,6 +76,7 @@ struct CoachChange: Codable, Sendable, Equatable, Identifiable {
         case created(UUID, List)
         case changed(UUID, before: List, after: List)
         case deleted(UUID, List)
+        case exercise(CustomExercise)
         case planned([Day])
         case rest(exerciseID: String, before: Int, after: Int)
         case corrected(Correction)
@@ -80,7 +85,7 @@ struct CoachChange: Codable, Sendable, Equatable, Identifiable {
         var needsConfirmation: Bool {
             switch self {
             case .deleted, .corrected: true
-            case .created, .changed, .planned, .rest: false
+            case .created, .changed, .exercise, .planned, .rest: false
             }
         }
     }
@@ -118,10 +123,10 @@ extension CoachSummary {
     }
 
     /// What a chat needs on top of the log, to change things in the app.
-    static func chat(workouts: [(label: String, exerciseIDs: [String])], catalog: Catalog, today: DayKey, changes: [CoachChange]) -> String {
+    static func chat(workouts: [(label: String, exercises: ExerciseList)], catalog: Catalog, today: DayKey, changes: [CoachChange]) -> String {
         var lines = ["COMING DAYS", (0..<14).map { today.adding($0) }.map { "\($0) \(weekday($0))" }.joined(separator: ", ")]
-        lines += ["", "SAVED WORKOUTS (their exercises in order)"]
-        lines += workouts.isEmpty ? ["none yet"] : workouts.map { "\($0.label): \(names($0.exerciseIDs, catalog))" }
+        lines += ["", "SAVED WORKOUTS (their exercises in order, those of a superset joined by +)"]
+        lines += workouts.isEmpty ? ["none yet"] : workouts.map { "\($0.label): \(names($0.exercises, catalog))" }
         if !changes.isEmpty {
             lines += ["", "WHAT YOU DID IN THIS CHAT (oldest first; do not do it again unless they ask)"]
             lines += changes.map { "\(describe($0.kind, catalog)): \(state($0))" }
@@ -129,8 +134,13 @@ extension CoachSummary {
         return lines.joined(separator: "\n")
     }
 
-    static func names(_ exerciseIDs: [String], _ catalog: Catalog) -> String {
-        exerciseIDs.compactMap { catalog[$0]?.name }.joined(separator: ", ")
+    static func names(_ exercises: ExerciseList, _ catalog: Catalog) -> String {
+        exercises.groups.map { $0.compactMap { catalog[$0]?.name }.joined(separator: " + ") }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// The sets of an exercise as they were logged, the warm-ups marked.
+    static func sets(_ exercise: LoggedExercise, _ units: UnitPreference) -> String {
+        exercise.sets.map { ($0.isWarmUp ? "warm-up " : "") + Format.set($0.values, kind: exercise.kind, units: units) }.joined(separator: "; ")
     }
 
     static func names(_ planned: [CoachChange.Planned]) -> String {
@@ -143,6 +153,7 @@ extension CoachSummary {
         case .changed(_, let before, let after):
             before.name == after.name ? "Changed the workout \(after.name)" : "Changed the workout \(before.name), now called \(after.name)"
         case .deleted(_, let list): "Delete the workout \(list.name)"
+        case .exercise(let exercise): "Added the exercise \(exercise.name)"
         case .planned(let days): "Planned " + days.map { "\($0.day) \(names($0.after))" }.joined(separator: "; ")
         case .rest(let id, _, let after): "Set the rest for \(catalog[id]?.name ?? id) to \(after) seconds"
         case .corrected(let set):

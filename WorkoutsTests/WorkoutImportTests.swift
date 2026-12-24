@@ -14,22 +14,22 @@ import UIKit
 
     @Test func namesAreLookedUpAndKeepTheirOrder() {
         let draft = drafts(("rdl", "Romanian Deadlift"), ("reverse crossovers", "cable reverse fly"), ("trap bar", "Trap Bar Deadlift"))
-        #expect(draft == [WorkoutDraft(name: "Pull", exerciseIDs: ["romanian-deadlift", "cable-reverse-fly", "hex-bar-deadlift"])])
+        #expect(draft == [WorkoutDraft(name: "Pull", exercises: ["romanian-deadlift", "cable-reverse-fly", "hex-bar-deadlift"])])
     }
 
     @Test func whatTheAppDoesNotHaveIsNamedAndNotReplaced() {
         #expect(drafts(("Belt squat - 3 x 10", ""), ("Pendulum squat", "Pendulum Squat"), ("JM Press 3x8-12", ""))
-            == [WorkoutDraft(name: "Pull", exerciseIDs: [], missing: ["Belt squat", "Pendulum squat", "JM Press"])])
+            == [WorkoutDraft(name: "Pull", exercises: [], missing: ["Belt squat", "Pendulum squat", "JM Press"])])
     }
 
     @Test func anEmptyMatchIsStillFoundByWhatWasWritten() {
-        #expect(drafts(("Hack Squat", "")).first?.exerciseIDs == ["hack-squat"])
+        #expect(drafts(("Hack Squat", "")).first?.exercises == ["hack-squat"])
         // Several could be meant, so none is picked.
         #expect(drafts(("squat", "")).first?.missing == ["squat"])
     }
 
     @Test func anExerciseIsInAWorkoutOnce() {
-        #expect(drafts(("bench 3x5", "Barbell Bench Press"), ("bench 2x10", "Barbell Bench Press")).first?.exerciseIDs == ["bench-press"])
+        #expect(drafts(("bench 3x5", "Barbell Bench Press"), ("bench 2x10", "Barbell Bench Press")).first?.exercises == ["bench-press"])
     }
 
     @Test func emptyWorkoutsAreLeftOut() {

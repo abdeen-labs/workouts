@@ -10,8 +10,13 @@ struct LoggedExercise: Sendable, Identifiable, Equatable {
     var kind: ExerciseKind
     var implements: Int
     var isPerSide: Bool
+    /// The same for the exercises that were done in turns with this one. Nil when there were none.
+    var superset: UUID? = nil
     /// Entered sets only.
     var sets: [SetRow]
+
+    /// Those that count toward totals and bests.
+    var workingSets: [SetRow] { sets.filter { !$0.isWarmUp } }
 }
 
 struct LoggedSession: Sendable, Identifiable, Equatable {
@@ -26,7 +31,8 @@ struct LoggedSession: Sendable, Identifiable, Equatable {
     var bodyKg: Double? = nil
 
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
-    var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+    /// Without warm-ups.
+    var setCount: Int { exercises.reduce(0) { $0 + $1.workingSets.count } }
 
     func weighed(_ weights: BodyWeights) -> LoggedSession {
         var session = self
@@ -44,7 +50,7 @@ struct History: Sendable {
     init(_ sessions: [LoggedSession] = []) {
         self.sessions = sessions.sorted { $0.start < $1.start }
         for (s, session) in self.sessions.enumerated() {
-            for (e, exercise) in session.exercises.enumerated() where !exercise.sets.isEmpty {
+            for (e, exercise) in session.exercises.enumerated() where !exercise.workingSets.isEmpty {
                 index[exercise.exerciseID, default: []].append((s, e))
             }
         }
@@ -54,15 +60,15 @@ struct History: Sendable {
 
     func sessions(on day: DayKey) -> [LoggedSession] { sessions.filter { $0.day == day } }
 
-    /// The exercise's entries, oldest first.
+    /// The exercise's entries, oldest first. Not those with nothing but warm-ups.
     func entries(for exerciseID: String) -> [(session: LoggedSession, exercise: LoggedExercise)] {
         (index[exerciseID] ?? []).map { (sessions[$0.session], sessions[$0.session].exercises[$0.exercise]) }
     }
 
-    /// Last time's sets: the last session in which the user entered any for this exercise.
-    func lastSets(for exerciseID: String) -> [SetValues] {
+    /// Last time's sets with their warm-ups: the last session in which the user entered any for this exercise.
+    func lastSets(for exerciseID: String) -> [SetRow] {
         guard let last = index[exerciseID]?.last else { return [] }
-        return sessions[last.session].exercises[last.exercise].sets.map(\.values)
+        return sessions[last.session].exercises[last.exercise].sets
     }
 
     /// Exercise ids, most recently done first.

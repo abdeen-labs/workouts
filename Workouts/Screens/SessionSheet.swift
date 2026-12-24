@@ -18,9 +18,22 @@ struct SessionSheet: View {
                 let bests = Dictionary(app.library.history.bests(in: session).map { ($0.exerciseID, $0.headline) }) { first, _ in first }
                 VStack(alignment: .leading, spacing: 10) {
                     header(session)
-                    ForEach(session.exercises) { exercise in
-                        LoggedCard(exercise: exercise, name: app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID,
-                                   best: bests[exercise.exerciseID]?.values, units: app.settings.units)
+                    ForEach(session.exercises.supersets(\.superset), id: \.first?.id) { group in
+                        VStack(spacing: 0) {
+                            ForEach(group) { exercise in
+                                LoggedPart(exercise: exercise, name: app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID,
+                                           best: bests[exercise.exerciseID]?.values, units: app.settings.units)
+                                    .padding(.leading, group.count > 1 ? 14 : 0)
+                                    .background {
+                                        if group.count > 1 {
+                                            let isFirst = exercise.id == group.first?.id, isLast = exercise.id == group.last?.id
+                                            SupersetBar(isFirst: isFirst, isLast: isLast)
+                                                .padding(.leading, 16).padding(.top, isFirst ? 17 : 0).padding(.bottom, isLast ? 17 : 0)
+                                        }
+                                    }
+                            }
+                        }
+                        .background(Palette.control, in: .rect(cornerRadius: 22, style: .continuous))
                     }
                 }
                 .padding(.horizontal, Metric.margin)
@@ -56,7 +69,7 @@ struct SessionSheet: View {
 }
 
 /// An exercise and the sets that were entered. A set that beat everything before it is orange.
-private struct LoggedCard: View {
+private struct LoggedPart: View {
     let exercise: LoggedExercise
     let name: String
     let best: SetValues?
@@ -65,35 +78,36 @@ private struct LoggedCard: View {
     @ScaledMetric(relativeTo: .title3) private var column: CGFloat = 84
 
     var body: some View {
-        let bestSet = best.flatMap { best in exercise.sets.first { $0.values == best }?.id }
+        let bestSet = best.flatMap { best in exercise.workingSets.first { $0.values == best }?.id }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(name).type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
                 if let caption { Text(caption).type(13).foregroundStyle(Palette.secondary) }
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
-                ForEach(exercise.sets) { set(of: $0.values, isBest: $0.id == bestSet) }
+                ForEach(exercise.sets) { set(of: $0.values, isWarmUp: $0.isWarmUp, isBest: $0.id == bestSet) }
             }
         }
         .padding(18)
-        .background(Palette.control, in: .rect(cornerRadius: 22, style: .continuous))
         // A grid is not combined, so the sets are spoken from here.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(name))
         .accessibilityValue(Text(exercise.sets.map { set in
             let text = Format.set(set.values, kind: exercise.kind, units: units)
+            if set.isWarmUp { return "\(String(localized: "Warm-up")), \(text)" }
             return set.id == bestSet ? "\(text), \(String(localized: "New best"))" : text
         }.joined(separator: ", ")))
     }
 
-    private func set(of values: SetValues, isBest: Bool) -> some View {
+    private func set(of values: SetValues, isWarmUp: Bool, isBest: Bool) -> some View {
         let distance = exercise.kind == .cardio ? Format.distance(values) : nil
         return VStack(alignment: .leading, spacing: 2) {
             Text(distance == nil ? Format.set(values, kind: exercise.kind, units: units) : Format.clock(values.seconds ?? 0))
                 .type(20, .semibold, em: -0.01, digits: true).lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(isBest ? Palette.accent : Palette.primary)
+                .foregroundStyle(isBest ? Palette.accent : isWarmUp ? Palette.secondary : Palette.primary)
             if let distance { Text(distance).type(13, digits: true).foregroundStyle(isBest ? Palette.accent : Palette.secondary) }
             if isBest { Text("New best").type(13).foregroundStyle(Palette.accent) }
+            if isWarmUp { Text("Warm-up").type(13).foregroundStyle(Palette.secondary) }
         }
     }
 

@@ -82,7 +82,7 @@ import Testing
 
     @Test func keepChangesIsOnAndCanBeTurnedBack() throws {
         let app = world.app()
-        let workout = app.library.saveWorkout(nil, name: "Upper", exerciseIDs: ["incline-db-press", "pull-up"])
+        let workout = app.library.saveWorkout(nil, name: "Upper", exercises: ["incline-db-press", "pull-up"])
         app.library.plan(workout, on: app.today)
         app.start(try #require(app.library.openPlans(on: app.today).first))
         let engine = try #require(app.engine)

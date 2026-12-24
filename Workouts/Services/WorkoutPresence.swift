@@ -13,6 +13,8 @@ final class WorkoutPresence {
     private var activity: String?
     private var shown: WorkoutAttributes.ContentState?
     private var restEnd: Date?
+    /// What the notification says comes next.
+    private var restText = ""
     /// Updates go out one after another, in the order they were made.
     private var queue: Task<Void, Never>?
 
@@ -71,14 +73,16 @@ final class WorkoutPresence {
 
     private func scheduleRestOver(_ engine: SessionEngine, _ state: WorkoutAttributes.ContentState) {
         let end = engine.rest.endsAt.flatMap { $0 > engine.library.now() ? $0 : nil }
-        guard end != restEnd else { return }
+        let text = "\(state.exercise) · \(state.position)"
+        guard end != restEnd || text != restText else { return }
         restEnd = end
+        restText = text
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.restID])
         guard let end else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Rest over")
-        content.body = "\(state.exercise) · \(state.position)"
+        content.body = text
         content.sound = .default
         // iOS shows it only when the app is not in front. In front, the screen and a haptic say it.
         let wait = max(1, end.timeIntervalSince(engine.library.now()))
@@ -86,7 +90,7 @@ final class WorkoutPresence {
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
         Task {
             // Asks the first time a rest starts, when it is clear what it is for.
-            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true, self.restEnd == end else { return }
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true, self.restEnd == end, self.restText == text else { return }
             try? await center.add(request)
         }
     }
@@ -99,9 +103,11 @@ extension WorkoutAttributes.ContentState {
         self.exercise = engine.info(exercise)?.name ?? exercise.exerciseID
 
         let isCardio = exercise.kind == .cardio
-        let next = rows.firstIndex { !$0.values.counts(as: exercise.kind) }
-        let number = next.map { $0 + 1 } ?? rows.count
-        position = isCardio ? String(localized: "Segment \(number) of \(rows.count)") : String(localized: "Set \(number) of \(rows.count)")
+        let open = engine.openRow(of: exercise)
+        let next = open.flatMap { open in rows.firstIndex { $0.id == open.id } }
+        let count = rows.count { !$0.isWarmUp }, number = next.flatMap { rows.numbers[$0] } ?? count
+        position = if next.map({ rows[$0].isWarmUp }) == true { String(localized: "Warm-up") }
+            else if isCardio { String(localized: "Segment \(number) of \(count)") } else { String(localized: "Set \(number) of \(count)") }
         if let next {
             lastTime = engine.lastValues(for: rows[next], of: exercise).map { Format.set($0, kind: exercise.kind, units: engine.units) }
             if exercise.kind == .weighted || exercise.kind == .bodyweight, rows[next].values.isEmpty, grey[next].counts(as: exercise.kind) {

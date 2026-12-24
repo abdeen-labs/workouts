@@ -31,7 +31,7 @@ import Testing
         let saved = perform(.createWorkout(name: " Push ", exercises: [name("bench-press"), name("pull-up")]))
         #expect(library.workouts.map(\.name) == ["Push"])
         #expect(library.workouts[0].exerciseIDs == ["bench-press", "pull-up"])
-        #expect(saved.change?.kind == .created(library.workouts[0].id, .init(name: "Push", exerciseIDs: ["bench-press", "pull-up"])))
+        #expect(saved.change?.kind == .created(library.workouts[0].id, .init(name: "Push", exercises: ["bench-press", "pull-up"])))
         #expect(perform(.createWorkout(name: "push", exercises: [name("pull-up")])).change == nil, "the name is taken")
     }
 
@@ -117,7 +117,7 @@ import Testing
 
     @Test func startingUsesTodaysPlan() throws {
         let app = world.app()
-        let push = app.library.saveWorkout(nil, name: "Push", exerciseIDs: ["bench-press"])
+        let push = app.library.saveWorkout(nil, name: "Push", exercises: ["bench-press"])
         app.library.plan(push, on: app.today)
         func begin(_ name: String) -> String {
             CoachActions(library: app.library, units: lb, history: app.library.history, start: app.coach.start).perform(.startWorkout(name), earlier: []).reply
@@ -157,13 +157,13 @@ import Testing
         }
         let change = try #require(correct(2, [.weight: 110, .reps: 6]).change)
         #expect(change.state == .asking)
-        #expect(library.history.lastSets(for: "bench-press").map(\.weight) == [100, 105])
+        #expect(library.history.lastSets(for: "bench-press").map(\.values.weight) == [100, 105])
         guard case .corrected(let wrong) = change.kind else { return #expect(Bool(false)) }
         app.library.reload()
         app.coach.correct(wrong)
         library.reload()
-        #expect(library.history.lastSets(for: "bench-press").map(\.weight) == [100, 110])
-        #expect(library.history.lastSets(for: "bench-press").map(\.reps) == [5, 6])
+        #expect(library.history.lastSets(for: "bench-press").map(\.values.weight) == [100, 110])
+        #expect(library.history.lastSets(for: "bench-press").map(\.values.reps) == [5, 6])
         #expect(perform(.correctSet(day: "2026-12-18", exercise: name("bench-press"), set: 1, numbers: [.reps: 6]), earlier: []).change != nil)
     }
 
@@ -201,7 +201,7 @@ import Testing
 
     @Test func aChangeShowsWhatIsDifferent() {
         func lines(_ before: [String], _ after: [String]) -> [WorkoutFace.Line] {
-            ChangeWords.lines(.init(name: "Push", exerciseIDs: before), .init(name: "Push", exerciseIDs: after)) { $0 }
+            ChangeWords.lines(.init(name: "Push", exercises: ExerciseList(before)), .init(name: "Push", exercises: ExerciseList(after))) { $0 }
         }
         #expect(lines(["a", "b"], ["b", "c"]) == [.init(name: "b"), .init(name: "c", look: .added), .init(name: "a", look: .removed)])
         #expect(lines(["a", "b"], ["b", "a"]) == [.init(name: "b"), .init(name: "a")])
@@ -224,7 +224,7 @@ import Testing
     /// The card of a new workout says when it is planned.
     @Test func aPlanOfNewWorkoutsNeedsNoCard() {
         let push = UUID(), pull = UUID()
-        func created(_ id: UUID) -> CoachChange { CoachChange(.created(id, .init(name: "New", exerciseIDs: []))) }
+        func created(_ id: UUID) -> CoachChange { CoachChange(.created(id, .init(name: "New", exercises: []))) }
         func plan(_ days: [(before: [UUID?], after: [UUID?])]) -> CoachChange {
             func planned(_ ids: [UUID?]) -> [CoachChange.Planned] { ids.map { .init(workoutID: $0, name: "New") } }
             return CoachChange(.planned(days.enumerated().map { .init(day: day("2026-12-20").adding($0), before: planned($1.before), after: planned($1.after)) }))

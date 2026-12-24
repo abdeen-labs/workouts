@@ -50,6 +50,10 @@ struct CoachTool: Tool {
             CoachTool("delete_workout", "Asks them whether to delete a saved workout. Only their tap deletes it.", act) { (input: WorkoutInput) in
                 .deleteWorkout(input.workout)
             },
+            CoachTool("create_exercise", "Adds an exercise the app does not have. First look for it with find_exercises, also under other names.", act) { (input: NewExerciseInput) in
+                .createExercise(name: input.name, logged: input.logged, muscles: input.muscles, helping: input.helpingMuscles ?? [],
+                                equipment: input.equipment ?? "", isPerSide: input.isPerSide ?? false)
+            },
             CoachTool("plan_days", "Sets what is planned for one or more days, today or later. It replaces what is planned on those days and leaves all other days alone.", act) { (input: PlanInput) in
                 .plan(input.days.map { CoachRequest.Day(day: $0.day, workouts: $0.workouts ?? [], isRest: $0.isRestDay ?? false) })
             },
@@ -64,7 +68,7 @@ struct CoachTool: Tool {
                     .weight: input.weight, .reps: input.reps.map(Double.init), .time: input.seconds.map(Double.init), .distance: input.distance,
                     .incline: input.incline, .speed: input.speed, .level: input.level,
                 ]
-                return .correctSet(day: input.day, exercise: input.exercise, set: input.set, numbers: numbers.compactMapValues { $0 })
+                return .correctSet(day: input.day, exercise: input.exercise, set: input.set, isWarmUp: input.isWarmUp ?? false, numbers: numbers.compactMapValues { $0 })
             },
         ]
     }
@@ -125,8 +129,24 @@ private struct LogInput {
 private struct CreateInput {
     @Guide(description: "Two or three words that no other saved workout has")
     var name: String
-    @Guide(description: "The names of its exercises in the app, in order")
+    @Guide(description: "The names of its exercises in the app, in order. Exercises done in turns as a superset are one entry, joined by a plus: Dumbbell Curl + Triceps Pushdown")
     var exercises: [String]
+}
+
+@Generable(description: "A new exercise")
+private struct NewExerciseInput {
+    @Guide(description: "Its name, with the equipment if there is more than one version")
+    var name: String
+    @Guide(description: "How a set of it is logged: weight and reps, bodyweight and reps, reps, time, time and distance, or weight and distance")
+    var logged: String
+    @Guide(description: "The one or two muscles it is for, such as: chest, lats, quads")
+    var muscles: [String]
+    @Guide(description: "Muscles that help")
+    var helpingMuscles: [String]?
+    @Guide(description: "One kind of equipment, such as: barbell, dumbbell, cable, machine. Left out, it is bodyweight")
+    var equipment: String?
+    @Guide(description: "True when the reps are counted for each side")
+    var isPerSide: Bool?
 }
 
 @Generable(description: "A change to a saved workout")
@@ -135,7 +155,7 @@ private struct ChangeInput {
     var workout: String
     @Guide(description: "Its new name, if it gets one")
     var name: String?
-    @Guide(description: "All the exercises it should have afterwards, in order, with those that stay. Leave it out to keep them as they are")
+    @Guide(description: "All the exercises it should have afterwards, in order, with those that stay. A superset is one entry, joined by a plus. Leave it out to keep them as they are")
     var exercises: [String]?
 }
 
@@ -175,8 +195,10 @@ private struct CorrectInput {
     var day: String
     @Guide(description: "The exercise's name in the app")
     var exercise: String
-    @Guide(description: "Which set of that day, counted from 1")
+    @Guide(description: "Which set of that day, counted from 1 without the warm-ups")
     var set: Int
+    @Guide(description: "True when it is a warm-up. Then the set is counted among the warm-ups")
+    var isWarmUp: Bool?
     @Guide(description: "The right weight")
     var weight: Double?
     @Guide(description: "The right number of reps")

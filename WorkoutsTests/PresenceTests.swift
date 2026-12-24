@@ -61,7 +61,7 @@ import Testing
 
     @Test func buttonsReachTheRunningWorkout() async throws {
         let app = world.app()
-        let workout = app.library.saveWorkout(nil, name: "Upper", exerciseIDs: ["pull-up"])
+        let workout = app.library.saveWorkout(nil, name: "Upper", exercises: ["pull-up"])
         app.library.plan(workout, on: app.today)
         app.start(try #require(app.library.openPlans(on: app.today).first))
         app.answerLiveActivity()

@@ -29,7 +29,7 @@ struct CoachScreen: View {
             header(chat)
             if chat == nil, !coach.isReady, insights.isEmpty {
                 let hasKey = !coach.providers.isEmpty
-                Message(title: hasKey ? "No model chosen" : "No API key yet", detail: hasKey ? nil : "Add one to get weekly reviews and ask questions about your training.") { setUpButton }
+                Message(title: hasKey ? "No model chosen" : "No API key yet", detail: hasKey ? nil : "Add one to get weekly reviews, ask questions, and have your workouts made and planned.") { setUpButton }
                     .padding(.horizontal, Metric.margin).padding(.bottom, 16)
             } else {
                 conversation(chat, insights)
@@ -96,7 +96,7 @@ struct CoachScreen: View {
     // MARK: The conversation
 
     private func conversation(_ chat: Chat?, _ insights: [Insight]) -> some View {
-        Conversation(exchanges: chat?.exchanges ?? [], arriving: chat.flatMap { coach.arriving[$0.id] }, asked: asked,
+        Conversation(chat: chat?.id, exchanges: chat?.exchanges ?? [], arriving: chat.flatMap { coach.arriving[$0.id] }, asked: asked,
                      opensAtEnd: chat != nil && chat?.id != started, askAgain: chat.flatMap { chat in coach.isReady ? { askAgain(in: chat) } : nil },
                      tapped: { isAsking = false }) {
             let review = chat == nil ? coach.isReady ? coach.review : nil : chat?.opening
@@ -141,7 +141,7 @@ struct CoachScreen: View {
     private func invitation(isNew: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if isNew, coach.providers.isEmpty {
-                Text("Add an API key to get weekly reviews and ask questions about your training.")
+                Text("Add an API key to get weekly reviews, ask questions, and have your workouts made and planned.")
                     .type(15).lineSpacing(5).foregroundStyle(Palette.secondary)
             }
             setUpButton

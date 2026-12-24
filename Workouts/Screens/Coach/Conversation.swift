@@ -7,6 +7,7 @@ import SwiftUI
 /// What was said on this page, the Coach's review first. A question that was just asked goes to the top and its answer
 /// grows below it.
 struct Conversation<Opening: View>: View {
+    let chat: UUID?
     let exchanges: [Exchange]
     /// The answer being written, if there is one.
     let arriving: Coach.Arriving?
@@ -28,7 +29,7 @@ struct Conversation<Opening: View>: View {
                     opening
                     ForEach(exchanges) { exchange in
                         let isLast = exchange.id == exchanges.last?.id
-                        ExchangeView(exchange: exchange, arriving: arriving?.exchange == exchange.id ? arriving?.text : nil, showsModel: showsModel,
+                        ExchangeView(chat: chat, exchange: exchange, arriving: arriving?.exchange == exchange.id ? arriving?.text : nil, showsModel: showsModel,
                                      askAgain: isLast ? askAgain : nil)
                             .frame(minHeight: isLast && asked == exchange.id ? height : nil, alignment: .top)
                             .id(exchange.id)
@@ -55,16 +56,19 @@ struct ReviewView: View {
     let review: SavedReview
 
     var body: some View {
-        SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week))")).padding(.top, 18).padding(.bottom, 4)
-        Prose(review.review).padding(.top, 6)
+        SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week))")).padding(.top, 18)
+        // A model that writes more than it was asked to gets smaller type.
+        Prose(review.review, size: review.review.count > 260 ? 17 : 21).padding(.top, 10)
         if !review.suggestions.isEmpty {
-            SectionLabel(String(localized: "Next session")).padding(.top, 24).padding(.bottom, 4)
-            ForEach(review.suggestions, id: \.self) { Note(title: $0.title, detail: $0.detail) }
+            SectionLabel(String(localized: "Next session")).padding(.top, 28).padding(.bottom, 12)
+            VStack(alignment: .leading, spacing: 18) { ForEach(review.suggestions, id: \.self) { Note(title: $0.title, detail: $0.detail) } }
+                .padding(20)
+                .background(Palette.sheet, in: .rect(cornerRadius: WorkoutFace.radius, style: .continuous))
         }
     }
 }
 
-/// A title and a line under it, between hairlines.
+/// A title and a line under it.
 struct Note: View {
     let title: String
     let detail: String
@@ -74,31 +78,34 @@ struct Note: View {
             Text(title).type(16, .medium)
             Text(detail).type(14, digits: true).lineSpacing(3).foregroundStyle(Palette.secondary)
         }
-        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hairline()
         .accessibilityElement(children: .combine)
     }
 }
 
 private struct ExchangeView: View {
+    let chat: UUID?
     let exchange: Exchange
     /// The answer so far while it is being written. Nil once it is saved.
     let arriving: String?
     let showsModel: Bool
     let askAgain: (() -> Void)?
+    /// Nothing new came for a moment: the model is thinking or using a tool.
+    @State private var isQuiet = false
 
     var body: some View {
         let answer = arriving ?? exchange.answer
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             Text(exchange.question).type(16).lineSpacing(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 .padding(.horizontal, 16).padding(.vertical, 11)
                 .background(Palette.sheet, in: .rect(cornerRadius: 20, style: .continuous))
                 .padding(.leading, 48)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+            // Above the words, so nothing moves while they are still being written.
+            if let chat, let changes = exchange.changes { ChangeCards(changes: changes, chat: chat) }
             if !answer.isEmpty { Prose(answer) }
             if arriving != nil {
-                if answer.isEmpty { Text("Thinking…").type(17).foregroundStyle(Palette.secondary) }
+                if answer.isEmpty || isQuiet { Text("Thinking…").type(17).foregroundStyle(Palette.secondary) }
             } else {
                 if showsModel { Text(exchange.model).type(12).foregroundStyle(Palette.footnote) }
                 if exchange.isUnanswered {
@@ -110,8 +117,14 @@ private struct ExchangeView: View {
             }
         }
         .padding(.top, 8)
-        .padding(.bottom, 24)
+        .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.snappy, value: exchange.changes?.count)
+        .task(id: arriving) {
+            isQuiet = false
+            guard arriving != nil, (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }
+            isQuiet = true
+        }
     }
 }
 
@@ -146,7 +159,7 @@ struct AskField: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Ask about your training", text: $text, prompt: Text("Ask about your training").foregroundStyle(Palette.placeholder), axis: .vertical)
+                TextField("Ask a question or plan a workout", text: $text, prompt: Text("Ask a question or plan a workout").foregroundStyle(Palette.placeholder), axis: .vertical)
                     .type(16)
                     .lineLimit(1...4)
                     .focused(isFocused)
@@ -187,9 +200,13 @@ struct AskField: View {
 
 /// What a model wrote. Bold and italic are shown as such if it uses them anyway.
 struct Prose: View {
-    let text: AttributedString
+    let paragraphs: [AttributedString]
+    let size: CGFloat
 
-    init(_ text: String) { self.text = Self.styled(text) }
+    init(_ text: String, size: CGFloat = 17) {
+        paragraphs = text.split(separator: "\n\n").map { Self.styled($0.trimmingCharacters(in: .newlines)) }
+        self.size = size
+    }
 
     private static func styled(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
@@ -201,7 +218,8 @@ struct Prose: View {
     }
 
     var body: some View {
-        Text(text).type(17, digits: true).lineSpacing(5).frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 14) { ForEach(Array(paragraphs.enumerated()), id: \.offset) { Text($1).type(size, digits: true).lineSpacing(6) } }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
             // A link the model made up is not followed.
             .environment(\.openURL, OpenURLAction { _ in .discarded })

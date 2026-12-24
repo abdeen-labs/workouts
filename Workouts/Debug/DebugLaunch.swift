@@ -8,7 +8,7 @@ import SwiftData
 import SwiftUI
 
 /// `-demo <name>` opens the app on the artboards' sample data, in memory, so a screen can be held up against its
-/// artboard. The user's own data is never touched.
+/// artboard. The user's own log is never touched. Only the Coach's keys and model are the user's own.
 @MainActor
 enum DebugLaunch {
     static func model() throws -> AppModel? {
@@ -22,18 +22,9 @@ enum DebugLaunch {
 
         let container = try Store.container(inMemory: true), catalog = try Catalog.bundled()
         if demo != "empty" { Seed(context: container.mainContext, catalog: catalog, today: today).fill() }
-        // `-coach 1` has a key for one provider, `-coach 2` for two, `-coach off` is turned off. `-chats 5` adds that many chats.
-        // `-model "Some Name"` is what the chosen model is called.
+        // `-coach off` is turned off. Otherwise the Coach is the real one, with the user's own key and model. `-chats 5` adds that many chats.
         if UserDefaults.standard.string(forKey: "coach") == "off" { defaults.set(false, forKey: "coachIsOn") }
-        if let count = UserDefaults.standard.string(forKey: "coach").flatMap(Int.init) {
-            let providers = [CoachProvider.anthropic, .google].prefix(count)
-            defaults.set(providers.map(\.rawValue), forKey: "coachKeys")
-            defaults.set(providers[0].rawValue, forKey: "coachProvider")
-            let model = UserDefaults.standard.string(forKey: "model").map { CoachModel(id: $0, name: $0) } ?? DemoCoach.models(of: providers[0])[0]
-            defaults.set(try JSONEncoder().encode(model), forKey: "coachModel")
-            for provider in providers { _ = KeyStore(service: "demo.coach").save("demo", for: provider) }
-        }
-        DemoCoach.chats(UserDefaults.standard.integer(forKey: "chats")).forEach(container.mainContext.insert)
+        Seed.chats(UserDefaults.standard.integer(forKey: "chats")).forEach(container.mainContext.insert)
         // `-weight 78.2` stands in for the one in Apple Health.
         let weight = UserDefaults.standard.string(forKey: "weight").flatMap(Double.init)
         if let name = UserDefaults.standard.string(forKey: "name") { defaults.set(name, forKey: "name") }
@@ -43,7 +34,7 @@ enum DebugLaunch {
         let media = ExerciseMedia.bundled(hasPreview: UserDefaults.standard.string(forKey: "art") != "none")
         let app = AppModel(container: container, catalog: catalog, media: media, defaults: defaults,
                            presence: UserDefaults.standard.string(forKey: "presence") == nil ? nil : WorkoutPresence(),
-                           health: HealthWriter(), coach: DemoCoach(), keys: KeyStore(service: "demo.coach"),
+                           health: HealthWriter(), keys: .app, coachSetup: .standard,
                            bodyMass: { weight.map { BodyMass(kg: $0, day: today.adding(-3)) } },
                            weighIns: { weight.map { [BodyMass(kg: $0, day: today.adding(-3))] } ?? [] },
                            folder: .temporaryDirectory.appending(path: "demo"), now: { clock.now })
@@ -161,74 +152,6 @@ enum DebugLaunch {
     }
 }
 
-/// Answers with the artboard's words and never touches the network. The key "wrong" is refused.
-struct DemoCoach: CoachService {
-    static func models(of provider: CoachProvider) -> [CoachModel] {
-        ["Large", "Small"].map { CoachModel(id: "\(provider.rawValue.lowercased())-\($0.lowercased())", name: "\(provider.name) \($0)", maxOutput: 8000) }
-    }
-
-    /// Newest first.
-    @MainActor static func chats(_ count: Int, model: String = "Anthropic Large") -> [Chat] {
-        let talks: [(String, [(String, String)])] = [
-            ("Is my incline press stalling?", [
-                ("Is my incline press stalling?", "Not yet. You went from 60 × 9 to 60 × 10 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
-                ("What should I change?", "Rest a full three minutes before the second set for the next two sessions. If it still stops at 8, take 55 for the last set and aim for 12."),
-            ]),
-            ("Why did leg volume drop?", [("Why did leg volume drop?", "Friday's Lower Body ended after two exercises. The other sessions match the week before.")]),
-            ("Calf raises: how often?", [("How often should I train calves?", "You haven't trained them in two weeks. Adding two short sessions a week after squats would get them back on track.")]),
-            ("Rows or pull-ups first?", [("Should I do rows or pull-ups first?", "Pull-ups, since your performance on them drops fastest when you're tired.")]),
-            ("A four day split", [("Can you fit my training into four days?", "Yes. Upper, lower, rest, upper, lower covers everything you do now.")]),
-        ]
-        return talks.prefix(count).enumerated().map { index, talk in
-            let chat = Chat(title: talk.0, createdAt: Date() - [0, 26, 75, 100, 820][index] * 3600)
-            chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: model) }
-            return chat
-        }
-    }
-
-    func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel] {
-        try await Task.sleep(for: .seconds(0.6))
-        if key == "wrong" { throw CoachError.refused(provider, status: 401) }
-        return Self.models(of: provider)
-    }
-
-    func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion]) {
-        try await Task.sleep(for: .seconds(0.4))
-        return ("You got four workouts in this week without missing a day. Incline dumbbell press moved up from 60 × 9 to 60 × 10, and your rows held steady at 35 each side. Leg volume was down about 20% since Friday's session ended two exercises early.", [
-            .init(title: "Incline Dumbbell Press", detail: "You hit 60 × 10. Try 65 for the first set."),
-            .init(title: "Lower Body", detail: "Finish the two leg curl sets you skipped on Friday."),
-        ])
-    }
-
-    /// A question with "fail" in it loses the connection halfway.
-    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { continuation in
-            Task {
-                var text = ""
-                for word in "\(access.model.name) received “\(question)” after \(earlier.count) earlier messages. This demo streams a placeholder reply offline.".split(separator: " ") {
-                    text += (text.isEmpty ? "" : " ") + word
-                    continuation.yield(text)
-                    try? await Task.sleep(for: .seconds(0.05))
-                    if question.contains("fail"), text.count > 60 { return continuation.finish(throwing: CoachError.offline) }
-                }
-                continuation.finish()
-            }
-        }
-    }
-}
-
-extension DemoCoach {
-    /// One workout, or three when the text says "split". One exercise is not in the catalog.
-    func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
-        try await Task.sleep(for: .seconds(1))
-        func reply(_ name: String, _ exercises: [String]) -> WorkoutReply { WorkoutReply(name: name, lines: exercises.map { .init(written: $0, match: $0) }) }
-        let push = reply("Push", ["Barbell Bench Press", "Incline Dumbbell Press", "Cable Crossover", "Cable Lateral Raise", "JM Press", "Cable Tricep Pushdown"])
-        guard request.localizedCaseInsensitiveContains("split") else { return [push] }
-        return [push, reply("Pull", ["Lat Pulldown", "Seated Cable Row", "Reverse Cable Crossover", "EZ-Bar Curl"]),
-                reply("Legs", ["Hack Squat", "Romanian Deadlift", "Belt Squat", "Seated Calf Raise"])]
-    }
-}
-
 /// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
@@ -334,6 +257,25 @@ struct Seed {
         for (recent, entry) in days.enumerated() { log(entry.workout, on: entry.day, recent: recent, progress: 1 - Double(recent) / Double(total)) }
         context.insert(PlanItem(day: today, workout: upper, createdAt: Calendar.current.startOfDay(for: today.date())))
         try? context.save()
+    }
+
+    /// Saved chats, newest first.
+    static func chats(_ count: Int) -> [Chat] {
+        let talks: [(String, [(String, String)])] = [
+            ("Is my incline press stalling?", [
+                ("Is my incline press stalling?", "Not yet. You went from 60 × 9 to 60 × 10 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
+                ("What should I change?", "Rest a full three minutes before the second set for the next two sessions. If it still stops at 8, take 55 for the last set and aim for 12."),
+            ]),
+            ("Why did leg volume drop?", [("Why did leg volume drop?", "Friday's Lower Body ended after two exercises. The other sessions match the week before.")]),
+            ("Calf raises: how often?", [("How often should I train calves?", "You haven't trained them in two weeks. Adding two short sessions a week after squats would get them back on track.")]),
+            ("Rows or pull-ups first?", [("Should I do rows or pull-ups first?", "Pull-ups, since your performance on them drops fastest when you're tired.")]),
+            ("A four day split", [("Can you fit my training into four days?", "Yes. Upper, lower, rest, upper, lower covers everything you do now.")]),
+        ]
+        return talks.prefix(count).enumerated().map { index, talk in
+            let chat = Chat(title: talk.0, createdAt: Date() - [0, 26, 75, 100, 820][index] * 3600)
+            chat.exchanges = talk.1.map { Exchange(question: $0.0, answer: $0.1, model: "Sample") }
+            return chat
+        }
     }
 
     /// Someone who started six days ago.

@@ -141,9 +141,11 @@ struct Exchange: Codable, Sendable, Equatable, Identifiable {
     var problem: String?
     /// The name of the model that was asked.
     var model: String
+    /// What the Coach did in the app for it, in order.
+    var changes: [CoachChange]?
 
-    /// Also true for a question the app was closed on.
-    var isUnanswered: Bool { problem != nil || answer.isEmpty }
+    /// Also true for a question the app was closed on. A model that did something may have nothing to add.
+    var isUnanswered: Bool { problem != nil || (answer.isEmpty && changes == nil) }
 }
 
 /// A conversation with the Coach. It is kept on this phone.

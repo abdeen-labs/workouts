@@ -11,10 +11,21 @@ struct WorkoutFace: View {
     let exercises: [Exercise]
     /// Lower, for choosing one in a sheet.
     var isCompact = false
+    /// What stands in the list, when that is not just the names of the exercises.
+    var lines: [Line]?
+    /// How many lines fit at most. The last one counts the rest.
+    var most = 4
+    var fill: Color?
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var textSize
 
     static let radius: CGFloat = 24
+
+    struct Line: Equatable {
+        enum Look { case usual, added, removed }
+        let name: String
+        var look = Look.usual
+    }
 
     var body: some View {
         // The largest text needs the whole width.
@@ -42,17 +53,25 @@ struct WorkoutFace: View {
                     .frame(width: figure).padding(.trailing, 14).accessibilityHidden(true)
             }
         }
-        .background(isCompact ? Palette.control : Palette.sheet)
+        .background(fill ?? (isCompact ? Palette.control : Palette.sheet))
         .clipShape(shape)
         .contentShape(shape)
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 3) {
-            // Four lines at most: the last one counts what did not fit.
-            let shown = exercises.count > 4 ? 3 : exercises.count
-            ForEach(Array(exercises.prefix(shown).enumerated()), id: \.offset) { Text($1.name).lineLimit(1) }
-            if exercises.count > shown { Text("\(exercises.count - shown) more") }
+            let lines = lines ?? exercises.map { Line(name: $0.name) }
+            let shown = lines.count > most ? most - 1 : lines.count
+            ForEach(Array(lines.prefix(shown).enumerated()), id: \.offset) { text($1).lineLimit(1) }
+            if lines.count > shown { Text("\(lines.count - shown) more") }
+        }
+    }
+
+    private func text(_ line: Line) -> Text {
+        switch line.look {
+        case .usual: Text(line.name)
+        case .added: Text(line.name).fontWeight(.semibold).foregroundStyle(Palette.primary).accessibilityLabel(Text("Added \(line.name)"))
+        case .removed: Text(line.name).strikethrough().foregroundStyle(Palette.placeholder).accessibilityLabel(Text("Removed \(line.name)"))
         }
     }
 }

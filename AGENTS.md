@@ -21,7 +21,7 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 | `Workouts/Data` | SwiftData models, the library, the running workout, the export |
 | `Workouts/Services` | Apple Health, notifications, the Live Activity, the Coach's providers, the Keychain |
 | `Workouts/Media` | The only place that knows about artwork. `ExerciseMedia` picks the best source there is |
-| `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read |
+| `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read. `CoachActions`: what the Coach may do in a chat |
 | `Workouts/Screens` | One folder or file per part of the app |
 | `Workouts/Design` | Type, buttons, rows, gestures |
 | `MuscleHeatmap` | The bodies and their muscle layers, in our own art. `BodyMapKit` draws them |
@@ -44,24 +44,31 @@ These win over convenience. If one seems wrong, ask.
 3. Few things on screen. A new control needs a reason to be on a main surface.
 4. A set exists only if the user entered it. Gray numbers are placeholders: never saved, counted or exported.
 5. A day that has ended cannot change, except to correct a number in a set that was entered.
+6. In a chat, the Coach does what it is asked right away, with Undo. What cannot be undone, deleting a workout or correcting a
+   logged number, waits for a tap on the question in the chat. A typed yes is not enough, because the model could misread it.
 
 ## Look and words
 
 - Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
 - Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
 - Red is for the button behind a swipe, `swipeToDelete`, which every list uses. What cannot be brought back asks there too, not in a
-  pop-up.
+  pop-up. The Coach's question before it deletes a workout is the one other place.
 - What can be felt comes from `Haptic`, one per event, through `.haptic(…)`. Buttons that only open something stay silent, except wide ones.
 - No chips, no gradients, no cards inside cards. Touch targets are at least 44 points, and every control has a VoiceOver
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.
 - No text that explains what the reader already knows.
+- The Coach shows instead of telling: what it did is a card in `ChangeCards`, and its words are one or two short sentences that do
+  not repeat the card. Long answers are hard to read between sets.
 
 ## Code
 
 - Talk to AI providers through AnyLanguageModel. Only the list of models is fetched directly. Model names are never
   hard-coded.
 - API keys live in the Keychain and nowhere else. Do not log them.
+- What a model asks for is a `CoachRequest` and goes through `CoachActions`, never straight to the library. It checks everything,
+  and its reply tells the model what happened or what to fix.
+- Never send the dataset's exercise instructions to a provider. RepDB's licenses do not allow passing them on.
 - Do not read a SwiftData model after it was deleted: rows on their way out still redraw. Copy what they show into values,
   as `ChatRow` and `WorkoutCard` do.
 - Time comes from the `now` that is passed in, not from `Date()`.
@@ -83,7 +90,7 @@ Profile > Sample data swaps the log for a year of training, a first week or noth
 For one screen, use launch arguments. That data stays in memory.
 
 ```bash
-xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -coach 1 -chats 5
+xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 ```
 
 | Argument | Values |
@@ -95,6 +102,9 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -coach 1 -
 | `-art none` | The app without the preview art, as in Release builds |
 
 `Workouts/Debug/DebugLaunch.swift` has the rest.
+
+There is no stand-in for the Coach. Everywhere in the app it is the real one, with the key and the model saved on that
+simulator, because made-up answers hide what a real model gets wrong. Opening its tab can request a review.
 
 ## Exercise data and art
 

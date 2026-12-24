@@ -131,7 +131,7 @@ struct KeyPage: View {
                 .padding(.top, 8)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 12) }
             Explanation("You can create a key at \(provider.keyPage). It's stored in your iPhone's Keychain.").padding(.top, 16)
-            Explanation("\(provider.name) receives a summary of your last 4 weeks of training and the current chat.")
+            Explanation("\(provider.name) receives a summary of your last 4 weeks of training, your saved workouts, and the current chat. When you chat, the Coach can also look up older training.")
                 .padding(.top, 10)
             Button(isChecking ? "Checking…" : "Save", action: save).buttonStyle(.wide)
                 .disabled(isChecking || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

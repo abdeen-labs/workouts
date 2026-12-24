@@ -105,7 +105,7 @@ struct CorrectionSheet: View {
     /// Writes what was typed. A value that would undo the set, such as no reps, is not taken.
     private func save() {
         if let target, let pad, pad.wasTyped, let value = pad.value {
-            app.correct(session: session, exercise: exercise, row: target.row, field: target.field, to: value)
+            app.correct(session: session, exercise: exercise, row: target.row, [target.field: value])
         }
         target = nil
         pad = nil

@@ -50,6 +50,9 @@ final class Coach {
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let bodyMass: () async -> BodyMass?
+    /// What takes more than the log: opening a workout, and a corrected set that Apple Health has too. From `AppModel`.
+    @ObservationIgnored var start: (PlanItem) -> Bool = { _ in false }
+    @ObservationIgnored var correct: (CoachChange.Correction) -> Void = { _ in }
 
     init(service: any CoachService, keys: KeyStore, setup: UserDefaults? = nil, defaults: UserDefaults, library: Library, settings: Settings,
          bodyMass: @escaping () async -> BodyMass? = { nil }) {
@@ -146,12 +149,22 @@ final class Coach {
     /// What would be sent now. Nil unless the user turned it on and Apple Health has one.
     func bodyWeight() async -> BodyMass? { settings.sendsBodyWeight ? await bodyMass() : nil }
 
-    private func summary() async -> String {
+    /// The weight lifted in pull-ups would give the body weight away.
+    private var history: History {
+        settings.sendsBodyWeight ? library.history : History(library.history.sessions.map { $0.weighed(BodyWeights()) })
+    }
+
+    private func summary(planned: Int = 7) async -> String {
         let mass = await bodyWeight()
-        // The weight lifted in pull-ups would give the body weight away.
-        let history = settings.sendsBodyWeight ? library.history : History(library.history.sessions.map { $0.weighed(BodyWeights()) })
         return CoachSummary.text(history: history, catalog: library.catalog, log: library.dayLog, plans: library.openPlanNames,
-                                 units: settings.units, bodyMass: mass)
+                                 units: settings.units, bodyMass: mass, planned: planned)
+    }
+
+    /// For a chat, which can change what is saved and planned.
+    private func summary(after changes: [CoachChange]) async -> String {
+        let log = await summary(planned: 60)
+        let workouts = CoachActions.labeled(library).map { (label: $0.label, exerciseIDs: $0.workout.exerciseIDs) }
+        return log + "\n\n" + CoachSummary.chat(workouts: workouts, catalog: library.catalog, today: library.today, changes: changes)
     }
 
     // MARK: The review
@@ -221,13 +234,15 @@ final class Coach {
         return chat
     }
 
-    func ask(_ text: String, in chat: Chat) {
+    /// - Parameter kept: What was done for the same question before its answer broke off.
+    func ask(_ text: String, in chat: Chat, kept: [CoachChange]? = nil) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, isReady, arriving[chat.id] == nil, let choice else { return }
         var earlier = Array(chat.exchanges.filter { !$0.isUnanswered }.suffix(Self.memory))
         // A question can be about the review, so it goes along as an answer like any other.
         if let opening = chat.opening { earlier.insert(Exchange(question: Self.reviewQuestion, answer: opening.text, model: ""), at: 0) }
-        var exchange = Exchange(question: question, model: choice.model.name)
+        let changes = chat.exchanges.flatMap { $0.changes ?? [] } + (kept ?? [])
+        var exchange = Exchange(question: question, model: choice.model.name, changes: kept)
         let access = access()
         if access == nil { exchange.problem = KeychainError().localizedDescription }
         chat.exchanges.append(exchange)
@@ -236,29 +251,82 @@ final class Coach {
         library.save()
 
         guard let access else { return }
-        let id = chat.id
-        arriving[id] = Arriving(exchange: exchange.id)
+        let id = chat.id, asked = exchange.id
+        arriving[id] = Arriving(exchange: asked)
         answering[id] = Task {
+            var problem: String?
             do {
-                for try await text in service.answer(access, summary: await summary(), earlier: earlier, question: question) {
+                let answer = service.answer(access, summary: await summary(after: changes), earlier: earlier, question: question) { request in
+                    await self.perform(request, for: asked, in: id)
+                }
+                for try await text in answer {
                     if !Task.isCancelled { arriving[id]?.text = text }
                 }
-            } catch { exchange.problem = error.localizedDescription }
-            // A chat that was deleted in the meantime is not touched.
-            guard !Task.isCancelled, let chat = chats.first(where: { $0.id == id }) else { return }
-            exchange.answer = arriving[id]?.text ?? ""
-            chat.exchanges = chat.exchanges.map { $0.id == exchange.id ? exchange : $0 }
-            library.save()
+            } catch { problem = error.localizedDescription }
+            guard !Task.isCancelled else { return }
+            let text = arriving[id]?.text ?? ""
             arriving[id] = nil
             answering[id] = nil
+            update(asked, in: id) {
+                $0.answer = text
+                $0.problem = problem
+            }
         }
+    }
+
+    /// A chat that was deleted in the meantime is not touched.
+    private func update(_ exchange: UUID, in id: UUID, _ change: (inout Exchange) -> Void) {
+        guard let chat = chats.first(where: { $0.id == id }) else { return }
+        var exchanges = chat.exchanges
+        guard let i = exchanges.firstIndex(where: { $0.id == exchange }) else { return }
+        change(&exchanges[i])
+        chat.exchanges = exchanges
+        library.save()
     }
 
     /// Asks the last question once more, of the model chosen now.
     func askAgain(in chat: Chat) {
         guard isReady, arriving[chat.id] == nil, let last = chat.exchanges.last, last.isUnanswered else { return }
         chat.exchanges.removeLast()
-        ask(last.question, in: chat)
+        ask(last.question, in: chat, kept: last.changes)
+    }
+
+    // MARK: Changes
+
+    /// Does what the model asks for while it answers, and keeps it with the answer at once. Returns what the model is told.
+    private func perform(_ request: CoachRequest, for exchange: UUID, in id: UUID) -> String {
+        // The chat may be gone or the Coach turned off by the time the model has made up its mind.
+        guard arriving[id]?.exchange == exchange, let chat = chats.first(where: { $0.id == id }) else { return "Stopped. Nothing was done." }
+        let actions = CoachActions(library: library, units: settings.units, history: history, start: start)
+        let result = actions.perform(request, earlier: chat.exchanges.flatMap { $0.changes ?? [] })
+        if let change = result.change { update(exchange, in: id) { $0.changes = ($0.changes ?? []) + [change] } }
+        return result.reply
+    }
+
+    func canUndo(_ change: CoachChange) -> Bool { CoachActions.canUndo(change, in: library) }
+
+    func undo(_ change: CoachChange, in chat: UUID) {
+        if CoachActions.undo(change, in: library) { mark(change, .undone, in: chat) }
+    }
+
+    /// The user's answer to what the Coach may not do by itself.
+    func confirm(_ change: CoachChange, in chat: UUID) {
+        guard change.state == .asking else { return }
+        switch change.kind {
+        case .deleted(let id, _): library.workout(id).map(library.delete)
+        case .corrected(let set): correct(set)
+        case .created, .changed, .planned, .rest: return
+        }
+        mark(change, .done, in: chat)
+    }
+
+    func decline(_ change: CoachChange, in chat: UUID) {
+        if change.state == .asking { mark(change, .declined, in: chat) }
+    }
+
+    private func mark(_ change: CoachChange, _ state: CoachChange.State, in chat: UUID) {
+        guard let exchange = chats.first(where: { $0.id == chat })?.exchanges.first(where: { $0.changes?.contains { $0.id == change.id } == true }) else { return }
+        update(exchange.id, in: chat) { $0.changes = $0.changes?.map { $0.id == change.id ? change.with(state) : $0 } }
     }
 
     /// An empty name changes nothing.

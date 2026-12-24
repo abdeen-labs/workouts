@@ -68,15 +68,22 @@ import Testing
 
 /// Stands in for the network: keeps what was sent and answers with what the provider's documentation shows.
 private final class FakeTransport: HTTPTransport, @unchecked Sendable {
-    let status: Int, answer: String
+    /// One for each request. The last one also answers all that follow.
+    let answers: [(status: Int, text: String)]
     private(set) var requests: [(request: HTTPRequest, body: [String: Any])] = []
-    init(status: Int = 200, _ answer: String) { self.status = status; self.answer = answer }
+    init(status: Int = 200, _ answer: String) { answers = [(status, answer)] }
+    init(_ answers: [(status: Int, text: String)]) { self.answers = answers }
+
+    func body(_ i: Int) -> String {
+        String(decoding: try! JSONSerialization.data(withJSONObject: requests[i].body, options: .withoutEscapingSlashes), as: UTF8.self)
+    }
 
     func send<Return>(request: HTTPRequest, body: Data?, timeout: Duration?,
                       responseHandler: (HTTPResponse, HTTPResponseBody) async throws -> Return) async throws -> Return {
         requests.append((request, (try? JSONSerialization.jsonObject(with: body ?? Data())) as? [String: Any] ?? [:]))
-        let chunks = AsyncStream<Data> { $0.yield(Data(answer.utf8)); $0.finish() }
-        return try await responseHandler(HTTPResponse(status: .init(code: status)), HTTPResponseBody(chunks))
+        let answer = answers[min(requests.count, answers.count) - 1]
+        let chunks = AsyncStream<Data> { $0.yield(Data(answer.text.utf8)); $0.finish() }
+        return try await responseHandler(HTTPResponse(status: .init(code: answer.status)), HTTPResponseBody(chunks))
     }
 }
 
@@ -162,7 +169,7 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
                       #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}"#, #"{"type":"message_stop"}"#]
         let transport = FakeTransport(events.map { "event: \($0.split(separator: "\"")[3])\ndata: \($0)\n\n" }.joined())
         var seen: [String] = []
-        for try await text in ProviderService(transport: transport).answer(access(.anthropic), summary: "SUMMARY-TEXT", earlier: [], question: "How am I doing?") { seen.append(text) }
+        for try await text in ProviderService(transport: transport).answer(access(.anthropic), summary: "SUMMARY-TEXT", earlier: [], question: "How am I doing?", act: { _ in "" }) { seen.append(text) }
         #expect(seen.last == "Keep going.")
         #expect((transport.requests[0].body["system"] as? String)?.contains("SUMMARY-TEXT") == true)
     }
@@ -173,7 +180,7 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         let earlier = [Exchange(question: "FIRST-QUESTION", answer: "FIRST-ANSWER", model: "a"), Exchange(question: "SECOND-QUESTION", answer: "SECOND-ANSWER", model: "b")]
         // Only what is sent matters here: the empty answer is refused.
         await #expect(throws: (any Error).self) {
-            for try await _ in ProviderService(transport: transport).answer(access(provider), summary: "SUMMARY-TEXT", earlier: earlier, question: "THIRD-QUESTION") {}
+            for try await _ in ProviderService(transport: transport).answer(access(provider), summary: "SUMMARY-TEXT", earlier: earlier, question: "THIRD-QUESTION", act: { _ in "" }) {}
         }
         let body = try #require(transport.requests.first?.body)
         let turns = try #require(body["messages"] ?? body["input"] ?? body["contents"])
@@ -182,7 +189,112 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(!places.contains(nil))
         #expect(places.compactMap { $0 } == places.compactMap { $0 }.sorted())
         #expect(String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self).contains("SUMMARY-TEXT"))
-        #expect(text.contains("assistant") || text.contains("model"))
+        // DeepSeek refuses earlier answers without their reasoning once there are tools, so there it is all one question.
+        #expect(turns is [Any] && (turns as! [[String: Any]]).contains { $0["role"] as? String == (provider == .google ? "model" : "assistant") } == (provider != .deepSeek))
+    }
+
+    // MARK: Tools
+
+    /// One round as each provider streams it: what the model says, then the tools it calls.
+    private static func round(_ provider: CoachProvider, _ text: String, calls: [(name: String, input: String)] = []) -> String {
+        func quoted(_ text: String) -> String { String(decoding: try! JSONEncoder().encode(text), as: UTF8.self) }
+        func lines(_ events: [String]) -> String { events.map { "data: \($0)\n\n" }.joined() }
+        switch provider {
+        case .anthropic:
+            let blocks = [#"{"type":"text","text":""}"#] + calls.enumerated().map { #"{"type":"tool_use","id":"call\#($0)","name":"\#($1.name)","input":{}}"# }
+            let deltas = [#"{"type":"text_delta","text":\#(quoted(text))}"#] + calls.map { #"{"type":"input_json_delta","partial_json":\#(quoted($0.input))}"# }
+            var events = [#"{"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"x","content":[],"stop_reason":null,"usage":{"input_tokens":1,"output_tokens":1}}}"#]
+            for (i, (block, delta)) in zip(blocks, deltas).enumerated() {
+                events += [#"{"type":"content_block_start","index":\#(i),"content_block":\#(block)}"#, #"{"type":"content_block_delta","index":\#(i),"delta":\#(delta)}"#, #"{"type":"content_block_stop","index":\#(i)}"#]
+            }
+            events += [#"{"type":"message_delta","delta":{"stop_reason":"\#(calls.isEmpty ? "end_turn" : "tool_use")"},"usage":{"output_tokens":3}}"#, #"{"type":"message_stop"}"#]
+            return lines(events)
+        case .openAI:
+            let output = [#"{"type":"reasoning","id":"rs","summary":[],"encrypted_content":"SEALED"}"#, #"{"type":"message","id":"o","role":"assistant","status":"completed","content":[{"type":"output_text","text":\#(quoted(text)),"annotations":[]}]}"#]
+                + calls.enumerated().map { #"{"type":"function_call","id":"fc\#($0)","call_id":"call\#($0)","name":"\#($1.name)","arguments":\#(quoted($1.input)),"status":"completed"}"# }
+            return lines([#"{"type":"response.output_text.delta","item_id":"o","output_index":0,"content_index":0,"delta":\#(quoted(text))}"#,
+                          #"{"type":"response.completed","response":{"id":"r","object":"response","status":"completed","output":[\#(output.joined(separator: ","))]}}"#])
+        case .google:
+            let parts = [#"{"text":\#(quoted(text))}"#] + calls.map { #"{"functionCall":{"name":"\#($0.name)","args":\#($0.input)},"thoughtSignature":"SEALED"}"# }
+            return lines([#"{"candidates":[{"content":{"role":"model","parts":[\#(parts.joined(separator: ","))]},"finishReason":"STOP"}]}"#])
+        case .deepSeek:
+            func chunk(_ delta: String) -> String { #"{"id":"c","object":"chat.completion.chunk","created":1,"model":"x","choices":[{"index":0,"delta":\#(delta),"finish_reason":null}]}"# }
+            let tools = calls.enumerated().map { #"{"index":\#($0),"id":"call\#($0)","type":"function","function":{"name":"\#($1.name)","arguments":\#(quoted($1.input))}}"# }
+            return lines([chunk(#"{"role":"assistant","reasoning_content":"SEALED"}"#), chunk(#"{"content":\#(quoted(text))}"#)]
+                + (tools.isEmpty ? [] : [chunk(#"{"tool_calls":[\#(tools.joined(separator: ","))]}"#)]) + ["[DONE]"])
+        }
+    }
+
+    private actor Hands {
+        private(set) var requests: [CoachRequest] = []
+        func act(_ request: CoachRequest) -> String {
+            requests.append(request)
+            return "REPLY-\(requests.count)"
+        }
+    }
+
+    private func ask(_ transport: FakeTransport, _ provider: CoachProvider, _ hands: Hands, earlier: [Exchange] = []) async throws -> [String] {
+        var seen: [String] = []
+        for try await text in ProviderService(transport: transport).answer(access(provider), summary: "SUMMARY-TEXT", earlier: earlier, question: "Make one", act: { await hands.act($0) }) { seen.append(text) }
+        return seen
+    }
+
+    @Test(arguments: CoachProvider.allCases) func everyProviderCanUseTheTools(provider: CoachProvider) async throws {
+        let calls = [(name: "create_workout", input: #"{"name":"Push","exercises":["Barbell Bench Press"]}"#),
+                     (name: "plan_days", input: #"{"days":[{"day":"2026-12-24","workouts":["Push"]},{"day":"2026-12-25","isRestDay":true}]}"#)]
+        let transport = FakeTransport([(200, Self.round(provider, "On it.", calls: calls)), (200, Self.round(provider, "Planned."))]), hands = Hands()
+        let seen = try await ask(transport, provider, hands)
+        #expect(await hands.requests == [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"]),
+                                         .plan([.init(day: "2026-12-24", workouts: ["Push"]), .init(day: "2026-12-25", isRest: true)])], "in the order the model gave")
+        #expect(seen.first == "On it.")
+        #expect(seen.last == "On it.\n\nPlanned.")
+        #expect(transport.requests.count == 2)
+        for tool in CoachTool.all({ _ in "" }) { #expect(transport.body(0).contains(#""\#(tool.name)""#)) }
+        // The model hears what became of it, and gets its own reasoning back.
+        for text in ["REPLY-1", "REPLY-2", provider == .anthropic ? "On it." : "SEALED"] { #expect(transport.body(1).contains(text)) }
+        #expect(!transport.body(1).contains("secret-key"))
+    }
+
+    @Test func oneCallCorrectsAWholeSet() async throws {
+        let input = #"{"day":"2026-12-20","exercise":"Incline Treadmill Walk","set":1,"distance":3.1,"seconds":3900}"#
+        let transport = FakeTransport([(200, Self.round(.anthropic, "", calls: [(name: "correct_set", input: input)])), (200, Self.round(.anthropic, "Yours to confirm."))]), hands = Hands()
+        _ = try await ask(transport, .anthropic, hands)
+        #expect(await hands.requests == [.correctSet(day: "2026-12-20", exercise: "Incline Treadmill Walk", set: 1, numbers: [.distance: 3.1, .time: 3900])])
+    }
+
+    @Test func aModelThatMixesUpAToolCanTryAgain() async throws {
+        let calls = [(name: "create_workout", input: #"{"name":"Push"}"#), (name: "make_coffee", input: "{}")]
+        let transport = FakeTransport([(200, Self.round(.anthropic, "", calls: calls)), (200, Self.round(.anthropic, "Sorry."))]), hands = Hands()
+        #expect(try await ask(transport, .anthropic, hands).last == "Sorry.")
+        #expect(await hands.requests.isEmpty)
+        #expect(transport.body(1).contains("do not fit the tool"))
+        #expect(transport.body(1).contains("Tool not found"))
+    }
+
+    @Test func aModelThatDoesSomethingMaySayNothing() async throws {
+        let transport = FakeTransport([(200, Self.round(.google, "", calls: [(name: "delete_workout", input: #"{"workout":"Push"}"#)])), (200, Self.round(.google, ""))]), hands = Hands()
+        #expect(try await ask(transport, .google, hands).last == "")
+        #expect(await hands.requests == [.deleteWorkout("Push")])
+        // Without a word and without a tool it is a refusal.
+        await #expect(throws: CoachError.declined(.google)) { try await ask(FakeTransport(Self.round(.google, "")), .google, hands) }
+    }
+
+    @Test func aModelWithoutToolsStillAnswers() async throws {
+        let transport = FakeTransport([(400, #"{"error":{"message":"Function calling is not enabled"}}"#), (200, Self.round(.google, "Hello."))]), hands = Hands()
+        #expect(try await ask(transport, .google, hands).last == "Hello.")
+        #expect(transport.requests[0].body["tools"] != nil)
+        #expect(transport.requests[1].body["tools"] == nil)
+        #expect(!transport.body(1).contains("Undo button"))
+        // A request that is bad either way is still reported.
+        await #expect(throws: CoachError.refused(.google, status: 400)) { try await ask(FakeTransport(status: 400, "{}"), .google, hands) }
+    }
+
+    @Test func roundsBecomeParagraphs() {
+        var paragraphs = Paragraphs()
+        #expect(paragraphs.text("Let me ", rounds: 0) == "Let me ")
+        #expect(paragraphs.text("Let me see.", rounds: 1) == "Let me see.")
+        #expect(paragraphs.text("Let me see.Dö", rounds: 1) == "Let me see.\n\nDö")
+        #expect(paragraphs.text("Let me see.Döne. ", rounds: 3) == "Let me see.\n\nDöne.")
     }
 }
 
@@ -242,6 +354,9 @@ private final class FakeService: CoachService, @unchecked Sendable {
     var holds = false
     var lists: [String] = []
     var replies: [WorkoutReply] = []
+    /// What the next answer asks the app to do, and what it was told.
+    var requests: [CoachRequest] = []
+    var told: [String] = []
 
     func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply] {
         lists.append(request)
@@ -259,14 +374,17 @@ private final class FakeService: CoachService, @unchecked Sendable {
         if let failure { throw failure }
         return ("Review \(reviews)", [])
     }
-    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String, act: @escaping CoachAct) -> AsyncThrowingStream<String, any Error> {
         asked.append((access, earlier, question))
         summaries.append(summary)
+        let requests = requests
+        self.requests = []
         return AsyncThrowingStream { continuation in
             continuation.yield("Re:")
-            if let failure { return continuation.finish(throwing: failure) }
             Task {
                 while holds { await Task.yield() }
+                for request in requests { told.append(await act(request)) }
+                if let failure { return continuation.finish(throwing: failure) }
                 continuation.yield("Re: \(question)")
                 continuation.finish()
             }
@@ -610,6 +728,116 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(coach.chats.count == 1)
         coach.ask("Anyone?", in: chat)
         #expect(chat.exchanges.count == 1)
+    }
+
+    // MARK: Doing things
+
+    @Test func whatTheCoachDoesIsKeptWithItsAnswerAndCanBeUndone() async throws {
+        let coach = try await ready()
+        service.requests = [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"]), .plan([.init(day: "2026-12-20", workouts: ["Push"])])]
+        let chat = try #require(coach.startChat("Make me a push day"))
+        await settle(coach)
+        #expect(chat.exchanges[0].answer == "Re: Make me a push day")
+        let changes = try #require(chat.exchanges[0].changes)
+        #expect(changes.map(\.state) == [.done, .done])
+        #expect(world.library.workouts.map(\.name) == ["Push"])
+        #expect(world.library.openPlans(on: day("2026-12-20")).map(\.name) == ["Push"])
+        coach.undo(changes[1], in: chat.id)
+        #expect(world.library.openPlans(on: day("2026-12-20")).isEmpty)
+        coach.undo(changes[0], in: chat.id)
+        #expect(world.library.workouts.isEmpty)
+        #expect(chat.exchanges[0].changes?.map(\.state) == [.undone, .undone])
+        #expect(!coach.canUndo(try #require(chat.exchanges[0].changes?[0])))
+        // The model knows about it from then on, also after a relaunch.
+        _ = world.relaunch()
+        let again = self.coach()
+        again.ask("And now?", in: try #require(again.chats.first))
+        await settle(again)
+        #expect(service.summaries.last?.contains("Created the workout Push: they undid it") == true)
+    }
+
+    @Test func nothingIsDeletedWithoutATap() async throws {
+        let push = world.workout("Push", ["bench-press"])
+        world.library.plan(push, on: day("2026-12-20"))
+        let coach = try await ready()
+        service.requests = [.deleteWorkout("push"), .deleteWorkout("Push")]
+        let chat = try #require(coach.startChat("Delete push"))
+        await settle(coach)
+        #expect(world.library.workouts.count == 1)
+        #expect(service.told[0].contains("Not deleted yet"))
+        #expect(service.told[1].contains("already"), "one question is enough")
+        // Saying yes is not a tap.
+        service.requests = [.deleteWorkout("Push")]
+        coach.ask("Yes, do it", in: chat)
+        await settle(coach)
+        #expect(world.library.workouts.count == 1)
+        let question = try #require(chat.exchanges.flatMap { $0.changes ?? [] }.first)
+        #expect(chat.exchanges.flatMap { $0.changes ?? [] }.count == 1)
+        #expect(!coach.canUndo(question))
+        coach.undo(question, in: chat.id)
+        #expect(chat.exchanges[0].changes?[0].state == .asking)
+        coach.confirm(question, in: chat.id)
+        #expect(world.library.workouts.isEmpty)
+        #expect(world.library.openPlans(on: day("2026-12-20")).isEmpty)
+        #expect(chat.exchanges[0].changes?[0].state == .done)
+    }
+
+    @Test func aNoIsKept() async throws {
+        _ = world.workout("Push", ["bench-press"])
+        let coach = try await ready()
+        service.requests = [.deleteWorkout("Push")]
+        let chat = try #require(coach.startChat("Delete push"))
+        await settle(coach)
+        coach.decline(try #require(chat.exchanges[0].changes?[0]), in: chat.id)
+        let declined = try #require(chat.exchanges[0].changes?[0])
+        #expect(declined.state == .declined)
+        // The buttons are gone, and so is what they do.
+        coach.confirm(declined, in: chat.id)
+        #expect(world.library.workouts.count == 1)
+    }
+
+    /// The connection can break after the workout was saved. Asking again must not save another one.
+    @Test func askingAgainKnowsWhatWasDone() async throws {
+        let coach = try await ready()
+        service.requests = [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"])]
+        service.failure = .offline
+        let chat = try #require(coach.startChat("Make me a push day"))
+        await settle(coach)
+        #expect(chat.exchanges[0].isUnanswered)
+        #expect(chat.exchanges[0].changes?.count == 1)
+        service.failure = nil
+        service.requests = [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"])]
+        coach.askAgain(in: chat)
+        await settle(coach)
+        #expect(service.summaries.last?.contains("Created the workout Push: done") == true)
+        #expect(service.told.last?.contains("already is a workout called Push") == true)
+        #expect(world.library.workouts.count == 1)
+        #expect(chat.exchanges.count == 1)
+        #expect(chat.exchanges[0].changes?.count == 1)
+    }
+
+    @Test func anAnswerThatWasStoppedDoesNothingMore() async throws {
+        let coach = try await ready()
+        service.holds = true
+        service.requests = [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"])]
+        let chat = try #require(coach.startChat("Make me a push day"))
+        while coach.arriving[chat.id]?.text.isEmpty != false { await Task.yield() }
+        coach.stop()
+        service.holds = false
+        while service.told.isEmpty { await Task.yield() }
+        #expect(service.told == ["Stopped. Nothing was done."])
+        #expect(world.library.workouts.isEmpty)
+    }
+
+    @Test func aChatKnowsWhatIsSavedAndTheReviewDoesNot() async throws {
+        train()
+        let coach = try await ready()
+        await coach.refresh()
+        #expect(service.summaries.last?.contains("SAVED WORKOUTS") == false)
+        _ = coach.startChat("Hi")
+        await settle(coach)
+        #expect(service.summaries.last?.contains("Upper Body: \(catalog["incline-db-press"]!.name)") == true)
+        #expect(service.summaries.last?.contains("2026-12-19 Sat, 2026-12-20 Sun") == true)
     }
 
     // MARK: Turned off

@@ -84,20 +84,21 @@ struct SectionLabel: View {
 
 /// The wide button at the bottom of a screen.
 struct WideButton: ButtonStyle {
-    enum Look { case filled, outline, active }
+    enum Look { case filled, outline, active, destructive }
     var look: Look = .filled
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .type(17, .semibold)
-            .foregroundStyle(look == .outline ? Palette.primary : Palette.background)
+            .foregroundStyle(look == .outline || look == .destructive ? Palette.primary : Palette.background)
             .frame(maxWidth: .infinity, minHeight: Metric.buttonHeight)
             .background {
                 let shape = RoundedRectangle(cornerRadius: Metric.buttonRadius, style: .continuous)
                 switch look {
                 case .filled: shape.fill(Palette.primary)
                 case .active: shape.fill(Palette.accent)
+                case .destructive: shape.fill(Palette.destructive)
                 case .outline: shape.strokeBorder(Palette.placeholder, lineWidth: 1.5)
                 }
             }

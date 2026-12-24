@@ -364,7 +364,7 @@ import Testing
         let exercise = done.exercises[0], row = exercise.sets[0]
         world.units = kg
         func correct(_ field: SetField, _ value: Double) -> Bool {
-            world.library.correct(session: done.id, exercise: exercise.id, row: row.id, field: field, to: value)
+            world.library.correct(session: done.id, exercise: exercise.id, row: row.id, [field: value])
         }
         #expect(correct(.weight, 140))
         #expect(correct(.reps, 6))
@@ -379,6 +379,6 @@ import Testing
     @Test func aRunningSessionIsNotCorrected() {
         let engine = world.start(world.workout(["pull-up"]))
         engine.enter(.reps, 8, row: engine.current.rows[0].id, of: engine.current)
-        #expect(!world.library.correct(session: engine.session.id, exercise: engine.current.id, row: engine.current.rows[0].id, field: .reps, to: 9))
+        #expect(!world.library.correct(session: engine.session.id, exercise: engine.current.id, row: engine.current.rows[0].id, [.reps: 9]))
     }
 }

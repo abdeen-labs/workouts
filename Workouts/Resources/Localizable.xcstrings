@@ -35,7 +35,7 @@
     "%@ Pull down to try again." : {
 
     },
-    "%@ receives a summary of your last 4 weeks of training and the current chat." : {
+    "%@ receives a summary of your last 4 weeks of training, your saved workouts, and the current chat. When you chat, the Coach can also look up older training." : {
 
     },
     "%@ reported that this API key is out of credits or over its rate limit." : {
@@ -57,6 +57,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@, %3$@ to %4$@"
           }
         }
       }
@@ -124,6 +134,9 @@
           }
         }
       }
+    },
+    "%lld days planned" : {
+
     },
     "%lld exercises" : {
       "localizations" : {
@@ -307,7 +320,7 @@
     "Add a workout or a rest day." : {
 
     },
-    "Add an API key to get weekly reviews and ask questions about your training." : {
+    "Add an API key to get weekly reviews, ask questions, and have your workouts made and planned." : {
 
     },
     "Add another API key" : {
@@ -322,7 +335,7 @@
     "Add exercise" : {
 
     },
-    "Add one to get weekly reviews and ask questions about your training." : {
+    "Add one to get weekly reviews, ask questions, and have your workouts made and planned." : {
 
     },
     "Add screenshots" : {
@@ -370,7 +383,7 @@
     "Arms" : {
 
     },
-    "Ask about your training" : {
+    "Ask a question or plan a workout" : {
 
     },
     "Assisted pull-up machine" : {
@@ -421,7 +434,13 @@
     "Cardio" : {
 
     },
+    "Change" : {
+
+    },
     "Change plan" : {
+
+    },
+    "Changed" : {
 
     },
     "Chats" : {
@@ -500,6 +519,9 @@
 
     },
     "Delete workout" : {
+
+    },
+    "Deleted" : {
 
     },
     "Discard this workout?" : {
@@ -685,7 +707,16 @@
     "Incline" : {
 
     },
+    "incline %@" : {
+
+    },
+    "Keep" : {
+
+    },
     "Keep going" : {
+
+    },
+    "Kept" : {
 
     },
     "Key saved" : {
@@ -722,6 +753,9 @@
 
     },
     "Level" : {
+
+    },
+    "level %@" : {
 
     },
     "Loading models…" : {
@@ -806,6 +840,9 @@
 
     },
     "New chat" : {
+
+    },
+    "New order" : {
 
     },
     "New workout" : {
@@ -911,7 +948,13 @@
     "Photo" : {
 
     },
+    "Plan changed" : {
+
+    },
     "Planned" : {
+
+    },
+    "Planned days go too. Past workouts stay." : {
 
     },
     "Planned for %@" : {
@@ -981,10 +1024,16 @@
     "Remove screenshot" : {
 
     },
+    "Removed %@" : {
+
+    },
     "Rename" : {
 
     },
     "Rename chat" : {
+
+    },
+    "Renamed from %@" : {
 
     },
     "Reorder %@" : {
@@ -1140,6 +1189,16 @@
     "Set %lld" : {
 
     },
+    "Set %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set %1$lld · %2$@"
+          }
+        }
+      }
+    },
     "Set %lld · was %@" : {
       "localizations" : {
         "en" : {
@@ -1191,6 +1250,9 @@
 
     },
     "Speed" : {
+
+    },
+    "speed %@" : {
 
     },
     "Stair Climbing" : {
@@ -1263,6 +1325,15 @@
 
     },
     "Try again" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Undo: %@" : {
+
+    },
+    "Undone" : {
 
     },
     "Units" : {

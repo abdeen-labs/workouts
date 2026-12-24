@@ -52,6 +52,12 @@ struct Catalog: Sendable {
         return found.count == 1 ? found[0] : nil
     }
 
+    /// At most five that share the most words with a name there is no exercise for.
+    func closest(to name: String) -> [Exercise] {
+        let terms = SearchText.terms(name)
+        return Array(exercises.map { ($0, terms.count(where: $0.searchText.matches)) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }.prefix(5).map(\.0))
+    }
+
     /// At most five. Same variation group first choice, sharing a primary muscle ahead of not; with no group, the
     /// same primary muscle and mechanic. Ties go to the closest match by muscles, then by name.
     func swaps(for exercise: Exercise, excluding used: Set<String> = []) -> [Exercise] {

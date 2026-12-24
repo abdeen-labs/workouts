@@ -22,7 +22,8 @@
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
 - Tracks weekly totals, monthly consistency, and per-exercise progress over time.
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
-- Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and follow-up questions, or turn the Coach off to remove its tab.
+- Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and chats, or turn the Coach off to remove its tab.
+- Lets you ask the Coach to create, change, plan, or start workouts, set rest times, and look up past training. Its changes can be undone, and it deletes a workout or corrects a logged number only after you confirm.
 - Exports your full history as JSON and can optionally save finished workouts to Apple Health.
 - Can read your body weight from Apple Health, so pull-ups, dips, and other bodyweight exercises count it in the weight lifted.
 
@@ -36,7 +37,8 @@ When you use the Coach, only the following data is sent:
 
 | Data | Sent to | When |
 |---|---|---|
-| A summary of your last 4 weeks of training and the current chat | The provider for your selected model | When generating a weekly review or replying to a message |
+| A summary of your last 4 weeks of training | The provider for your selected model | When generating a weekly review or replying to a message |
+| The current chat, your saved and planned workouts, and any older training or exercise details the Coach looks up to answer | The same provider | When replying to a message |
 | A list you type or paste, the text of your screenshots, and the names of the app's exercises | The same provider | When you make a workout from a list or screenshot |
 | Your body weight (from Apple Health) | The same provider | Only if you turn on "Send body weight" |
 | Your API key (stored in the iOS Keychain) | That provider only | With Coach requests and when listing available models |

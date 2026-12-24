@@ -10,8 +10,9 @@ import Foundation
 enum CoachSummary {
     static let days = 28
 
+    /// - Parameter planned: How many of the days with a plan are listed.
     static func text(history: History, catalog: Catalog, log: DayLog, plans: [DayKey: [String]], units: UnitPreference,
-                     bodyMass: BodyMass? = nil) -> String {
+                     bodyMass: BodyMass? = nil, planned: Int = 7) -> String {
         let today = log.today
         let first = today.adding(1 - days)
         let recent = history.sessions.filter { $0.day >= first && $0.day <= today }
@@ -62,14 +63,14 @@ enum CoachSummary {
             }
         }
 
-        let coming = plans.filter { $0.key >= today }.sorted { $0.key < $1.key }.prefix(7)
+        let coming = plans.filter { $0.key >= today }.sorted { $0.key < $1.key }
         if !coming.isEmpty {
-            lines += ["", "PLANNED"] + coming.map { "\($0.key) \(weekday($0.key)): \($0.value.joined(separator: ", "))" }
+            lines += ["", "PLANNED"] + coming.prefix(planned).map { "\($0.key) \(weekday($0.key)): \($0.value.joined(separator: ", "))" }
         }
         return lines.joined(separator: "\n")
     }
 
-    private static func weekday(_ day: DayKey) -> String {
+    static func weekday(_ day: DayKey) -> String {
         day.date().formatted(Date.FormatStyle(locale: Locale(identifier: "en_US_POSIX")).weekday(.abbreviated))
     }
 }

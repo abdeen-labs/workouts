@@ -58,7 +58,7 @@ enum SampleData: String, CaseIterable {
             switch self {
             case .year:
                 seed.fill()
-                DemoCoach.chats(5, model: "Sample").forEach(container.mainContext.insert)
+                Seed.chats(5).forEach(container.mainContext.insert)
             case .week: seed.fillWeek()
             case .empty: break
             }

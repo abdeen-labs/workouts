@@ -16,8 +16,9 @@ struct CoachAccess: Sendable {
 protocol CoachService: Sendable {
     func models(_ provider: CoachProvider, key: String) async throws -> [CoachModel]
     func review(_ access: CoachAccess, summary: String) async throws -> (review: String, suggestions: [SavedReview.Suggestion])
-    /// The answer so far, growing. `earlier` is what was said before in the same chat, whichever model said it.
-    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error>
+    /// The answer so far, growing. `earlier` is what was said before in the same chat, whichever model said it. What the
+    /// model wants done in the app on the way goes to `act`.
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String, act: @escaping CoachAct) -> AsyncThrowingStream<String, any Error>
     /// The workouts in what the user gave. `request` is `WorkoutImport`'s.
     func workouts(_ access: CoachAccess, request: String) async throws -> [WorkoutReply]
 }
@@ -67,33 +68,58 @@ struct ProviderService: CoachService {
         }
     }
 
-    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String) -> AsyncThrowingStream<String, any Error> {
-        func segments(_ text: String) -> [Transcript.Segment] { [.text(.init(content: text))] }
-        // Built anew for every question, so it always carries today's log and any model can pick up the chat.
-        var entries: [Transcript.Entry] = [
-            .instructions(.init(segments: segments("\(Self.instructions)\n\nTheir training log:\n\(summary)"), toolDefinitions: [])),
-        ]
-        for exchange in earlier {
-            entries.append(.prompt(.init(segments: segments(exchange.question))))
-            entries.append(.response(.init(assetIDs: [], segments: segments(exchange.answer))))
-        }
-        let session = LanguageModelSession(model: model(access), transcript: Transcript(entries: entries))
-        let options = options(access), provider = access.provider
+    func answer(_ access: CoachAccess, summary: String, earlier: [Exchange], question: String, act: @escaping CoachAct) -> AsyncThrowingStream<String, any Error> {
+        let provider = access.provider
         return AsyncThrowingStream { continuation in
             let work = Task {
-                do {
-                    var text = ""
-                    for try await part in session.streamResponse(to: question, options: options) {
-                        text = part.content
+                /// Whether the model said or did anything.
+                var hasBegun = false
+                func run(_ tools: [CoachTool]) async throws {
+                    let session = chat(access, summary: summary, earlier: earlier, tools: tools)
+                    let prompt = provider == .deepSeek ? Self.retold(earlier, question) : question
+                    var options = options(access), paragraphs = Paragraphs()
+                    options.maximumToolRounds = 20
+                    for try await part in session.streamResponse(to: prompt, options: options) {
+                        let rounds = part.transcriptEntries.count { if case .toolCalls = $0 { true } else { false } }
+                        let text = paragraphs.text(part.content, rounds: rounds)
+                        hasBegun = hasBegun || rounds > 0 || !text.isEmpty
                         continuation.yield(text)
                     }
+                }
+                do {
+                    do { try await run(CoachTool.all(act)) } catch let error as HTTPTransportError where error.response?.status.code == 400 && !hasBegun {
+                        // Some models can talk but not use tools, and no provider's list says which.
+                        try await run([])
+                    }
                     // A provider that declines ends the stream without a word.
-                    if text.isEmpty { throw CoachError.declined(provider) }
+                    if !hasBegun { throw CoachError.declined(provider) }
                     continuation.finish()
                 } catch { continuation.finish(throwing: explain(error, provider)) }
             }
             continuation.onTermination = { _ in work.cancel() }
         }
+    }
+
+    /// Built anew for every question, so it always carries today's log and any model can pick up the chat.
+    private func chat(_ access: CoachAccess, summary: String, earlier: [Exchange], tools: [CoachTool]) -> LanguageModelSession {
+        func segments(_ text: String) -> [Transcript.Segment] { [.text(.init(content: text))] }
+        let instructions = [Self.instructions, tools.isEmpty ? Self.talkInstructions : Self.toolInstructions, "Their training log:\n\(summary)"]
+        var entries: [Transcript.Entry] = [.instructions(.init(segments: segments(instructions.joined(separator: "\n\n")), toolDefinitions: []))]
+        for exchange in access.provider == .deepSeek ? [] : earlier {
+            entries.append(.prompt(.init(segments: segments(exchange.question))))
+            entries.append(.response(.init(assetIDs: [], segments: segments(exchange.reply))))
+        }
+        let session = LanguageModelSession(model: model(access), tools: tools, transcript: Transcript(entries: entries))
+        session.toolExecutionDelegate = InOrder(tools: tools)
+        return session
+    }
+
+    /// With tools, DeepSeek refuses an earlier answer that comes without the reasoning behind it, and another provider's
+    /// model may have given it. So the chat is told in the question.
+    private static func retold(_ earlier: [Exchange], _ question: String) -> String {
+        guard !earlier.isEmpty else { return question }
+        let chat = earlier.map { "ME: \($0.question)\n\nYOU: \($0.reply)" }.joined(separator: "\n\n")
+        return "OUR CHAT SO FAR\n\n\(chat)\n\nWHAT I SAY NOW\n\n\(question)"
     }
 
     private func model(_ access: CoachAccess) -> any LanguageModel {
@@ -123,20 +149,44 @@ struct ProviderService: CoachService {
 
     private static let instructions = """
         You are a training coach reviewing one person's workout log. Write to them directly as "you" in natural, \
-        conversational American English. Base everything on the log and reference specific exercises, numbers, and dates \
-        from it. If there isn't enough data to give a solid answer, just say so. Weights are listed as shown on the \
+        conversational American English. Be brief: they read this on a phone, often between sets, and dislike long texts. \
+        Base everything on the log, but mention only the one or two numbers that matter most. If there isn't enough data \
+        to give a solid answer, just say so. Weights are listed as shown on the \
         equipment in the units provided. Treat missed days neutrally without lecturing. Don't diagnose pain or injuries; \
         recommend seeing a professional instead. Write in plain paragraphs with no headings, bullet lists, emoji, or Markdown.
         """
 
+    private static let toolInstructions = """
+        You can also do things in their app, with your tools: look up exercises and older training, create, change and delete \
+        saved workouts, plan days, start a workout, set rest times, and correct a number they logged.
+        When they are still thinking about a change, help them decide: say what you would do and why, or ask one question that \
+        matters. When they ask for something or agree to it, do it right away without asking again. If they leave the details \
+        to you, choose them from their log. Do only what they want, and say something was done only after the tool said so.
+        Use the tools without announcing it. Right above your answer the app shows what you did as cards: a workout with all \
+        its exercises, the planned days, the old and the new number, each with an Undo button. Never repeat any of that. \
+        Deleting a workout and correcting the log only happen when they tap the button on the card. A yes in the chat does \
+        not replace it. Do not say it is done, and do not mention the button: they see it, and your words stay after it is gone.
+        Answer in one or two short sentences, 35 words at most, also when you did several things: the one reason that matters \
+        most, or what they should know that the cards do not show. Leave out sets, reps, weights and form unless they ask. \
+        Only when they ask for an explanation or for detail, write up to 120 words in short paragraphs.
+        A workout is only a name and exercises in order, and all of them have to be in the app. The app shows the sets, reps \
+        and weights of last time by itself, so those cannot be part of it.
+        You cannot log sets, add or delete past training, or change the plan of days that are over.
+        """
+
+    /// For a model that cannot use tools.
+    private static let talkInstructions = """
+        You cannot change anything in their app. If they ask for that, tell them that another model may be able to.
+        """
+
     private static let reviewRequest = """
-        Review the past 7 days compared to the 3 weeks before that in one paragraph of 3 to 5 sentences, covering what \
-        went well, what fell behind, and what to focus on next. Then give 2 or 3 practical suggestions for the next workout.
+        Review the past 7 days compared to the 3 weeks before that in two short sentences, 35 words at most: what went best, \
+        and what to focus on next. Then give 2 practical suggestions for the next workout.
         """
 
     private static let reviewShape = """
         Respond with json only, using this exact format: {"review": "the paragraph", "suggestions": [{"title": "the \
-        exercise or workout name from the log", "detail": "one short sentence explaining what to do"}]}
+        exercise or workout name from the log", "detail": "what to do, in 10 words at most"}]}
         """
 
     static let listInstructions = """
@@ -216,4 +266,9 @@ private func explain(_ error: any Error, _ provider: CoachProvider) -> any Error
     case LanguageModelSession.GenerationError.refusal: return CoachError.declined(provider)
     default: return CoachError.unreadable
     }
+}
+
+private extension Exchange {
+    /// What the Coach said, for the next model. Providers do not take an empty answer.
+    var reply: String { answer.isEmpty ? "Done." : answer }
 }

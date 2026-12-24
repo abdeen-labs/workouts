@@ -60,6 +60,12 @@ final class AppModel {
         library = Library(context: container.mainContext, catalog: catalog, firstUse: settings.firstUse, now: now)
         self.coach = Coach(service: coach, keys: keys, setup: coachSetup, defaults: defaults, library: library, settings: settings,
                            bodyMass: bodyMass ?? { await health?.bodyMass() })
+        self.coach.start = { [weak self] plan in
+            guard let self, engine == nil, ending == nil else { return false }
+            start(plan)
+            return engine != nil
+        }
+        self.coach.correct = { [weak self] in self?.correct(session: $0.session, exercise: $0.exercise, row: $0.row, $0.numbers) }
         if let session = library.active { engine = SessionEngine(session: session, library: library, units: settings.units) }
         if let engine { follow(engine) } else { presence?.clear() }
     }
@@ -180,8 +186,8 @@ final class AppModel {
     }
 
     /// Corrects one number in a past set. A new distance is written to Apple Health too.
-    func correct(session: UUID, exercise: UUID, row: UUID, field: SetField, to value: Double) {
-        guard library.correct(session: session, exercise: exercise, row: row, field: field, to: value), field == .distance,
+    func correct(session: UUID, exercise: UUID, row: UUID, _ numbers: [SetField: Double]) {
+        guard library.correct(session: session, exercise: exercise, row: row, numbers), numbers[.distance] != nil,
               settings.healthIsOn, let health, let corrected = library.history[session] else { return }
         Task { try? await health.replace(corrected, catalog: catalog) }
     }

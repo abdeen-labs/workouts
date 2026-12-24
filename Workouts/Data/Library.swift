@@ -123,6 +123,24 @@ final class Library {
         return true
     }
 
+    func canSetPlans(_ workouts: [Workout?], on day: DayKey) -> Bool {
+        guard DayRules.canChangePlan(day, today: today) else { return false }
+        guard workouts.contains(where: { $0 == nil }) else { return true }
+        return workouts.count == 1 && history.sessions(on: day).isEmpty && active?.day != day
+    }
+
+    /// Puts these on a day in place of what is planned there and not started yet. Nil is a rest day.
+    @discardableResult
+    func setPlans(_ workouts: [Workout?], on day: DayKey) -> Bool {
+        guard canSetPlans(workouts, on: day) else { return false }
+        openPlans(on: day).forEach(context.delete)
+        // A day's plans are kept in the order they were made.
+        for (i, workout) in workouts.enumerated() { context.insert(PlanItem(day: day, workout: workout, createdAt: now() + Double(i) / 1000)) }
+        save()
+        reloadPlans()
+        return true
+    }
+
     // MARK: Workouts
 
     func workout(_ id: UUID?) -> Workout? { workouts.first { $0.id == id } }
@@ -191,14 +209,14 @@ final class Library {
     /// The one change the past allows: a different value for a number that was already entered. It keeps the unit it
     /// was entered in, cannot add or empty a number, and cannot turn a set into something that does not count.
     @discardableResult
-    func correct(session sessionID: UUID, exercise exerciseID: UUID, row rowID: UUID, field: SetField, to value: Double) -> Bool {
+    func correct(session sessionID: UUID, exercise exerciseID: UUID, row rowID: UUID, _ numbers: [SetField: Double]) -> Bool {
         let match = FetchDescriptor<Session>(predicate: #Predicate { $0.id == sessionID })
         guard let session = try? context.fetch(match).first, session.endedAt != nil,
               let exercise = session.exercises.first(where: { $0.id == exerciseID }) else { return false }
         var rows = exercise.rows
-        guard let i = rows.firstIndex(where: { $0.id == rowID }), rows[i].values.number(field) != nil else { return false }
+        guard let i = rows.firstIndex(where: { $0.id == rowID }), numbers.keys.allSatisfy({ rows[i].values.number($0) != nil }) else { return false }
         let old = rows[i].values
-        rows[i].values.correct(field, to: value)
+        rows[i].values.correct(numbers)
         guard rows[i].values.counts(as: exercise.kind), rows[i].values != old else { return false }
         exercise.rows = rows
         save()
@@ -208,8 +226,12 @@ final class Library {
 }
 
 extension SetValues {
-    /// Changes a number and nothing about its unit.
-    mutating func correct(_ field: SetField, to value: Double) {
+    /// Changes numbers and nothing about their units.
+    mutating func correct(_ numbers: [SetField: Double]) {
+        for (field, value) in numbers { correct(field, to: value) }
+    }
+
+    private mutating func correct(_ field: SetField, to value: Double) {
         switch field {
         case .weight: weight = value
         case .reps: reps = Int(value)

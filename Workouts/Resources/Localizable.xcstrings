@@ -17,6 +17,16 @@
     "%@ · not completed" : {
 
     },
+    "%@ · was %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · was %2$@"
+          }
+        }
+      }
+    },
     "%@ API key" : {
 
     },
@@ -47,6 +57,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ returned an error (%2$lld)."
+          }
+        }
+      }
+    },
+    "%@ this week, %@ last week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ this week, %2$@ last week"
           }
         }
       }
@@ -296,6 +316,50 @@
         }
       }
     },
+    "%lld workouts are already in your log." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout is already in your log."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts are already in your log."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld workouts imported." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout imported."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts imported."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "© 2026 Abdeen Industries · Mozilla Public License 2.0" : {
 
     },
@@ -306,6 +370,9 @@
 
     },
     "15 seconds more" : {
+
+    },
+    "A set counts in full for the muscles an exercise targets, and as half for those that help." : {
 
     },
     "Abductors" : {
@@ -330,6 +397,12 @@
 
     },
     "Add API key" : {
+
+    },
+    "Add as a new exercise" : {
+
+    },
+    "Add as superset" : {
 
     },
     "Add exercise" : {
@@ -365,6 +438,31 @@
     "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again." : {
 
     },
+    "Also save %lld workouts you repeat" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Also save %lld workout you repeat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Also save %lld workouts you repeat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Also works" : {
+
+    },
     "Anything else?" : {
 
     },
@@ -398,9 +496,6 @@
     "Best set %@" : {
 
     },
-    "Best set per session" : {
-
-    },
     "best set, %@" : {
 
     },
@@ -420,6 +515,9 @@
 
     },
     "Bodyweight" : {
+
+    },
+    "Bodyweight and reps" : {
 
     },
     "Box" : {
@@ -446,6 +544,9 @@
     "Chats" : {
 
     },
+    "Check these exercises" : {
+
+    },
     "Checking…" : {
 
     },
@@ -456,6 +557,15 @@
 
     },
     "Choose a model" : {
+
+    },
+    "Choose another file" : {
+
+    },
+    "Choose exercise" : {
+
+    },
+    "Choose file" : {
 
     },
     "Clear" : {
@@ -485,6 +595,12 @@
     "Couldn't save this workout to Apple Health" : {
 
     },
+    "Create" : {
+
+    },
+    "Create “%@”" : {
+
+    },
     "Create a workout and add your exercises." : {
 
     },
@@ -510,6 +626,9 @@
 
     },
     "Delete chat" : {
+
+    },
+    "Delete exercise" : {
 
     },
     "Delete set" : {
@@ -570,7 +689,13 @@
     "Done today" : {
 
     },
+    "Each side on its own" : {
+
+    },
     "Edit" : {
+
+    },
+    "Edit exercise" : {
 
     },
     "Edit the logged sets for this session" : {
@@ -597,7 +722,19 @@
     "Equipment" : {
 
     },
+    "est. 1RM, %@" : {
+
+    },
+    "est. 1RM, %@ each" : {
+
+    },
+    "Estimated 1RM" : {
+
+    },
     "Estimated one-rep max" : {
+
+    },
+    "exercise" : {
 
     },
     "Exercise %lld of %lld, open list" : {
@@ -611,6 +748,12 @@
       }
     },
     "Exercise data by RepDB (repdb.co)" : {
+
+    },
+    "Exercise name" : {
+
+    },
+    "exercises" : {
 
     },
     "Exercises" : {
@@ -649,6 +792,9 @@
     "From a list or screenshot" : {
 
     },
+    "From an export of this app, or a CSV export from Strong or Hevy." : {
+
+    },
     "Front delts" : {
 
     },
@@ -674,6 +820,15 @@
 
     },
     "Image of %@" : {
+
+    },
+    "Import" : {
+
+    },
+    "Import data" : {
+
+    },
+    "Imported." : {
 
     },
     "In %lld days" : {
@@ -743,7 +898,13 @@
     "last time %@" : {
 
     },
+    "Last time %@" : {
+
+    },
     "Last time %@ on this set" : {
+
+    },
+    "Last week %@" : {
 
     },
     "Lats" : {
@@ -761,7 +922,26 @@
     "Loading models…" : {
 
     },
+    "Log next set" : {
+
+    },
     "Log set" : {
+
+    },
+    "Logged %@, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Logged %1$@, %2$@."
+          }
+        }
+      }
+    },
+    "Logged as" : {
+
+    },
+    "Logs the next set with the numbers from last time." : {
 
     },
     "Longest %@" : {
@@ -783,6 +963,12 @@
 
     },
     "Make workout" : {
+
+    },
+    "Makes it a set" : {
+
+    },
+    "Makes it a warm-up" : {
 
     },
     "Making your workout…" : {
@@ -830,6 +1016,9 @@
     "Muscle map" : {
 
     },
+    "Muscles" : {
+
+    },
     "Name" : {
 
     },
@@ -840,6 +1029,9 @@
 
     },
     "New chat" : {
+
+    },
+    "New exercise" : {
 
     },
     "New order" : {
@@ -890,7 +1082,13 @@
     "No text found in this picture." : {
 
     },
+    "No workout is running." : {
+
+    },
     "No workouts yet" : {
+
+    },
+    "None" : {
 
     },
     "Not entered" : {
@@ -899,7 +1097,7 @@
     "Not entered, suggested %@" : {
 
     },
-    "Not in the app: %@" : {
+    "Not in the app" : {
 
     },
     "Nothing highlighted" : {
@@ -918,6 +1116,9 @@
 
     },
     "On" : {
+
+    },
+    "Open Workouts first." : {
 
     },
     "Page %lld of %lld" : {
@@ -1142,16 +1343,6 @@
     "Segment %lld" : {
 
     },
-    "Segment %lld · was %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Segment %1$lld · was %2$@"
-          }
-        }
-      }
-    },
     "Segment %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -1199,16 +1390,6 @@
         }
       }
     },
-    "Set %lld · was %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Set %1$lld · was %2$@"
-          }
-        }
-      }
-    },
     "Set %lld of %lld" : {
       "localizations" : {
         "en" : {
@@ -1220,6 +1401,9 @@
       }
     },
     "sets" : {
+
+    },
+    "Sets per muscle" : {
 
     },
     "Sets you've already logged will keep their original units." : {
@@ -1261,7 +1445,16 @@
     "Start" : {
 
     },
+    "Start ${workout}" : {
+
+    },
     "Start rest" : {
+
+    },
+    "Start workout" : {
+
+    },
+    "Starts what's planned for today, or the workout you choose." : {
 
     },
     "Stop" : {
@@ -1276,7 +1469,16 @@
     "Strength Training" : {
 
     },
+    "Superset" : {
+
+    },
+    "Superset with %@" : {
+
+    },
     "Swap for" : {
+
+    },
+    "Take out of superset" : {
 
     },
     "Tap a number to edit it." : {
@@ -1285,7 +1487,19 @@
     "The reply didn't finish." : {
 
     },
+    "There are no numbers from last time for this set." : {
+
+    },
+    "There are no workouts in this file." : {
+
+    },
+    "There's already an exercise with this name." : {
+
+    },
     "Thinking…" : {
+
+    },
+    "This file isn't an export from Workouts, Strong or Hevy." : {
 
     },
     "This model is no longer available from %@. Choose another one." : {
@@ -1303,6 +1517,9 @@
     "Time" : {
 
     },
+    "Time and distance" : {
+
+    },
     "Time each side" : {
 
     },
@@ -1315,6 +1532,9 @@
     "Today, %@" : {
 
     },
+    "Today's if you leave it empty." : {
+
+    },
     "Tomorrow" : {
 
     },
@@ -1325,6 +1545,9 @@
 
     },
     "Try again" : {
+
+    },
+    "Two at a time, weight for each" : {
 
     },
     "Undo" : {
@@ -1345,7 +1568,13 @@
     "View workout" : {
 
     },
+    "W" : {
+      "comment" : "Short for warm-up, in place of a set's number"
+    },
     "Walking" : {
+
+    },
+    "Warm-up" : {
 
     },
     "Week of %@" : {
@@ -1354,7 +1583,22 @@
     "Weight" : {
 
     },
+    "Weight and distance" : {
+
+    },
+    "Weight and reps" : {
+
+    },
+    "Weights in this file" : {
+
+    },
+    "Which workout?" : {
+
+    },
     "workout" : {
+
+    },
+    "Workout" : {
 
     },
     "Workout name" : {
@@ -1379,6 +1623,9 @@
 
     },
     "Your API keys and chats are kept." : {
+
+    },
+    "Your exercises" : {
 
     },
     "Your first weekly review will appear here after you log a workout." : {

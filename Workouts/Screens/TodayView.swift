@@ -68,7 +68,7 @@ struct TodayView: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Format.relativeDay(day, today: app.today)).type(14, .medium).foregroundStyle(Palette.secondary)
-                Text(Format.longDay(day)).type(30, .semibold, em: -0.02).lineLimit(1).minimumScaleFactor(0.6)
+                Text(Format.longDay(day, today: app.today)).type(30, .semibold, em: -0.02).lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 12)

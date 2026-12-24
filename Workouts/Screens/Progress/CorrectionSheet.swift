@@ -25,7 +25,7 @@ struct CorrectionSheet: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(app.catalog[logged.exerciseID]?.name ?? logged.exerciseID).type(22, .semibold, em: -0.01)
                             .padding(.top, 18).accessibilityAddTraits(.isHeader)
-                        Text(Format.longDay(day)).type(15, digits: true).foregroundStyle(Palette.secondary).padding(.top, 4)
+                        Text(Format.longDay(day, today: app.today)).type(15, digits: true).foregroundStyle(Palette.secondary).padding(.top, 4)
                         SetHeader(kind: logged.kind, fields: fields, implements: logged.implements, isPerSide: logged.isPerSide, units: units(of: logged))
                             .padding(.top, 22)
                         let numbers = logged.sets.numbers

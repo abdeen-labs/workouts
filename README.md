@@ -9,7 +9,7 @@
 <p align="center">
   <img src="docs/workout.png" width="24%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, and the rest timer">
   <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, a body map of the muscles worked, and four new personal bests">
-  <img src="docs/progress.png" width="24%" alt="Progress screen with weekly totals, a monthly calendar, and exercise history">
+  <img src="docs/progress.png" width="24%" alt="Progress screen with weekly totals, a body map of the muscles trained this week, and a monthly calendar">
   <img src="docs/coach.png" width="24%" alt="Coach chat where a request for a push day became a new workout, planned for Saturday, with a body map and an Undo button">
 </p>
 
@@ -17,14 +17,19 @@
 
 - Shows your previous sets in gray as placeholders while you train. Sets are only saved and counted once you enter them.
 - Includes over 700 exercises with fields tailored to each movement, including weight per hand, reps per side, timed holds, distance, and treadmill incline.
+- Lets you add your own exercises when one is missing.
+- Supports supersets, which take turns set by set, and warm-up sets, which do not count toward totals or bests.
 - Starts a rest timer automatically after you log a set, remembering a separate rest duration for each exercise.
 - Supports Lock Screen and Dynamic Island Live Activities so you can log the next set or skip rest without opening the app.
+- Has widgets for the Home and Lock Screen with today's workout and your streak.
+- Works with Shortcuts and Siri to start a workout, log the next set, or skip rest.
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
-- Tracks weekly totals, monthly consistency, and per-exercise progress over time.
+- Tracks weekly totals, sets per muscle, monthly consistency, and per-exercise progress with an estimated one-rep max.
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
 - Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and chats, or turn the Coach off to remove its tab.
 - Lets you ask the Coach to create, change, plan, or start workouts, set rest times, and look up past training. Its changes can be undone, and it deletes a workout or corrects a logged number only after you confirm.
-- Exports your full history as JSON and can optionally save finished workouts to Apple Health.
+- Imports your history from Strong and Hevy.
+- Exports everything as JSON, which it can import again, and can optionally save finished workouts to Apple Health.
 - Can read your body weight from Apple Health, so pull-ups, dips, and other bodyweight exercises count it in the weight lifted.
 
 <p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>
@@ -38,7 +43,7 @@ When you use the Coach, only the following data is sent:
 | Data | Sent to | When |
 |---|---|---|
 | A summary of your last 4 weeks of training | The provider for your selected model | When generating a weekly review or replying to a message |
-| The current chat, your saved and planned workouts, and any older training or exercise details the Coach looks up to answer | The same provider | When replying to a message |
+| The current chat, your saved and planned workouts, your own exercises, and any older training or exercise details the Coach looks up to answer | The same provider | When replying to a message |
 | A list you type or paste, the text of your screenshots, and the names of the app's exercises | The same provider | When you make a workout from a list or screenshot |
 | Your body weight (from Apple Health) | The same provider | Only if you turn on "Send body weight" |
 | Your API key (stored in the iOS Keychain) | That provider only | With Coach requests and when listing available models |

@@ -16,7 +16,7 @@ struct SummaryView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(Format.longDay(session.day)).type(14, .medium).foregroundStyle(Palette.secondary)
+                    Text(Format.longDay(session.day, today: app.today)).type(14, .medium).foregroundStyle(Palette.secondary)
                     Text(session.name).type(30, .semibold, em: -0.02).padding(.top, 2).accessibilityAddTraits(.isHeader)
                     HStack(alignment: .top, spacing: 0) {
                         Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"))
@@ -76,7 +76,12 @@ struct Stat: View {
 
     var body: some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(value).type(size, .semibold, em: -0.02, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+            // A number that has to shrink stays on the line of the ones next to it.
+            Text(verbatim: "0").type(size, .semibold, em: -0.02, digits: true).hidden()
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: Alignment(horizontal: alignment, vertical: .firstTextBaseline)) {
+                    Text(value).type(size, .semibold, em: -0.02, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+                }
             Text(label).type(13).foregroundStyle(Palette.secondary)
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))

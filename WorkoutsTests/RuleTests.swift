@@ -296,6 +296,13 @@ import Testing
         #expect(history.best(for: "front-squat").map(Format.headline) == "100 kg × 5")
     }
 
+    @Test func onlyDatesFarBackSayTheirYear() {
+        let today = day("2027-01-05")
+        #expect(!Format.lastDone(day("2026-12-19"), today: today).contains("2026"))
+        #expect(Format.lastDone(day("2026-01-19"), today: today).contains("2026"))
+        #expect(Format.longDay(day("2025-12-19"), today: today).contains("2025") && Format.shortDay(day("2025-12-19"), today: today).contains("2025"))
+    }
+
     @Test func bestYetNeedsSomethingToBeat() {
         let first = session("2026-12-01", [logged("incline-db-press", [weighted(60, 9)]), logged("pull-up", [weighted(nil, 9)])])
         let second = session("2026-12-05", [logged("incline-db-press", [weighted(60, 10)]), logged("pull-up", [weighted(nil, 9)]),

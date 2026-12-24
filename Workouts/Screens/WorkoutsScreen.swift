@@ -120,7 +120,7 @@ extension Library {
         case 0: String(localized: "Planned for today")
         case 1: String(localized: "Planned for tomorrow")
         case 2...6: String(localized: "Planned for \(planned.date().formatted(.dateTime.weekday(.wide)))")
-        default: String(localized: "Planned for \(Format.dayAndMonth(planned))")
+        default: String(localized: "Planned for \(Format.dayAndMonth(planned, today: today))")
         }
     }
 }

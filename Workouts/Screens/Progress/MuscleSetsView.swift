@@ -51,7 +51,7 @@ struct MuscleSetsView: View {
         .hairline()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(muscle.name))
-        .accessibilityValue(Text("\(Self.sets(now)) sets, last week \(Self.sets(last))"))
+        .accessibilityValue(Text("\(Self.sets(now)) this week, \(Self.sets(last)) last week"))
     }
 
     /// "12" or "7.5".

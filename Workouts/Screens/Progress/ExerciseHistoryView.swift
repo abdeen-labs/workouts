@@ -51,7 +51,7 @@ struct ExerciseHistoryView: View {
                 ForEach(Array(entries.suffix(Self.listed).reversed()), id: \.exercise.id) { entry in
                     Button { correcting = Entry(session: entry.session.id, exercise: entry.exercise.id) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
-                            Text(Format.shortDay(entry.session.day)).foregroundStyle(Palette.secondary)
+                            Text(Format.shortDay(entry.session.day, today: app.today)).foregroundStyle(Palette.secondary)
                                 .fixedSize()
                             Text(entry.exercise.workingSets.map { Format.set($0.values, kind: entry.exercise.kind, units: units).joinedByHardSpaces }.joined(separator: " · "))
                                 .fontWeight(.medium)

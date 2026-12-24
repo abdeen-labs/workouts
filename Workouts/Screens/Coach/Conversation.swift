@@ -54,9 +54,10 @@ struct Conversation<Opening: View>: View {
 /// The review of a week, as the Coach's first words.
 struct ReviewView: View {
     let review: SavedReview
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week))")).padding(.top, 18)
+        SectionLabel(String(localized: "Week of \(Format.dayAndMonth(review.week, today: app.today))")).padding(.top, 18)
         // A model that writes more than it was asked to gets smaller type.
         Prose(review.review, size: review.review.count > 260 ? 17 : 21).padding(.top, 10)
         if !review.suggestions.isEmpty {

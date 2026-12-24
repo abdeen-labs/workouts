@@ -75,6 +75,13 @@ struct ExerciseEditor: View {
         }
         .sheetStyle()
         .onAppear { if exercise.name.isEmpty { nameIsFocused = true } }
+        .onChange(of: exercise.kind) {
+            // A weight needs something to lift, and what is done with the body alone does not.
+            switch exercise.kind {
+            case .weighted, .carry: if exercise.equipment == nil { exercise.equipment = "barbell" }
+            default: if exercise.equipment == "barbell" { exercise.equipment = nil }
+            }
+        }
         .onChange(of: exercise.equipment) {
             if exercise.equipment == nil, exercise.kind == .weighted { exercise.kind = .bodyweight }
             exercise.implements = comesInPairs && exercise.equipment == "dumbbell" && !exercise.isPerSide ? 2 : 1

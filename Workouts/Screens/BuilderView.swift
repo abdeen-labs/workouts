@@ -258,13 +258,16 @@ struct SupersetButtons: View {
 extension Exercise {
     /// The line under an exercise's name: its muscles, or that it is cardio.
     var summary: String {
-        category == "cardio" ? String(localized: "Cardio") : MuscleGroup.list(primaryMuscles)
+        if category == "cardio" { return String(localized: "Cardio") }
+        // One of the user's own can have no muscles.
+        return primaryMuscles.isEmpty ? Equipment.name(equipment) : MuscleGroup.list(primaryMuscles)
     }
 
     /// "Chest · dumbbell", for telling similar exercises apart.
     var summaryWithEquipment: String {
-        let muscle = primaryMuscles.first.flatMap(MuscleGroup.init(slug:))?.name
-        return [muscle, Equipment.name(equipment).lowercasedUnlessAcronym].compactMap { $0 }.joined(separator: " · ")
+        let equipment = Equipment.name(equipment)
+        guard let muscle = primaryMuscles.first.flatMap(MuscleGroup.init(slug:))?.name else { return equipment }
+        return "\(muscle) · \(equipment.lowercasedUnlessAcronym)"
     }
 }
 

@@ -39,7 +39,13 @@ enum SampleData: String, CaseIterable {
             }
         }
         guard let current, let name else { return nil }
-        return try current.model(folder: root.appending(path: name), suite: "sample", keys: .app, coachSetup: .standard)
+        func open(_ name: String) throws -> AppModel { try current.model(folder: root.appending(path: name), suite: "sample", keys: .app, coachSetup: .standard) }
+        do { return try open(name) } catch {
+            // Saved by a build with other models. It is made up, so it starts over.
+            let fresh = UUID().uuidString
+            UserDefaults.standard.set(fresh, forKey: "sampleFolder")
+            return try open(fresh)
+        }
     }
 
     /// Fills the folder the first time it is opened.

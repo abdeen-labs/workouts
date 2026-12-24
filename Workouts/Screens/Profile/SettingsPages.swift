@@ -207,7 +207,7 @@ private struct HealthPage: View {
                 if !settings.readsBodyWeight {
                     Explanation("Pull-ups, dips, push-ups and other bodyweight exercises count your body weight in the weight lifted.")
                 } else if let weight = app.library.bodyWeights.newest {
-                    Explanation("\(weight.text(settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)). Bodyweight exercises count the weight of the day they were done.")
+                    Explanation("\(weight.text(settings.units.weight)), recorded \(Format.dayAndMonth(weight.day, today: app.today)). Bodyweight exercises count the weight of the day they were done.")
                 } else {
                     Explanation("No body weight found in Apple Health. Add one in the Health app, or allow Workouts to read body weight there under Profile > Apps.")
                 }

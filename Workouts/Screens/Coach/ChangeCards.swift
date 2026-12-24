@@ -101,7 +101,7 @@ private struct ChangeCard: View {
         case .corrected(let wrong):
             let units = app.settings.units
             plain {
-                NewNumber(title: name(wrong.exerciseID), detail: String(localized: "Set \(wrong.set) · \(Format.shortDay(wrong.day))"),
+                NewNumber(title: name(wrong.exerciseID), detail: String(localized: "Set \(wrong.set) · \(Format.shortDay(wrong.day, today: app.today))"),
                           before: ChangeWords.set(wrong.before, wrong, units), after: ChangeWords.set(wrong.after, wrong, units))
             }
             if change.state == .asking { buttons("Change", .filled) } else { footer(String(localized: "Changed")) }
@@ -167,7 +167,7 @@ private struct ChangeCard: View {
         switch change.kind {
         case .created(_, let list), .changed(_, _, let list), .deleted(_, let list): list.name
         case .exercise(let exercise): exercise.name
-        case .planned(let days): days.count == 1 ? Format.shortDay(days[0].day) : String(localized: "\(days.count) days planned")
+        case .planned(let days): days.count == 1 ? Format.shortDay(days[0].day, today: app.today) : String(localized: "\(days.count) days planned")
         case .rest(let id, _, _): name(id)
         case .corrected(let wrong): name(wrong.exerciseID)
         }
@@ -180,6 +180,7 @@ private struct ChangeCard: View {
 /// The days a plan covers, with what each has now.
 private struct DayList: View {
     let days: [CoachChange.Day]
+    @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -198,7 +199,7 @@ private struct DayList: View {
         }
     }
 
-    private func date(_ day: CoachChange.Day) -> some View { Text(Format.shortDay(day.day)).type(14, digits: true).foregroundStyle(Palette.secondary) }
+    private func date(_ day: CoachChange.Day) -> some View { Text(Format.shortDay(day.day, today: app.today)).type(14, digits: true).foregroundStyle(Palette.secondary) }
 
     private func names(_ day: CoachChange.Day) -> some View {
         Text(ChangeWords.names(day)).type(16, .medium).foregroundStyle(day.after.contains { $0.workoutID != nil } ? Palette.primary : Palette.secondary)

@@ -176,7 +176,7 @@ struct RowValue: View {
     var value: String?
     var body: some View {
         HStack(spacing: 4) {
-            if let value { Text(value).type(15, digits: true) }
+            if let value { Text(value).type(15, digits: true).multilineTextAlignment(.trailing) }
             Icon("chevron.right", size: 12).frame(width: 20)
         }
         .foregroundStyle(Palette.secondary)

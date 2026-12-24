@@ -947,7 +947,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(text("2026-12-18") == "Yesterday")
         #expect(text("2026-12-17") == day("2026-12-17").date().formatted(.dateTime.weekday(.abbreviated)))
         #expect(text("2026-12-13") == day("2026-12-13").date().formatted(.dateTime.weekday(.abbreviated)))
-        #expect(text("2026-12-12") == Format.dayAndMonth(day("2026-12-12")))
+        #expect(text("2026-12-12") == Format.dayAndMonth(day("2026-12-12"), today: day("2026-12-19")))
     }
 
     @Test func theExcerptIsOneParagraphWithoutMarkdown() {

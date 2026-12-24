@@ -27,7 +27,7 @@ struct AddSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(Format.longDay(day)).type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                Text(Format.longDay(day, today: app.today)).type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                 side {
                     if canRest { tile("moon", "Rest day") { choose(nil) } }
@@ -89,7 +89,7 @@ struct ChangePlanSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.isRest ? String(localized: "Rest day") : item.name).type(22, .semibold, em: -0.01).lineLimit(1)
-                Text(Format.longDay(item.day)).type(15).foregroundStyle(Palette.secondary)
+                Text(Format.longDay(item.day, today: app.today)).type(15).foregroundStyle(Palette.secondary)
             }
             .padding(.top, 18).padding(.bottom, 10)
             Button { replace() } label: { SheetRow(icon: "arrow.left.arrow.right", title: String(localized: "Replace")) }.buttonStyle(.quiet)

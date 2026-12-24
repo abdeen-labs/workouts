@@ -213,7 +213,7 @@ struct DebugStage<Content: View>: View {
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }
         case "picker": PickerSheet { _, _ in }
-        case "exercise": ExerciseEditor(CustomExercise(), isNew: true) { _ in }
+        case "exercise": ExerciseEditor(EditorTask.new().exercise, isNew: true) { _ in }
         case "import": ImportSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))

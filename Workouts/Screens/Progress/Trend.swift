@@ -37,6 +37,7 @@ struct Sparkline: View {
 struct TrendChart: View {
     let points: [(session: LoggedSession, headline: Headline)]
     let units: UnitPreference
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let values = points.map { $0.headline.number(in: units) }
@@ -87,8 +88,8 @@ struct TrendChart: View {
     private var spoken: String {
         guard let first = points.first, let last = points.last else { return "" }
         return String(localized: """
-            \(points.count) sessions, from \(Format.headline(first.headline)) on \(Format.shortDay(first.session.day)) \
-            to \(Format.headline(last.headline)) on \(Format.shortDay(last.session.day))
+            \(points.count) sessions, from \(Format.headline(first.headline)) on \(Format.shortDay(first.session.day, today: app.today)) \
+            to \(Format.headline(last.headline)) on \(Format.shortDay(last.session.day, today: app.today))
             """)
     }
 
@@ -111,5 +112,5 @@ struct TrendChart: View {
         }
     }
 
-    private func month(_ day: DayKey) -> String { day.date().formatted(.dateTime.month(.abbreviated)) }
+    private func month(_ day: DayKey) -> String { Format.month(day, today: app.today) }
 }

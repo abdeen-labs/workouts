@@ -116,11 +116,16 @@ struct ImportPage: View {
     }
 
     private func match(_ name: String) -> some View {
-        Menu {
-            Button("Choose exercise", systemImage: "magnifyingglass") { matching = Name(id: name) }
-            Button("Add as a new exercise", systemImage: "plus") { matches[name] = .new }
-        } label: {
-            SheetRow(title: name, detail: exercise(matches[name])) { RowValue() }
+        let row = SheetRow(title: name, detail: exercise(matches[name])) { RowValue() }
+        return Group {
+            if case .known = matches[name] {
+                Menu {
+                    Button("Choose exercise", systemImage: "magnifyingglass") { matching = Name(id: name) }
+                    Button("Add as a new exercise", systemImage: "plus") { matches[name] = .new }
+                } label: { row }
+            } else {
+                Button { matching = Name(id: name) } label: { row }
+            }
         }
         .buttonStyle(.quiet)
     }

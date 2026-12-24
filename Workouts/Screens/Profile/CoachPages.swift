@@ -65,7 +65,7 @@ struct CoachPage: View {
             if !sends {
                 Explanation("Reads your body weight from Apple Health and includes it with your training log.")
             } else if let weight {
-                Explanation("\(weight.text(app.settings.units.weight)), recorded \(Format.dayAndMonth(weight.day)) in Apple Health.")
+                Explanation("\(weight.text(app.settings.units.weight)), recorded \(Format.dayAndMonth(weight.day, today: app.today)) in Apple Health.")
             } else if hasLooked {
                 Explanation("No body weight found in Apple Health. Add a measurement in the Health app, or allow Workouts to read body weight under Profile > Apps.")
             }

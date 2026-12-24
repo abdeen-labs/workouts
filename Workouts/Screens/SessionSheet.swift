@@ -49,7 +49,7 @@ struct SessionSheet: View {
         let hasFigure = app.media.bodyMap != nil && !textSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: 0) {
             Text(session.name).type(26, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
-            Text(Format.longDay(session.day)).type(15).foregroundStyle(Palette.secondary).padding(.top, 4)
+            Text(Format.longDay(session.day, today: app.today)).type(15).foregroundStyle(Palette.secondary).padding(.top, 4)
             Spacer(minLength: 20)
             HStack(alignment: .top, spacing: 10) {
                 Stat(value: Format.clock(Int(session.duration)), label: String(localized: "time"), size: 22)

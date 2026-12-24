@@ -105,15 +105,28 @@ enum Format {
     // MARK: Days
 
     /// "Saturday 19 Dec" or "Saturday, Dec 19", as the locale writes it.
-    static func longDay(_ day: DayKey) -> String {
-        day.date().formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+    static func longDay(_ day: DayKey, today: DayKey) -> String { day.date().formatted(date(day, today: today).weekday(.wide)) }
+
+    /// The weekday helps for the last few months. Further back the year matters more.
+    static func shortDay(_ day: DayKey, today: DayKey) -> String {
+        let style = date(day, today: today)
+        return day.date().formatted(needsYear(day, today: today) ? style : style.weekday(.abbreviated))
     }
 
-    static func shortDay(_ day: DayKey) -> String {
-        day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    static func dayAndMonth(_ day: DayKey, today: DayKey) -> String { day.date().formatted(date(day, today: today)) }
+
+    static func month(_ day: DayKey, today: DayKey) -> String {
+        let style = Date.FormatStyle.dateTime.month(.abbreviated)
+        return day.date().formatted(needsYear(day, today: today) ? style.year() : style)
     }
 
-    static func dayAndMonth(_ day: DayKey) -> String { day.date().formatted(.dateTime.day().month(.abbreviated)) }
+    /// "Dec 19", or "Dec 19, 2025" when that could be taken for this year's.
+    private static func date(_ day: DayKey, today: DayKey) -> Date.FormatStyle {
+        let style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        return needsYear(day, today: today) ? style.year() : style
+    }
+
+    private static func needsYear(_ day: DayKey, today: DayKey) -> Bool { abs(today.days(until: day)) > 300 }
 
     /// The small line above the date: Today, Tomorrow, Yesterday, or nothing nearer than that.
     static func relativeDay(_ day: DayKey, today: DayKey) -> String {
@@ -132,7 +145,7 @@ enum Format {
         return switch day.days(until: today) {
         case ...1: relativeDay(day, today: today)
         case 2...6: day.date().formatted(.dateTime.weekday(.abbreviated))
-        default: dayAndMonth(day)
+        default: dayAndMonth(day, today: today)
         }
     }
 
@@ -142,7 +155,7 @@ enum Format {
         case 0: String(localized: "Done today")
         case 1: String(localized: "Last done yesterday")
         case 2...6: String(localized: "Last done \(day.date().formatted(.dateTime.weekday(.wide)))")
-        default: String(localized: "Last done \(dayAndMonth(day))")
+        default: String(localized: "Last done \(dayAndMonth(day, today: today))")
         }
     }
 }

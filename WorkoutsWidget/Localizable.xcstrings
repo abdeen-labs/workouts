@@ -1,10 +1,44 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "+%@" : {
 
     },
     "Active workout" : {
+
+    },
+    "Current streak" : {
+
+    },
+    "day streak" : {
+
+    },
+    "Done" : {
+
+    },
+    "In progress" : {
 
     },
     "Last time %@" : {
@@ -16,10 +50,22 @@
     "Log set" : {
 
     },
+    "Missed" : {
+
+    },
+    "Nothing planned" : {
+
+    },
     "Paused" : {
 
     },
+    "Planned" : {
+
+    },
     "Rest" : {
+
+    },
+    "Rest day" : {
 
     },
     "Rest over" : {
@@ -31,7 +77,28 @@
     "Skip rest" : {
 
     },
+    "Start" : {
+
+    },
+    "Start workout" : {
+
+    },
+    "Streak" : {
+
+    },
     "Time" : {
+
+    },
+    "Today" : {
+
+    },
+    "Today's workout." : {
+
+    },
+    "Workout" : {
+
+    },
+    "Your streak and this week." : {
 
     }
   },

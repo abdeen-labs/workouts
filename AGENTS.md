@@ -17,18 +17,19 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 
 | Folder | What is in it |
 |---|---|
-| `Workouts/Core` | The rules as plain Swift, with no storage and no screens: exercise types, grays, volume, streak, rest, insights |
-| `Workouts/Data` | SwiftData models, the library, the running workout, the export |
-| `Workouts/Services` | Apple Health, notifications, the Live Activity, the Coach's providers, the Keychain |
+| `Workouts/Core` | The rules as plain Swift, with no storage and no screens: exercise types, supersets, grays, volume, sets per muscle, rest, insights, reading other apps' exports |
+| `Workouts/Data` | SwiftData models, the library, the running workout, export and import |
+| `Workouts/Services` | Apple Health, notifications, the Live Activity, what the widgets show, the Coach's providers, the Keychain |
 | `Workouts/Media` | The only place that knows about artwork. `ExerciseMedia` picks the best source there is |
-| `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read. `CoachActions`: what the Coach may do in a chat |
+| `Workouts/App` | `AppModel`, `Coach` and `Settings`: the state the screens read. `CoachActions`: what the Coach may do in a chat. `Shortcuts`: the same for Shortcuts and Siri |
 | `Workouts/Screens` | One folder or file per part of the app |
 | `Workouts/Design` | Type, buttons, rows, gestures |
 | `MuscleHeatmap` | The bodies and their muscle layers, in our own art. `BodyMapKit` draws them |
 | `Workouts/Debug` | Sample data. Debug builds only |
 | `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged, and other names for the search |
 | `Workouts/Resources/OwnExercises.json` | Exercises the dataset does not have, in its format and in our own words |
-| `Shared`, `WorkoutsWidget` | Colors and the Live Activity, also used by the widget |
+| `Shared` | What the app and its widgets both need: colors, days, the streak, the Live Activity, `WidgetSnapshot` |
+| `WorkoutsWidget` | The Live Activity and the widgets for the Home and Lock Screen |
 
 `project.xcproj` is Xcode's JSON project format. Never add a `project.pbxproj`. Folders are read from disk, so a new file
 belongs to its target as soon as it exists. File names must be unique within a target.
@@ -72,6 +73,11 @@ These win over convenience. If one seems wrong, ask.
 - Do not read a SwiftData model after it was deleted: rows on their way out still redraw. Copy what they show into values,
   as `ChatRow` and `WorkoutCard` do.
 - Time comes from the `now` that is passed in, not from `Date()`.
+- A list of exercises is an `ExerciseList`, which knows the supersets. A plain list of IDs loses them.
+- Count with `workingSets`, which leaves out warm-ups. `enteredSets` has them too.
+- Widgets cannot open the log. `WidgetWriter` puts a `WidgetSnapshot` and its pictures into the app group whenever something changes. The
+  log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
+- Files that are imported are not trusted. `ExportFile.checked` drops what nobody could have logged.
 
 ## Tests and the user's data
 
@@ -97,8 +103,9 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `summary` |
-| `-show`, `-page` | One sheet, or one page of Profile |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle |
+| `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
+| `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |
 | `-art none` | The app without the preview art, as in Release builds |
 
 `Workouts/Debug/DebugLaunch.swift` has the rest.

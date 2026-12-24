@@ -106,12 +106,14 @@ enum Format {
         }
     }
 
-    /// "60 lb × 10", "9 reps", "1:00", "1.10 mi".
+    /// "60 lb × 10", "+25 lb × 5", "9 reps", "1:00", "1.10 mi".
     static func headline(_ headline: Headline) -> String {
         let values = headline.values
         switch headline.measure {
         case .bestSet: return "\(plain(values.weight ?? 0)) \((values.weightUnit ?? .kg).rawValue) × \(values.reps ?? 0)"
-        case .reps: return String(localized: "\(values.reps ?? 0) reps")
+        case .load where (values.weight ?? 0) != 0:
+            return "\(field(.weight, values, kind: .bodyweight) ?? "") \((values.weightUnit ?? .kg).rawValue) × \(values.reps ?? 0)"
+        case .reps, .load: return String(localized: "\(values.reps ?? 0) reps")
         case .time: return clock(values.seconds ?? 0)
         case .distance:
             return "\(field(.distance, values, kind: .cardio) ?? "0") \(unit(values.distanceUnit ?? .km))"

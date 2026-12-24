@@ -40,8 +40,9 @@ extension Headline {
     /// For drawing only, in the units now in use. Nothing here is written back.
     func number(in units: UnitPreference) -> Double {
         switch measure {
-        case .bestSet: units.weight.fromKg(score)
-        case .reps, .time: score
+        case .bestSet, .load: units.weight.fromKg(score)
+        case .reps: Double(values.reps ?? 0)
+        case .time: score
         case .distance: score / (values.distanceUnit?.isShort == true ? units.distance.short : units.distance).meters
         }
     }

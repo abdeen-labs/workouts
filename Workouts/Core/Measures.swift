@@ -25,10 +25,14 @@ enum Volume {
 
 /// The one number each exercise is followed by.
 struct Headline: Sendable, Equatable {
-    enum Measure: Sendable, Equatable { case bestSet, reps, time, distance }
+    /// `load` is for a bodyweight exercise once weight was added or taken off in any set. Until then it is `reps`.
+    enum Measure: Sendable, Equatable { case bestSet, load, reps, time, distance }
+
+    /// What someone weighs when Apple Health does not say. It only puts sets in order and is never shown.
+    static let usualBodyKg = 75.0
 
     var measure: Measure
-    /// Comparable across units: estimated one-rep max in kg, reps, seconds, or meters.
+    /// Comparable across units: estimated one-rep max in kg, seconds, or meters. For a bodyweight exercise the max includes the body.
     var score: Double
     /// The set it came from, in the units it was entered in.
     var values: SetValues
@@ -36,14 +40,18 @@ struct Headline: Sendable, Equatable {
     /// What could be lifted once, in kilograms, by Epley's formula. A single is not an estimate.
     static func estimatedMax(_ values: SetValues) -> Double? {
         guard let weight = values.weight, let reps = values.reps, reps > 0 else { return nil }
-        return (values.weightUnit ?? .kg).toKg(weight) * (reps == 1 ? 1 : 1 + Double(reps) / 30)
+        return estimatedMax((values.weightUnit ?? .kg).toKg(weight), reps)
     }
 
-    static func of(_ exercise: LoggedExercise) -> Headline? { of([exercise]) }
+    private static func estimatedMax(_ kg: Double, _ reps: Int) -> Double { kg * (reps == 1 ? 1 : 1 + Double(reps) / 30) }
 
-    /// The best across several sessions of the same exercise. Distance wins over time whenever any was entered.
-    static func of(_ exercises: [LoggedExercise]) -> Headline? {
-        guard let kind = exercises.last?.kind else { return nil }
+    static func of(_ exercise: LoggedExercise, bodyKg: Double? = nil) -> Headline? { of([exercise], bodyKg: bodyKg) }
+
+    /// The best across several sessions of the same exercise. Distance wins over time whenever any was entered. The body weight has to be
+    /// the same for every set that is compared: with one for each day, losing weight would turn 11 pull-ups into less than 10.
+    static func of(_ exercises: [LoggedExercise], bodyKg: Double? = nil) -> Headline? {
+        guard let last = exercises.last else { return nil }
+        let kind = last.kind
         let sets = exercises.flatMap(\.workingSets).map(\.values).filter { $0.counts(as: kind) }
         func best(_ measure: Measure, _ score: (SetValues) -> Double?) -> Headline? {
             sets.compactMap { values in score(values).map { Headline(measure: measure, score: $0, values: values) } }
@@ -51,7 +59,12 @@ struct Headline: Sendable, Equatable {
         }
         switch kind {
         case .weighted: return best(.bestSet, estimatedMax)
-        case .bodyweight, .repsOnly: return best(.reps) { $0.reps.map(Double.init) }
+        case .bodyweight:
+            return best(sets.contains { ($0.weight ?? 0) != 0 } ? .load : .reps) { values in
+                let added = (values.weightUnit ?? .kg).toKg(values.weight ?? 0) * Double(last.implements)
+                return values.reps.map { estimatedMax(max(0, (bodyKg ?? usualBodyKg) + added), $0) }
+            }
+        case .repsOnly: return best(.reps) { $0.reps.map(Double.init) }
         case .hold: return best(.time) { $0.seconds.map(Double.init) }
         case .cardio, .carry:
             return best(.distance) { values in
@@ -60,28 +73,54 @@ struct Headline: Sendable, Equatable {
             } ?? best(.time) { $0.seconds.map(Double.init) }
         }
     }
+
+    /// Whether their scores say the same kind of thing. A bodyweight exercise is scored one way, with weight added or without.
+    func compares(with other: Headline) -> Bool {
+        measure == other.measure || [[.load, .reps], [.reps, .load]].contains([measure, other.measure])
+    }
 }
 
 extension History {
     /// One headline per session, oldest first, all with the same measure so they can share a line.
     func headlines(for exerciseID: String) -> [(session: LoggedSession, headline: Headline)] {
-        let all = entries(for: exerciseID).compactMap { entry in Headline.of(entry.exercise).map { (entry.session, $0) } }
-        guard let measure = best(for: exerciseID)?.measure else { return [] }
-        return all.filter { $0.1.measure == measure }
+        guard let best = best(for: exerciseID) else { return [] }
+        return entries(for: exerciseID).compactMap { entry in
+            guard var headline = Headline.of(entry.exercise, bodyKg: bodyKg), headline.compares(with: best) else { return nil }
+            headline.measure = best.measure
+            return (entry.session, headline)
+        }
     }
 
-    func best(for exerciseID: String) -> Headline? { Headline.of(entries(for: exerciseID).map(\.exercise)) }
+    func best(for exerciseID: String) -> Headline? { Headline.of(entries(for: exerciseID).map(\.exercise), bodyKg: bodyKg) }
+
+    /// When the best was set, not when it was matched.
+    func bestDay(for exerciseID: String) -> DayKey? {
+        headlines(for: exerciseID).max { $0.headline.score < $1.headline.score }?.session.day
+    }
 
     /// The exercises whose headline beat everything before this session. A first time is not an improvement.
     func bests(in session: LoggedSession) -> [(exerciseID: String, headline: Headline)] {
-        let earlier = before(session)
-        var seen: Set<String> = []
-        return session.exercises.compactMap { exercise in
-            guard seen.insert(exercise.exerciseID).inserted,
-                  let now = Headline.of(session.exercises.filter { $0.exerciseID == exercise.exerciseID }),
-                  let old = earlier.best(for: exercise.exerciseID),
-                  now.measure == old.measure, now.score > old.score + 1e-9 else { return nil }
-            return (exercise.exerciseID, now)
+        sessions.firstIndex { $0.id == session.id }.map { bests(upTo: $0)[$0] } ?? []
+    }
+
+    /// The same for each session, up to the one at this index.
+    func bests(upTo end: Int) -> [[(exerciseID: String, headline: Headline)]] {
+        var best: [String: Headline] = [:]
+        return sessions.prefix(end + 1).map { session in
+            var seen: Set<String> = []
+            return session.exercises.compactMap { exercise in
+                let id = exercise.exerciseID
+                guard seen.insert(id).inserted,
+                      let now = Headline.of(session.exercises.filter { $0.exerciseID == id }, bodyKg: bodyKg) else { return nil }
+                guard let old = best[id], now.compares(with: old) else {
+                    // The first distance takes over from the times before it, and a time says nothing about a distance.
+                    if !(now.measure == .time && best[id]?.measure == .distance) { best[id] = now }
+                    return nil
+                }
+                guard now.score > old.score + 1e-9 else { return nil }
+                best[id] = now
+                return (id, now)
+            }
         }
     }
 }

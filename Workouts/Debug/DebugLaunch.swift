@@ -374,6 +374,10 @@ struct Seed {
             return lifts(40, 59, [9 - dip, 8, 8])
         case "kneeling-cable-row": return lifts(60, 95, [12, 12 - dip, 10])
         case "one-arm-kettlebell-row": return lifts(25, 35.1, [10, 10, 8 - dip])
+        // `-added 45` puts that many pounds on the first pull-ups of the last two months.
+        case "pull-up" where recent < 32 && UserDefaults.standard.double(forKey: "added") > 0:
+            let weight = max(5, UserDefaults.standard.double(forKey: "added") - Double(recent / 8) * 10)
+            return [SetValues(weight: weight, weightUnit: .lb, reps: 5), SetValues(reps: 8), SetValues(reps: 7)]
         // One more each time lately: the Coach's first insight.
         case "pull-up": return [8, 7, 6].map { SetValues(reps: max(1, $0 - min(3, recent / 2) - Int((1 - progress) * 2))) }
         case "high-plank": return [55, 50, 45].map { SetValues(seconds: $0 - Int((1 - progress) * 5) * 5 + (recent == 6 ? 5 : 0)) }

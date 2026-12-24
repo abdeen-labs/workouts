@@ -17,7 +17,7 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 
 | Folder | What is in it |
 |---|---|
-| `Workouts/Core` | The rules as plain Swift, with no storage and no screens: exercise types, supersets, grays, volume, sets per muscle, rest, insights, reading other apps' exports |
+| `Workouts/Core` | The rules as plain Swift, with no storage and no screens: exercise types, supersets, grays, volume, sets per muscle, rest, insights, trophies and XP, reading other apps' exports |
 | `Workouts/Data` | SwiftData models, the library, the running workout, export and import |
 | `Workouts/Services` | Apple Health, notifications, the Live Activity, what the widgets show, the Coach's providers, the Keychain |
 | `Workouts/Media` | The only place that knows about artwork. `ExerciseMedia` picks the best source there is |
@@ -84,6 +84,10 @@ These win over convenience. If one seems wrong, ask.
   log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
 - Reminders are worked out, never stored: `Reminder.upcoming` reads them from the log and the plans, and `ReminderWriter` hands them to iOS
   again whenever those change. A reminder that is no longer true must not appear.
+- Trophies, XP and the level are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
+  belongs to the unit a set was entered in, because picking other units must not take one away.
+- Sets of a bodyweight exercise are compared with one body weight for all of them, not that of their day. Otherwise losing weight would undo a
+  best. Without Apple Health it is `Headline.usualBodyKg`, which puts sets in order and must not be shown.
 - Files that are imported are not trusted. `ExportFile.checked` drops what nobody could have logged.
 
 ## Tests and the user's data
@@ -110,7 +114,7 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
 | `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |

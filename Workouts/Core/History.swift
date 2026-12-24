@@ -44,6 +44,8 @@ struct LoggedSession: Sendable, Identifiable, Equatable {
 /// Everything that was logged, oldest first.
 struct History: Sendable {
     private(set) var sessions: [LoggedSession] = []
+    /// What the user weighs now, from Apple Health. Every set of a bodyweight exercise is compared with it.
+    var bodyKg: Double? { sessions.last?.bodyKg }
     /// Indices into `sessions`, oldest first, for each exercise.
     private var index: [String: [(session: Int, exercise: Int)]] = [:]
 
@@ -79,7 +81,4 @@ struct History: Sendable {
     }
 
     func last(workoutID: UUID) -> LoggedSession? { sessions.last { $0.workoutID == workoutID } }
-
-    /// With one session left out, to compare it against everything before it.
-    func before(_ session: LoggedSession) -> History { History(sessions.filter { $0.start < session.start && $0.id != session.id }) }
 }

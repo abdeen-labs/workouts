@@ -5,7 +5,7 @@
 import SwiftUI
 
 struct ProgressScreen: View {
-    private enum Page: Hashable { case exercise(String), muscles, nutrition }
+    private enum Page: Hashable { case exercise(String), muscles, nutrition, trophies }
 
     @Environment(AppModel.self) private var app
     @State private var path: [Page] = []
@@ -20,11 +20,12 @@ struct ProgressScreen: View {
                     case .exercise(let id): ExerciseHistoryView(exerciseID: id).swipeBack()
                     case .muscles: MuscleSetsView().swipeBack()
                     case .nutrition: NutritionView().swipeBack()
+                    case .trophies: TrophiesView(page: Page.exercise).swipeBack()
                     }
                 }
         }
         #if DEBUG
-        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id == "muscles" ? .muscles : id == "nutrition" ? .nutrition : .exercise(id)] } }
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies][id] ?? .exercise(id)] } }
         #endif
     }
 
@@ -34,6 +35,14 @@ struct ProgressScreen: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Progress").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
+                if !history.sessions.isEmpty {
+                    let rewards = app.library.rewards, count = rewards.trophies.count
+                    NavigationLink(value: Page.trophies) {
+                        LevelRow(level: rewards.level) { RowValue(value: count == 1 ? String(localized: "1 trophy") : String(localized: "\(count) trophies")) }
+                    }
+                    .buttonStyle(.quiet)
+                    .padding(.top, 12)
+                }
                 SectionLabel(String(localized: "This week")).padding(.top, 22).padding(.bottom, 4)
                 HStack(alignment: .top, spacing: 0) {
                     Stat(value: week.workouts.formatted(), label: week.workouts == 1 ? String(localized: "workout") : String(localized: "workouts"), size: 24)
@@ -95,10 +104,11 @@ struct ProgressScreen: View {
     }
 
     private func row(_ id: String, _ best: Headline, _ history: History) -> some View {
-        HStack(spacing: 14) {
+        let day = history.bestDay(for: id).map { Format.dayAndMonth($0, today: app.today) }
+        return HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(app.catalog[id]?.name ?? id).type(16, .medium).lineLimit(2)
-                Text(best.sentence).type(13, digits: true).foregroundStyle(Palette.secondary)
+                Text([best.sentence, day].compactMap { $0 }.joined(separator: " · ")).type(13, digits: true).foregroundStyle(Palette.secondary)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,12 +165,13 @@ private struct MonthGrid: View {
 }
 
 extension Headline {
-    /// "Best set 60 lb × 10", "Best 9 reps", "Longest 1:00", "Farthest 1.10 mi".
+    /// "Best set 60 lb × 10", "Best set +25 lb × 5", "Best 9 reps", "Longest 1:00", "Farthest 1.10 mi".
     var sentence: String {
         let value = Format.headline(self)
         return switch measure {
         case .bestSet: String(localized: "Best set \(value)")
-        case .reps: String(localized: "Best \(value)")
+        case .load where (values.weight ?? 0) != 0: String(localized: "Best set \(value)")
+        case .reps, .load: String(localized: "Best \(value)")
         case .time: String(localized: "Longest \(value)")
         case .distance: String(localized: "Farthest \(value)")
         }

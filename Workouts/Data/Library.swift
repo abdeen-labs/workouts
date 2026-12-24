@@ -86,6 +86,9 @@ final class Library {
                       doneDays: done, activeDay: active?.day, firstDay: firstUse, today: today)
     }
 
+    /// Worked out each time, so read it once for a screen.
+    var rewards: Rewards { Rewards(history: history, catalog: catalog, log: dayLog) }
+
     /// Plans for a day that have not been started.
     func openPlans(on day: DayKey) -> [PlanItem] {
         (plans[day] ?? []).filter { !startedPlanIDs.contains($0.id) }

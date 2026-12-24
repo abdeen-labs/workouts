@@ -37,6 +37,8 @@ struct Sparkline: View {
 struct TrendChart: View {
     let points: [(session: LoggedSession, headline: Headline)]
     let units: UnitPreference
+    /// Off when the numbers rest on a body weight nobody entered. The line still rises and falls with the sets.
+    var showsScale = true
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -52,7 +54,7 @@ struct TrendChart: View {
                         .foregroundStyle(Palette.hairline)
                         .lineStyle(StrokeStyle(lineWidth: 1))
                         .annotation(position: .top, alignment: .trailing, spacing: 2, overflowResolution: .init(x: .disabled, y: .disabled)) {
-                            Text(axis(line)).type(11, digits: true).foregroundStyle(Palette.secondary)
+                            if showsScale { Text(axis(line)).type(11, digits: true).foregroundStyle(Palette.secondary) }
                         }
                 }
                 ForEach(Array(values.enumerated()), id: \.offset) { i, value in
@@ -97,7 +99,7 @@ struct TrendChart: View {
 
     private var spokenMeasure: String {
         switch measure {
-        case .bestSet: String(localized: "Estimated one-rep max")
+        case .bestSet, .load: String(localized: "Estimated one-rep max")
         case .reps: String(localized: "Reps")
         case .time: String(localized: "Time")
         case .distance: String(localized: "Distance")
@@ -106,7 +108,7 @@ struct TrendChart: View {
 
     private func axis(_ value: Double) -> String {
         switch measure {
-        case .bestSet, .reps: Format.grouped(value)
+        case .bestSet, .load, .reps: Format.grouped(value)
         case .time: Format.clock(Int(value.rounded()))
         case .distance: value >= 20 ? Format.grouped(value) : value.formatted(.number.precision(.fractionLength(2)))
         }

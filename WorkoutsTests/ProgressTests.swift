@@ -36,6 +36,13 @@ import Testing
         #expect(day("2027-02-10").month(calendar: calendar(firstWeekday: 2)).count == 28)
     }
 
+    @Test func aBodyweightChartCountsReps() {
+        func number(_ sets: SetValues..., body: Double? = nil) -> Double? { Headline.of(logged("pull-up", sets), bodyKg: body)?.number(in: kg) }
+        #expect(number(weighted(nil, 9), weighted(nil, 7)) == 9)
+        // With weight added it is the one-rep max, body and all.
+        #expect(number(weighted(20, 1, .kg), body: 80) == 100)
+    }
+
     @Test func aChartMixesUnitsOnOneScale() {
         let pounds = Headline.of(logged("bench-press", [weighted(100, 10, .lb)]))!
         let kilos = Headline.of(logged("bench-press", [weighted(WeightUnit.lb.toKg(100), 10, .kg)]))!

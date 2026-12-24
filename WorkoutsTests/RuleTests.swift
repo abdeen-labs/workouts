@@ -282,12 +282,53 @@ import Testing
     }
 
     @Test func eachKindHasItsMeasure() {
-        #expect(Headline.of(logged("pull-up", [weighted(nil, 7), weighted(25, 9)])).map(Format.headline) == "9 reps")
+        #expect(Headline.of(logged("pull-up", [weighted(nil, 7), weighted(nil, 9)])).map(Format.headline) == "9 reps")
         #expect(Headline.of(logged("band-pull-apart", [SetValues(reps: 15)])).map(Format.headline) == "15 reps")
         #expect(Headline.of(logged("high-plank", [SetValues(seconds: 45), SetValues(seconds: 60)])).map(Format.headline) == "1:00")
         let walk = logged("incline-treadmill-walk", [SetValues(seconds: 900, distance: 0.5, distanceUnit: .mi), SetValues(seconds: 600, distance: 1.1, distanceUnit: .mi)])
         #expect(Headline.of(walk).map(Format.headline) == "1.10 mi")
         #expect(Headline.of(logged("incline-treadmill-walk", [SetValues(seconds: 900)])).map(Format.headline) == "15:00")
+    }
+
+    @Test func addedWeightCountsInABodyweightBest() {
+        func best(_ sets: SetValues..., body: Double? = nil) -> String? { Headline.of(logged("pull-up", sets), bodyKg: body).map(Format.headline) }
+        #expect(best(weighted(nil, 10), weighted(45, 5)) == "+45 lb × 5")
+        #expect(best(weighted(nil, 20), weighted(10, 1)) == "20 reps")
+        #expect(best(weighted(-50, 10), weighted(-30, 8)) == "−30 lb × 8")
+        #expect(best(weighted(20, 5, .kg), weighted(45, 5)) == "+45 lb × 5")
+        // The lighter the body, the more the plates are.
+        #expect(best(weighted(nil, 14), weighted(45, 5), body: 60) == "+45 lb × 5")
+        #expect(best(weighted(nil, 14), weighted(45, 5), body: 110) == "14 reps")
+    }
+
+    @Test func theFirstAddedWeightCanBeANewBest() {
+        let first = session("2026-12-01", [logged("pull-up", [weighted(nil, 10)])])
+        let second = session("2026-12-05", [logged("pull-up", [weighted(45, 5)])])
+        let third = session("2026-12-09", [logged("pull-up", [weighted(nil, 11)])])
+        let history = History([first, second, third])
+        #expect(history.bests(in: second).map { Format.headline($0.headline) } == ["+45 lb × 5"])
+        #expect(history.bests(in: third).isEmpty)
+        #expect(history.headlines(for: "pull-up").map(\.headline.measure) == [.load, .load, .load])
+        #expect(history.bestDay(for: "pull-up") == day("2026-12-05"))
+    }
+
+    @Test func losingWeightDoesNotUndoABest() {
+        var heavy = session("2026-06-01", [logged("pull-up", [weighted(nil, 10)])]), light = session("2026-12-01", [logged("pull-up", [weighted(nil, 11)])])
+        (heavy.bodyKg, light.bodyKg) = (100, 80)
+        #expect(History([heavy, light]).bests(in: light).map { Format.headline($0.headline) } == ["11 reps"])
+    }
+
+    @Test func aMatchedBestKeepsItsFirstDay() {
+        let history = History(["2026-12-01", "2026-12-05", "2026-12-09"].map { session($0, [logged("front-squat", [weighted($0 == "2026-12-01" ? 95 : 135, 5)])]) })
+        #expect(history.bestDay(for: "front-squat") == day("2026-12-05"))
+    }
+
+    @Test func aDistanceTakesOverFromTimes() {
+        func walk(_ on: String, _ seconds: Int, _ miles: Double?) -> LoggedSession {
+            session(on, [logged("incline-treadmill-walk", [SetValues(seconds: seconds, distance: miles, distanceUnit: miles == nil ? nil : .mi)])])
+        }
+        let history = History([walk("2026-12-01", 900, nil), walk("2026-12-02", 600, 0.5), walk("2026-12-03", 1200, nil), walk("2026-12-04", 600, 0.6)])
+        #expect(history.sessions.map { history.bests(in: $0).count } == [0, 0, 0, 1])
     }
 
     @Test func unitsCompareFairly() {

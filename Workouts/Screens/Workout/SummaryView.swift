@@ -8,11 +8,17 @@ import SwiftUI
 struct SummaryView: View {
     let ending: SessionEngine.Ending
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    /// The line starts where the level was before this workout.
+    @State private var isCounted = false
 
     private var session: LoggedSession { ending.logged }
 
     var body: some View {
-        let bests = app.library.history.bests(in: session)
+        let bests = app.library.history.bests(in: session), rewards = app.library.rewards
+        let xp = rewards.xp(of: session.id), trophies = rewards.trophies(of: session.id)
+        let level = rewards.level, isNew = Level(xp: rewards.xp - xp).number < level.number
+        let before = Level(xp: max(rewards.xp - xp, Level.start(of: level.number)))
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -25,7 +31,15 @@ struct SummaryView: View {
                              label: String(localized: "\(app.settings.units.weight.rawValue) lifted"))
                     }
                     .padding(.top, 26)
+                    LevelRow(level: isCounted || isStill ? level : before, isNew: isNew) {
+                        Text("+\(xp.formatted()) XP").type(16, .semibold, digits: true).foregroundStyle(Palette.accent)
+                    }
+                    .padding(.top, 18)
                     BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: 260).padding(.top, 22)
+                    if !trophies.isEmpty {
+                        SectionLabel(String(localized: "New trophies")).padding(.top, 20).padding(.bottom, 16)
+                        TrophyGrid(trophies: trophies) { _, cell in cell }.padding(.bottom, 8)
+                    }
                     if !bests.isEmpty {
                         SectionLabel(String(localized: "New bests")).padding(.top, 20).padding(.bottom, 4)
                         ForEach(bests, id: \.exerciseID) { best in
@@ -64,6 +78,7 @@ struct SummaryView: View {
         }
         .background(Palette.background)
         .foregroundStyle(Palette.primary)
+        .onAppear { withAnimation(.easeOut(duration: 0.9).delay(0.35)) { isCounted = true } }
     }
 }
 
@@ -71,6 +86,8 @@ struct SummaryView: View {
 struct Stat: View {
     let value: String
     let label: String
+    /// A second line under the word.
+    var note: String?
     var size: CGFloat = 26
     var alignment: HorizontalAlignment = .leading
 
@@ -83,6 +100,7 @@ struct Stat: View {
                     Text(value).type(size, .semibold, em: -0.02, digits: true).lineLimit(1).minimumScaleFactor(0.6)
                 }
             Text(label).type(13).foregroundStyle(Palette.secondary)
+            if let note { Text(note).type(13, digits: true).foregroundStyle(Palette.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
         .accessibilityElement(children: .combine)

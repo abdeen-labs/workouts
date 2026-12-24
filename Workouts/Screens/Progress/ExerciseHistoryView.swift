@@ -29,10 +29,11 @@ struct ExerciseHistoryView: View {
                 BackButton { dismiss() }
                 Text(app.catalog[exerciseID]?.name ?? exerciseID).type(28, .semibold, em: -0.02).padding(.top, 4)
                     .accessibilityAddTraits(.isHeader)
-                HStack(alignment: .top, spacing: 0) {
+                HStack(alignment: .top, spacing: 12) {
                     if let best = history.best(for: exerciseID) {
                         let implements = entries.last?.exercise.implements ?? 1, unit = units.weight.rawValue
-                        Stat(value: best.value, label: label(best, implements: implements))
+                        Stat(value: best.value, label: label(best, implements: implements),
+                             note: history.bestDay(for: exerciseID).map { Format.dayAndMonth($0, today: app.today) })
                         if best.measure == .bestSet {
                             Stat(value: Format.grouped(units.weight.fromKg(best.score).rounded()),
                                  label: implements > 1 ? String(localized: "est. 1RM, \(unit) each") : String(localized: "est. 1RM, \(unit)"))
@@ -44,8 +45,14 @@ struct ExerciseHistoryView: View {
                 .padding(.top, 22)
                 // One session is a number, not a line.
                 if headlines.count > 1, let measure = headlines.last?.headline.measure {
-                    SectionLabel(title(measure)).padding(.top, 26).padding(.bottom, 4)
-                    TrendChart(points: Array(headlines.suffix(Self.charted)), units: units).padding(.top, 8)
+                    let isGuess = measure == .load && history.bodyKg == nil
+                    SectionLabel(isGuess ? String(localized: "Added weight and reps") : title(measure)).padding(.top, 26).padding(.bottom, 4)
+                    TrendChart(points: Array(headlines.suffix(Self.charted)), units: units, showsScale: !isGuess).padding(.top, 8)
+                }
+                let standings = app.library.rewards.standings(for: exerciseID, units: units)
+                if !standings.isEmpty {
+                    SectionLabel(String(localized: "Trophies")).padding(.top, 22).padding(.bottom, 4)
+                    ForEach(standings) { StandingRow(standing: $0, title: $0.track.goal.title($0.kind)) }
                 }
                 SectionLabel(String(localized: "Recent")).padding(.top, 22).padding(.bottom, 4)
                 ForEach(Array(entries.suffix(Self.listed).reversed()), id: \.exercise.id) { entry in
@@ -80,6 +87,7 @@ struct ExerciseHistoryView: View {
     private func title(_ measure: Headline.Measure) -> String {
         switch measure {
         case .bestSet: String(localized: "Estimated 1RM")
+        case .load: String(localized: "Estimated 1RM with your body weight")
         case .reps: String(localized: "Most reps per session")
         case .time: String(localized: "Longest time per session")
         case .distance: String(localized: "Farthest per session")
@@ -88,10 +96,11 @@ struct ExerciseHistoryView: View {
 
     private func label(_ best: Headline, implements: Int) -> String {
         switch best.measure {
-        case .bestSet:
+        case .reps: return String(localized: "most reps")
+        case .load where (best.values.weight ?? 0) == 0: return String(localized: "most reps")
+        case .bestSet, .load:
             let unit = (best.values.weightUnit ?? .kg).rawValue
             return implements > 1 ? String(localized: "best set, \(unit) each") : String(localized: "best set, \(unit)")
-        case .reps: return String(localized: "most reps")
         case .time: return String(localized: "longest time")
         case .distance: return String(localized: "farthest")
         }
@@ -99,11 +108,12 @@ struct ExerciseHistoryView: View {
 }
 
 extension Headline {
-    /// The number without what its caption already says: "60 × 10", "9", "1:00", "1.10 mi".
+    /// The number without what its caption already says: "60 × 10", "+25 × 5", "9", "1:00", "1.10 mi".
     var value: String {
         switch measure {
         case .bestSet: "\(Format.plain(values.weight ?? 0)) × \(values.reps ?? 0)"
-        case .reps: "\(values.reps ?? 0)"
+        case .load where (values.weight ?? 0) != 0: "\(Format.field(.weight, values, kind: .bodyweight) ?? "") × \(values.reps ?? 0)"
+        case .reps, .load: "\(values.reps ?? 0)"
         case .time, .distance: Format.headline(self)
         }
     }

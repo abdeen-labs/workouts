@@ -37,17 +37,18 @@ enum Insights {
             let figures = lines.suffix(3).map { line in
                 switch measure {
                 case .bestSet: Format.set(line.values, kind: .weighted, units: units)
+                case .load: Format.set(line.values, kind: .bodyweight, units: units)
                 case .reps: String(line.values.reps ?? 0)
                 case .time, .distance: Format.headline(line)
                 }
             }
             let caption = switch measure {
-            case .bestSet: String(localized: "best set, up 3 sessions in a row")
+            case .bestSet, .load: String(localized: "best set, up 3 sessions in a row")
             case .reps: String(localized: "reps, up 3 sessions in a row")
             case .time: String(localized: "time, up 3 sessions in a row")
             case .distance: String(localized: "distance, up 3 sessions in a row")
             }
-            return Insight(kind: .rising, title: name, figures: figures, unit: measure == .bestSet ? units.weight.rawValue : nil, caption: caption)
+            return Insight(kind: .rising, title: name, figures: figures, unit: measure == .bestSet || measure == .load ? units.weight.rawValue : nil, caption: caption)
         }
     }
 

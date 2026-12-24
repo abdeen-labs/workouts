@@ -26,7 +26,8 @@ final class Library {
     private(set) var active: Session?
     /// Plan items that have been started, so the plan gives way to the session.
     private(set) var startedPlanIDs: Set<UUID> = []
-    private(set) var firstUse: DayKey
+    /// Days before it are not judged: a log from elsewhere says nothing about the days between its workouts.
+    var firstUse: DayKey
     /// From Apple Health, when the user lets the app read it. Each session in `history` carries the weight of its day.
     var bodyWeights = BodyWeights() {
         didSet { if bodyWeights != oldValue { history = History(history.sessions.map { $0.weighed(bodyWeights) }) } }
@@ -80,10 +81,9 @@ final class Library {
     var dayLog: DayLog {
         let all = plans.values.joined()
         let done = Set(history.sessions.map(\.day))
-        let earliest = ([firstUse] + done + all.map(\.day)).min() ?? firstUse
         return DayLog(restDays: Set(all.filter(\.isRest).map(\.day)),
                       plannedDays: Set(all.filter { !$0.isRest && !startedPlanIDs.contains($0.id) }.map(\.day)),
-                      doneDays: done, activeDay: active?.day, firstDay: earliest, today: today)
+                      doneDays: done, activeDay: active?.day, firstDay: firstUse, today: today)
     }
 
     /// Plans for a day that have not been started.

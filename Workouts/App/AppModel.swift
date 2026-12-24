@@ -87,6 +87,12 @@ final class AppModel {
         WorkoutActions.skipRest = { [weak self] in self?.engine?.clearRest() }
     }
 
+    /// Adds a log from a file.
+    func add(_ file: ExportFile) {
+        library.add(file)
+        settings.firstUse = library.firstUse
+    }
+
     /// Call when the app comes forward and when the calendar day changes.
     func refreshDay() {
         let day = DayKey(now())

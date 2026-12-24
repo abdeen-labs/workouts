@@ -75,7 +75,10 @@ struct ExerciseEditor: View {
         }
         .sheetStyle()
         .onAppear { if exercise.name.isEmpty { nameIsFocused = true } }
-        .onChange(of: exercise.equipment) { exercise.implements = comesInPairs && exercise.equipment == "dumbbell" && !exercise.isPerSide ? 2 : 1 }
+        .onChange(of: exercise.equipment) {
+            if exercise.equipment == nil, exercise.kind == .weighted { exercise.kind = .bodyweight }
+            exercise.implements = comesInPairs && exercise.equipment == "dumbbell" && !exercise.isPerSide ? 2 : 1
+        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .kind:
@@ -197,7 +200,7 @@ struct EditorTask: Identifiable {
     var id: String { exercise.id }
 
     static func new(_ name: String = "") -> EditorTask {
-        EditorTask(exercise: CustomExercise(name: name.trimmingCharacters(in: .whitespacesAndNewlines).capitalizedFirst), isNew: true)
+        EditorTask(exercise: CustomExercise(name: name.trimmingCharacters(in: .whitespacesAndNewlines).capitalizedFirst, equipment: "barbell"), isNew: true)
     }
     static func edit(_ exercise: CustomExercise) -> EditorTask { EditorTask(exercise: exercise, isNew: false) }
 }

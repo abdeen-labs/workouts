@@ -5,18 +5,25 @@
 import SwiftUI
 
 struct ProgressScreen: View {
+    private enum Page: Hashable { case exercise(String), muscles }
+
     @Environment(AppModel.self) private var app
-    @State private var path: [String] = []
+    @State private var path: [Page] = []
 
     var body: some View {
         NavigationStack(path: $path) {
             overview
                 .swipeBack()
                 .toolbarVisibility(.hidden, for: .navigationBar)
-                .navigationDestination(for: String.self) { ExerciseHistoryView(exerciseID: $0).swipeBack() }
+                .navigationDestination(for: Page.self) { page in
+                    switch page {
+                    case .exercise(let id): ExerciseHistoryView(exerciseID: id).swipeBack()
+                    case .muscles: MuscleSetsView().swipeBack()
+                    }
+                }
         }
         #if DEBUG
-        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id] } }
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [id == "muscles" ? .muscles : .exercise(id)] } }
         #endif
     }
 
@@ -33,6 +40,9 @@ struct ProgressScreen: View {
                     Stat(value: Format.volume(week.kg, units.weight), label: String(localized: "\(units.weight.rawValue) lifted"), size: 24)
                 }
                 .padding(.top, 6)
+                if !history.sessions.isEmpty {
+                    NavigationLink(value: Page.muscles) { muscles(history) }.buttonStyle(.quiet).padding(.top, 22)
+                }
                 SectionLabel(app.today.date().formatted(.dateTime.month(.wide))).padding(.top, 24).padding(.bottom, 4)
                 MonthGrid(today: app.today, log: app.library.dayLog).padding(.top, 10)
                 SectionLabel(String(localized: "Exercises")).padding(.top, 24).padding(.bottom, 4)
@@ -42,7 +52,7 @@ struct ProgressScreen: View {
                 }
                 ForEach(ids, id: \.self) { id in
                     if let best = history.best(for: id) {
-                        NavigationLink(value: id) { row(id, best, history) }.buttonStyle(.quiet)
+                        NavigationLink(value: Page.exercise(id)) { row(id, best, history) }.buttonStyle(.quiet)
                     }
                 }
             }
@@ -52,6 +62,21 @@ struct ProgressScreen: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background)
+    }
+
+    /// The muscles trained this week, lit by how many sets each had.
+    private func muscles(_ history: History) -> some View {
+        let sets = MuscleSets.weeks(1, history: history, catalog: app.catalog, today: app.today)[0]
+        return VStack(spacing: 10) {
+            BodyMap(light: MuscleSets.light(sets), height: 210).accessibilityHidden(true)
+            HStack(spacing: 12) {
+                Text("Sets per muscle").type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
+                RowValue()
+            }
+            .frame(minHeight: 52)
+            .hairline()
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func row(_ id: String, _ best: Headline, _ history: History) -> some View {

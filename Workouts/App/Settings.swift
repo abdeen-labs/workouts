@@ -25,7 +25,7 @@ final class Settings {
     var sex: Sex { didSet { defaults.set(sex.rawValue, forKey: "sex") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
-    let firstUse: DayKey
+    var firstUse: DayKey { didSet { defaults.set(firstUse.description, forKey: "firstUse") } }
 
     init(defaults: UserDefaults, today: DayKey, folder: URL) {
         self.defaults = defaults

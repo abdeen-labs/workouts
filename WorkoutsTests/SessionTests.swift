@@ -26,7 +26,7 @@ import Testing
         let ending = try #require(engine.end())
         #expect(ending.logged.exercises.count == 1)
         #expect(ending.logged.exercises[0].sets.map(\.values) == [weighted(60, 10)])
-        let json = String(decoding: try ExportFile(world.library).data(), as: UTF8.self)
+        let json = String(decoding: try world.library.export().data(), as: UTF8.self)
         #expect(json.components(separatedBy: "\"enteredAt\"").count - 1 == 6)
     }
 

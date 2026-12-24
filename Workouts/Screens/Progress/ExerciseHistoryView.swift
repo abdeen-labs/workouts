@@ -31,7 +31,12 @@ struct ExerciseHistoryView: View {
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .top, spacing: 0) {
                     if let best = history.best(for: exerciseID) {
-                        Stat(value: best.value, label: label(best, implements: entries.last?.exercise.implements ?? 1))
+                        let implements = entries.last?.exercise.implements ?? 1, unit = units.weight.rawValue
+                        Stat(value: best.value, label: label(best, implements: implements))
+                        if best.measure == .bestSet {
+                            Stat(value: Format.grouped(units.weight.fromKg(best.score).rounded()),
+                                 label: implements > 1 ? String(localized: "est. 1RM, \(unit) each") : String(localized: "est. 1RM, \(unit)"))
+                        }
                     }
                     let count = Set(entries.map(\.session.id)).count
                     Stat(value: count.formatted(), label: count == 1 ? String(localized: "session") : String(localized: "sessions"))
@@ -74,7 +79,7 @@ struct ExerciseHistoryView: View {
 
     private func title(_ measure: Headline.Measure) -> String {
         switch measure {
-        case .bestSet: String(localized: "Best set per session")
+        case .bestSet: String(localized: "Estimated 1RM")
         case .reps: String(localized: "Most reps per session")
         case .time: String(localized: "Longest time per session")
         case .distance: String(localized: "Farthest per session")

@@ -1,7 +1,7 @@
 {
   "_comment": "Hand-kept corrections, by RepDB exercise id, for what the dataset's flags get wrong. kind: weighted, bodyweight, repsOnly, hold, cardio, carry. implements: how many dumbbells, kettlebells or bells the entered weight refers to. names: other names the search finds it by.",
   "overrides": {
-    "dumbbell-farmers-walk": { "kind": "carry", "implements": 2 },
+    "dumbbell-farmers-walk": { "kind": "carry", "implements": 2, "names": ["Farmer's Walk"] },
     "kettlebell-farmers-walk": { "kind": "carry", "implements": 2 },
     "db-overhead-carry": { "kind": "carry" },
     "double-db-overhead-carry": { "kind": "carry", "implements": 2 },
@@ -23,7 +23,7 @@
 
     "archer-pull-ups": { "kind": "bodyweight" },
     "assisted-dips": { "kind": "bodyweight" },
-    "assisted-pull-ups": { "kind": "bodyweight" },
+    "assisted-pull-ups": { "kind": "bodyweight", "names": ["Machine Assisted Pull-Up"] },
     "behind-the-neck-pull-ups": { "kind": "bodyweight" },
     "hanging-knee-raise": { "kind": "bodyweight" },
     "hanging-leg-raise": { "kind": "bodyweight" },
@@ -33,11 +33,11 @@
     "scapular-pull-ups": { "kind": "bodyweight" },
     "weighted-pull-up": { "kind": "bodyweight" },
     "wide-grip-pull-ups": { "kind": "bodyweight" },
-    "weighted-dips": { "kind": "bodyweight" },
+    "weighted-dips": { "kind": "bodyweight", "names": ["Weighted Triceps Dip"] },
     "ring-face-pull": { "kind": "bodyweight" },
     "inverted-row": { "kind": "bodyweight" },
     "barbell-ab-rollout": { "kind": "bodyweight" },
-    "ab-wheel-rollout": { "kind": "bodyweight" },
+    "ab-wheel-rollout": { "kind": "bodyweight", "names": ["Ab Wheel"] },
     "nordic-hamstring-curl": { "kind": "bodyweight" },
     "balance-dome-crunch": { "kind": "bodyweight" },
     "balance-dome-glute-bridge": { "kind": "bodyweight" },
@@ -78,13 +78,13 @@
     "kettlebell-shrug": { "implements": 2 },
     "kettlebell-wrist-curl": { "implements": 2 },
 
-    "cable-reverse-fly": { "names": ["Reverse Cable Crossover", "Cable Rear Delt Fly"] },
+    "cable-reverse-fly": { "names": ["Reverse Cable Crossover", "Cable Rear Delt Fly", "Cable Rear Delt Reverse Fly"] },
     "cable-fly": { "names": ["Cable Crossover"] },
     "machine-chest-fly": { "names": ["Butterfly Machine"] },
-    "lat-pulldown": { "names": ["Lat Pull-Down"] },
+    "lat-pulldown": { "names": ["Lat Pull-Down", "Machine Lat Pulldown"] },
     "machine-reverse-fly": { "names": ["Reverse Pec Deck", "Rear Delt Machine", "Rear Delt Fly Machine"] },
     "plate-loaded-lateral-raise": { "names": ["Machine Lateral Raise"] },
-    "tricep-pushdown": { "names": ["Rope Pushdown", "Press-Down"] },
+    "tricep-pushdown": { "names": ["Rope Pushdown", "Press-Down", "Triceps Rope Pushdown", "Cable Straight Bar Triceps Pushdown"] },
     "straight-arm-pulldown": { "names": ["Cable Pullover", "Lat Prayer"] },
     "hex-bar-deadlift": { "names": ["Trap Bar Deadlift"] },
     "stair-climber": { "names": ["StairMaster", "Step Mill"] },
@@ -92,6 +92,23 @@
     "hip-abduction": { "names": ["Abductor Machine"] },
     "hip-adduction": { "names": ["Machine Hip Adduction", "Adductor Machine"] },
     "back-extension": { "names": ["Hyperextension"] },
-    "db-kickstand-deadlift": { "names": ["B-Stance RDL", "B-Stance Romanian Deadlift"] }
+    "db-kickstand-deadlift": { "names": ["B-Stance RDL", "B-Stance Romanian Deadlift"] },
+
+    "squat": { "names": ["Barbell Squat"] },
+    "skull-crusher": { "names": ["Barbell Skullcrusher"] },
+    "db-skull-crusher": { "names": ["Dumbbell Skullcrusher"] },
+    "ez-bar-lying-tricep-extension": { "names": ["EZ Bar Skullcrusher"] },
+    "incline-db-press": { "names": ["Incline Dumbbell Bench Press"] },
+    "dips": { "names": ["Triceps Dip"] },
+    "single-arm-db-row": { "names": ["One-Arm Dumbbell Row", "Dumbbell Row"] },
+    "machine-seated-crunch": { "names": ["Machine Crunch"] },
+    "dumbbell-reverse-fly": { "names": ["Dumbbell Rear Delt Reverse Fly"] },
+    "ohp": { "names": ["Barbell Shoulder Press"] },
+    "dumbbell-shoulder-press": { "names": ["Dumbbell Overhead Press"] },
+    "barbell-curl": { "names": ["Barbell Bicep Curl"] },
+    "cable-curl": { "names": ["Cable Bicep Curl"] },
+    "ez-bar-curl": { "names": ["EZ Bar Bicep Curl"] },
+    "seated-cable-row": { "names": ["V-Grip Seated Cable Row"] },
+    "t-bar-row": { "names": ["Landmine Row"] }
   }
 }

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
-    case units, body, exercises, health, coach, provider, key(CoachProvider), model, sources, license(String)
+    case units, body, exercises, importing, health, coach, provider, key(CoachProvider), model, sources, license(String)
     #if DEBUG
     case samples
     #endif
@@ -52,6 +52,7 @@ struct SettingsStack<Root: View>: View {
                             case .units: UnitsPage()
                             case .body: BodyPage()
                             case .exercises: OwnExercisesPage()
+                            case .importing: ImportPage()
                             case .health: HealthPage()
                             case .coach: CoachPage()
                             case .provider: ProviderPage()
@@ -137,6 +138,10 @@ struct Explanation: View {
 
 // MARK: Units
 
+extension WeightUnit {
+    var title: String { self == .lb ? String(localized: "Pounds") : String(localized: "Kilograms") }
+}
+
 private struct UnitsPage: View {
     @Environment(AppModel.self) private var app
 
@@ -144,8 +149,9 @@ private struct UnitsPage: View {
         @Bindable var settings = app.settings
         SettingsFrame(title: String(localized: "Units")) {
             SectionLabel(String(localized: "Weight")).padding(.top, 14).padding(.bottom, 4)
-            ChoiceRow(title: String(localized: "Pounds"), isOn: settings.units.weight == .lb) { settings.units.weight = .lb }
-            ChoiceRow(title: String(localized: "Kilograms"), isOn: settings.units.weight == .kg) { settings.units.weight = .kg }
+            ForEach(WeightUnit.allCases, id: \.self) { unit in
+                ChoiceRow(title: unit.title, isOn: settings.units.weight == unit) { settings.units.weight = unit }
+            }
             SectionLabel(String(localized: "Distance")).padding(.top, 26).padding(.bottom, 4)
             ChoiceRow(title: String(localized: "Miles"), isOn: settings.units.distance == .mi) { settings.units.distance = .mi }
             ChoiceRow(title: String(localized: "Kilometers"), isOn: settings.units.distance == .km) { settings.units.distance = .km }

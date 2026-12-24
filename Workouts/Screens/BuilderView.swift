@@ -177,7 +177,7 @@ struct BuilderView: View {
             if let own = app.library.ownExercises.first(where: { $0.id == entry.exercise.id }) {
                 Button("Edit exercise", systemImage: "pencil") { editing = .edit(own) }
             }
-            Button("Remove", systemImage: "trash", role: .destructive) { remove(entry) }
+            Button("Remove", systemImage: "trash") { remove(entry) }
         }
     }
 

@@ -48,6 +48,15 @@ struct BodyMap: View {
         crop = Self.crop(muscles, closeUp: style == .closeUp)
     }
 
+    /// A whole body with muscles lit as strongly as given.
+    init(light muscles: [String: Double], height: CGFloat) {
+        exercises = []
+        self.muscles = muscles
+        self.height = height
+        style = .bothSides
+        crop = .whole
+    }
+
     static func crop(_ muscles: [String: Double], closeUp: Bool) -> Crop {
         func isLow(_ slug: String) -> Bool { MuscleGroup(slug: slug)?.isBelowHips == true }
         if !muscles.keys.contains(where: isLow) { return .upper }

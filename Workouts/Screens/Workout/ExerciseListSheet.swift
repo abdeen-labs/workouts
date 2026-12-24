@@ -60,7 +60,7 @@ struct ExerciseListSheet: View {
                 }
             }
         }
-        if engine.exercises.count > 1 { Button("Remove", systemImage: "trash", role: .destructive) { remove(exercise) } }
+        if engine.exercises.count > 1 { Button("Remove", systemImage: "trash") { remove(exercise) } }
     }
 
     private func name(_ exercise: SessionExercise) -> String { engine.info(exercise)?.name ?? exercise.exerciseID }

@@ -52,6 +52,7 @@ struct ProfileSheet: View {
                     SheetRow(title: String(localized: "Export data")) { RowValue() }
                 }
                 .buttonStyle(.quiet)
+                row("Import data", nil, .importing)
                 row("Credits and licenses", nil, .sources)
                 #if DEBUG
                 Button { route.path.append(.samples) } label: { SheetRow(title: "Sample data") { RowValue(value: SampleData.current?.title ?? "Off") } }
@@ -90,7 +91,7 @@ private struct ExportedLog: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .json) { item in
-            let (data, day) = try await MainActor.run { (try ExportFile(item.library).data(), item.library.today) }
+            let (data, day) = try await MainActor.run { (try item.library.export().data(), item.library.today) }
             let file = URL.temporaryDirectory.appending(path: "Workouts \(day).json")
             try data.write(to: file, options: .atomic)
             return SentTransferredFile(file)

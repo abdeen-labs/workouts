@@ -77,7 +77,10 @@ enum DebugLaunch {
             let isReal = UserDefaults.standard.string(forKey: "presence") != nil
             let start = isReal ? Date() - 1122 : Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
             clock.set(start)
-            guard let plan = app.library.openPlans(on: app.today).first else { return }
+            let isLower = name == "warmup" || name == "superset"
+            let lower = isLower ? app.library.workouts.first { $0.name == "Lower Body" } : nil
+            if let lower { app.library.plan(lower, on: app.today) }
+            guard let plan = app.library.openPlans(on: app.today).first(where: { lower == nil || $0.workoutID == lower?.id }) else { return }
             app.start(plan)
             guard let engine = app.engine else { return }
             func at(_ minutes: Int, _ seconds: Int) { clock.set(start + Double(minutes * 60 + seconds)) }
@@ -95,6 +98,13 @@ enum DebugLaunch {
             }
             func show(_ i: Int) { engine.show(engine.exercises[i]) }
 
+            if isLower {
+                if name == "superset" { show(3) }
+                let item = engine.current
+                at(9, 0)
+                engine.logPlaceholder(row: item.rows[0].id, of: item)
+                return clock.advance(40)
+            }
             if name == "cardio" {
                 at(10, 0); segment(0, [600, 0.5, 6, 3])
                 engine.startClock(row: engine.exercises[0].rows[1].id, of: engine.exercises[0])
@@ -152,7 +162,7 @@ enum DebugLaunch {
     }
 }
 
-/// `-page units|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
+/// `-page units|exercises|import|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
 enum DebugPages {
@@ -162,6 +172,8 @@ enum DebugPages {
         switch UserDefaults.standard.string(forKey: "page") {
         case "units": [.units]
         case "body": [.body]
+        case "exercises": [.exercises]
+        case "import": [.importing]
         case "health": [.health]
         case "coach": [.coach]
         case "provider": [.coach, .provider]
@@ -201,6 +213,7 @@ struct DebugStage<Content: View>: View {
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }
         case "picker": PickerSheet { _, _ in }
+        case "exercise": ExerciseEditor(CustomExercise(), isNew: true) { _ in }
         case "import": ImportSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))
@@ -223,13 +236,13 @@ struct Seed {
     let today: DayKey
 
     static let upper = ["incline-treadmill-walk", "kneeling-cable-row", "incline-db-press", "one-arm-kettlebell-row", "pull-up", "high-plank"]
-    static let lower = ["front-squat", "romanian-deadlift", "bulgarian-split-squat", "glute-bridge", "standing-calf-raise"]
+    static let lower = ExerciseList(groups: [["front-squat"], ["romanian-deadlift"], ["bulgarian-split-squat"], ["glute-bridge", "standing-calf-raise"]])
     static let walk = ["incline-treadmill-walk"]
 
     func fill() {
         let created = today.adding(-400).date()
         let upper = Workout(name: "Upper Body", exercises: ExerciseList(Self.upper), createdAt: created)
-        let lower = Workout(name: "Lower Body", exercises: ExerciseList(Self.lower).filter { catalog[$0] != nil }, createdAt: created + 1)
+        let lower = Workout(name: "Lower Body", exercises: Self.lower.filter { catalog[$0] != nil }, createdAt: created + 1)
         let walk = Workout(name: "Incline Walk", exercises: ExerciseList(Self.walk), createdAt: created + 2)
         [upper, lower, walk].forEach(context.insert)
 
@@ -282,7 +295,7 @@ struct Seed {
     func fillWeek() {
         let created = today.adding(-6).date()
         let upper = Workout(name: "Upper Body", exercises: ExerciseList(Self.upper), createdAt: created)
-        let lower = Workout(name: "Lower Body", exercises: ExerciseList(Self.lower).filter { catalog[$0] != nil }, createdAt: created + 1)
+        let lower = Workout(name: "Lower Body", exercises: Self.lower.filter { catalog[$0] != nil }, createdAt: created + 1)
         [upper, lower].forEach(context.insert)
         log(upper, on: today.adding(-6), recent: 40, progress: 0.1)
         rest(today.adding(-5))
@@ -306,14 +319,27 @@ struct Seed {
         context.insert(session)
         // Yesterday was cut short and calves have been left out for two weeks: the Coach's other two insights.
         let skipped: Set<String> = recent == 0 ? ["romanian-deadlift", "glute-bridge", "standing-calf-raise"] : recent < 9 ? ["standing-calf-raise"] : []
-        for (order, id) in workout.exerciseIDs.enumerated() where !skipped.contains(id) {
-            guard let exercise = catalog[id] else { continue }
-            let rows = sets(id, recent: recent, progress: progress).enumerated().map { i, values in
-                SetRow(sourceIndex: i, values: values, enteredAt: start + Double(order * 8 + i * 2 + 2) * 60)
+        var order = 0
+        for group in workout.exercises.filter({ !skipped.contains($0) }).groups {
+            let superset = group.count > 1 ? UUID() : nil
+            for exercise in group.compactMap({ catalog[$0] }) {
+                let sets = sets(exercise.id, recent: recent, progress: progress)
+                // Squats are warmed up for with half the weight.
+                var warmUps: [SetValues] = []
+                // Squats are warmed up for with half the weight.
+                if exercise.id == "front-squat", var first = sets.first {
+                    first.weight = first.weight.map { ($0 / 10).rounded(.down) * 5 }
+                    warmUps.append(first)
+                }
+                let rows: [SetRow] = (warmUps + sets).enumerated().map { i, values in
+                    let minutes = order * 8 + i * 2 + 2
+                    return SetRow(sourceIndex: i, isWarmUp: i < warmUps.count, values: values, enteredAt: start + Double(minutes * 60))
+                }
+                let item = SessionExercise(exercise: exercise, order: order, superset: superset, rows: rows)
+                context.insert(item)
+                item.session = session
+                order += 1
             }
-            let item = SessionExercise(exercise: exercise, order: order, rows: rows)
-            context.insert(item)
-            item.session = session
         }
     }
 

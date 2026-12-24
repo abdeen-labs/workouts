@@ -52,13 +52,24 @@ final class PlanItem {
     }
     var exerciseIDs: [String] { exercises.ids }
 
-    init(id: UUID = UUID(), day: DayKey, workout: Workout?, createdAt: Date) {
-        self.id = id
+    init(day: DayKey, workout: Workout?, createdAt: Date) {
+        id = UUID()
         dayText = day.description
         isRest = workout == nil
         workoutID = workout?.id
         name = workout?.name ?? ""
         listData = (workout?.exercises ?? []).data
+        self.createdAt = createdAt
+    }
+
+    /// One from a file. Without a name it is a rest day.
+    init(id: UUID, day: DayKey, name: String?, workoutID: UUID?, exercises: ExerciseList?, createdAt: Date) {
+        self.id = id
+        dayText = day.description
+        isRest = name == nil
+        self.workoutID = name == nil ? nil : workoutID
+        self.name = name ?? ""
+        listData = (exercises ?? []).data
         self.createdAt = createdAt
     }
 }
@@ -141,6 +152,18 @@ final class SessionExercise {
         implements = exercise.implements
         isPerSide = exercise.isPerSide
         rowsData = (try? JSONEncoder().encode(rows)) ?? Data()
+    }
+
+    /// One from a file.
+    init(entry: ExportFile.ExerciseEntry, order: Int) {
+        id = UUID()
+        exerciseID = entry.id
+        self.order = order
+        superset = entry.superset
+        kindText = entry.type
+        implements = entry.implements
+        isPerSide = entry.perSide
+        rowsData = (try? JSONEncoder().encode(entry.sets.map(\.row))) ?? Data()
     }
 }
 

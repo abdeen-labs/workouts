@@ -282,7 +282,7 @@ struct CoachActions {
         exercise.secondary = helping.compactMap(Self.muscle).filter { !exercise.primary.contains($0) }
         if !equipment.isEmpty, !Self.isMeant(equipment, ["bodyweight", "none"]) {
             guard let slug = CustomExercise.equipment.first(where: { Self.isMeant(equipment, [$0, Equipment.name($0)]) }) else {
-                return refuse("There is no equipment called “\(equipment)”. Use one of: \(catalog.equipment.map { Equipment.name($0) }.joined(separator: ", ")).")
+                return refuse("There is no equipment called “\(equipment)”. Use one of: \(CustomExercise.equipment.map { Equipment.name($0) }.joined(separator: ", ")).")
             }
             exercise.equipment = slug
         }

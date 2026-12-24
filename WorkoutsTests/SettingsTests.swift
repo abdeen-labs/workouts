@@ -35,8 +35,11 @@ import UIKit
         first.name = "Sam"
         #expect(settings.sex == .male)
         first.sex = .female
+        #expect(!first.workoutReminder.isOn && !first.streakReminder.isOn)
+        first.streakReminder = ReminderSetting(isOn: true, minute: 1110)
         #expect(settings.units.weight == .kg)
         #expect(settings.name == "Sam")
         #expect(settings.sex == .female)
+        #expect(settings.streakReminder == ReminderSetting(isOn: true, minute: 1110) && !settings.workoutReminder.isOn)
     }
 }

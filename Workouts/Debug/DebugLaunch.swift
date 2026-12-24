@@ -166,7 +166,7 @@ enum DebugLaunch {
     }
 }
 
-/// `-page units|exercises|import|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
+/// `-page units|exercises|import|reminders|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
 enum DebugPages {
@@ -178,6 +178,7 @@ enum DebugPages {
         case "body": [.body]
         case "exercises": [.exercises]
         case "import": [.importing]
+        case "reminders": [.reminders]
         case "health": [.health]
         case "coach": [.coach]
         case "provider": [.coach, .provider]

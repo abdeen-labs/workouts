@@ -46,6 +46,7 @@ struct ProfileSheet: View {
                 row("Units", "\(settings.units.weight.rawValue) · \(Format.unit(settings.units.distance))", .units)
                 row("Body", settings.sex.title, .body)
                 row("Your exercises", app.library.ownExercises.isEmpty ? nil : app.library.ownExercises.count.formatted(), .exercises)
+                row("Reminders", reminders, .reminders)
                 row("Apple Health", settings.healthIsOn ? String(localized: "On") : String(localized: "Off"), .health)
                 row("Coach", coach, .coach)
                 ShareLink(item: ExportedLog(library: app.library), preview: SharePreview(String(localized: "Workouts export"))) {
@@ -72,6 +73,11 @@ struct ProfileSheet: View {
                 picked = nil
             }
         }
+    }
+
+    private var reminders: String {
+        let isOn = !app.notificationsAreDenied && (app.settings.workoutReminder.isOn || app.settings.streakReminder.isOn)
+        return isOn ? String(localized: "On") : String(localized: "Off")
     }
 
     private var coach: String {

@@ -21,6 +21,7 @@ final class AppModel {
     @ObservationIgnored let health: HealthWriter?
     @ObservationIgnored private let weighIns: () async -> [BodyMass]
     @ObservationIgnored private let recentMeals: () async -> Nutrition
+    @ObservationIgnored private let notifications: NotificationAccess
 
     var tab = AppTab.today
     /// The keyboard is up on a tab, so the tab bar makes room for it.
@@ -35,6 +36,8 @@ final class AppModel {
     private(set) var ending: SessionEngine.Ending?
     /// Empty when it is turned off or Apple Health has nothing from the last days.
     private(set) var nutrition = Nutrition()
+    /// iOS was told not to show notifications from this app.
+    private(set) var notificationsAreDenied = false
     /// "Saved to Apple Health · Strength Training", once it is true.
     var healthNote: String?
     /// The summary's switch. The changes are already in the workout, so off puts the old list back.
@@ -50,12 +53,14 @@ final class AppModel {
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
          presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
          keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil,
-         weighIns: (() async -> [BodyMass])? = nil, meals: ((DayKey, DayKey) async -> [NutritionDay])? = nil, folder: URL, now: @escaping () -> Date = { Date() }) {
+         weighIns: (() async -> [BodyMass])? = nil, meals: ((DayKey, DayKey) async -> [NutritionDay])? = nil,
+         notifications: NotificationAccess = .system, folder: URL, now: @escaping () -> Date = { Date() }) {
         self.container = container
         self.media = media
         self.now = now
         self.presence = presence
         self.health = health
+        self.notifications = notifications
         self.weighIns = weighIns ?? { await health?.bodyMasses() ?? [] }
         let meals = meals ?? { await health?.nutrition(from: $0, to: $1) ?? [] }
         let recentMeals = { () async -> Nutrition in
@@ -102,6 +107,12 @@ final class AppModel {
             engine.logPlaceholder(row: row, of: exercise)
         }
         WorkoutActions.skipRest = { [weak self] in self?.engine?.clearRest() }
+    }
+
+    /// From a widget or a notification.
+    func showToday() {
+        selectedDay = nil
+        tab = .today
     }
 
     /// Adds a log from a file.
@@ -171,6 +182,34 @@ final class AppModel {
         coach.stop()
         if tab == .coach { tab = .today }
     }
+
+    // MARK: Reminders
+
+    /// What the phone is going to say, from what is known now.
+    var reminders: [Reminder] {
+        guard !notificationsAreDenied else { return [] }
+        var log = library.dayLog
+        log.today = today
+        let plans = library.plans.keys.filter { $0 >= today }.reduce(into: [DayKey: Reminder.Plan]()) { plans, day in
+            let open = library.openPlans(on: day).filter { !$0.isRest }
+            guard !open.isEmpty else { return }
+            let lengths = open.compactMap { $0.workoutID.flatMap(library.history.last(workoutID:))?.duration }
+            plans[day] = .init(names: open.map(\.name), duration: lengths.count == open.count ? lengths.reduce(0, +) : nil)
+        }
+        return Reminder.upcoming(log, plans: plans, workout: settings.workoutReminder, streak: settings.streakReminder, now: now())
+    }
+
+    /// Turning one on is when iOS asks for permission. It stays off without it.
+    func setReminder(_ reminder: ReferenceWritableKeyPath<Settings, ReminderSetting>, _ isOn: Bool) async {
+        if isOn {
+            notificationsAreDenied = await !notifications.request()
+            guard !notificationsAreDenied else { return }
+        }
+        settings[keyPath: reminder].isOn = isOn
+    }
+
+    /// Call when the app comes forward: it may have been changed in the Settings app.
+    func syncNotifications() async { notificationsAreDenied = await notifications.isDenied() }
 
     // MARK: Apple Health
 

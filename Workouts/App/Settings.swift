@@ -26,6 +26,10 @@ final class Settings {
     var readsBodyWeight: Bool { didSet { defaults.set(readsBodyWeight, forKey: "readsBodyWeight") } }
     /// Whether Progress shows what Apple Health has about the last days' meals. Nil until iOS asked for permission.
     var showsNutrition: Bool? { didSet { defaults.set(showsNutrition, forKey: "showsNutrition") } }
+    /// On days with a planned workout.
+    var workoutReminder: ReminderSetting { didSet { save(workoutReminder, "workoutReminder") } }
+    /// On the day the streak would end.
+    var streakReminder: ReminderSetting { didSet { save(streakReminder, "streakReminder") } }
     var sex: Sex { didSet { defaults.set(sex.rawValue, forKey: "sex") } }
     private(set) var photo: CGImage?
     /// The day the app was first opened. Days before it are not judged.
@@ -43,6 +47,11 @@ final class Settings {
         sendsNutrition = defaults.bool(forKey: "sendsNutrition")
         readsBodyWeight = defaults.bool(forKey: "readsBodyWeight")
         showsNutrition = defaults.object(forKey: "showsNutrition") as? Bool
+        func reminder(_ key: String, hour: Int) -> ReminderSetting {
+            defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(ReminderSetting.self, from: $0) } ?? ReminderSetting(minute: hour * 60)
+        }
+        workoutReminder = reminder("workoutReminder", hour: 9)
+        streakReminder = reminder("streakReminder", hour: 20)
         sex = defaults.string(forKey: "sex").flatMap(Sex.init) ?? .male
         if let saved = defaults.string(forKey: "firstUse").flatMap(DayKey.init) {
             firstUse = saved

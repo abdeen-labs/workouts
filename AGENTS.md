@@ -59,6 +59,8 @@ These win over convenience. If one seems wrong, ask.
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.
 - No text that explains what the reader already knows.
+- The workout reminder sounds like a training partner: "Upper Body today", never a count of exercises. Nobody thinks of their workout
+  that way.
 - The Coach shows instead of telling: what it did is a card in `ChangeCards`, and its words are one or two short sentences that do
   not repeat the card. Long answers are hard to read between sets.
 
@@ -80,6 +82,8 @@ These win over convenience. If one seems wrong, ask.
   shows it in the app, because sharing it is a separate decision.
 - Widgets cannot open the log. `WidgetWriter` puts a `WidgetSnapshot` and its pictures into the app group whenever something changes. The
   log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
+- Reminders are worked out, never stored: `Reminder.upcoming` reads them from the log and the plans, and `ReminderWriter` hands them to iOS
+  again whenever those change. A reminder that is no longer true must not appear.
 - Files that are imported are not trusted. `ExportFile.checked` drops what nobody could have logged.
 
 ## Tests and the user's data

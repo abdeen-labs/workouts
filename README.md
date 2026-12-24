@@ -24,6 +24,7 @@
 - Has widgets for the Home and Lock Screen with today's workout and your streak.
 - Works with Shortcuts and Siri to start a workout, log the next set, or skip rest.
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
+- Can remind you of a planned workout, and of your streak on a day that would end it, at times you choose.
 - Tracks weekly totals, sets per muscle, monthly consistency, and per-exercise progress with an estimated one-rep max.
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
 - Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and chats, or turn the Coach off to remove its tab.

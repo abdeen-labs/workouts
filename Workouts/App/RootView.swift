@@ -28,9 +28,7 @@ struct RootView: View {
         .task(id: app.today) { await app.syncHealth() }
         .onOpenURL { url in
             switch WidgetLink(url) {
-            case .today:
-                app.selectedDay = nil
-                app.tab = .today
+            case .today: app.showToday()
             case .progress: app.tab = .progress
             case nil: break
             }

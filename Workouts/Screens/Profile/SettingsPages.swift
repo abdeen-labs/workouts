@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
-    case units, body, exercises, importing, health, coach, provider, key(CoachProvider), model, sources, license(String)
+    case units, body, exercises, importing, reminders, health, coach, provider, key(CoachProvider), model, sources, license(String)
     #if DEBUG
     case samples
     #endif
@@ -53,6 +53,7 @@ struct SettingsStack<Root: View>: View {
                             case .body: BodyPage()
                             case .exercises: OwnExercisesPage()
                             case .importing: ImportPage()
+                            case .reminders: RemindersPage()
                             case .health: HealthPage()
                             case .coach: CoachPage()
                             case .provider: ProviderPage()
@@ -182,6 +183,77 @@ extension Sex {
         case .male: String(localized: "Male")
         case .female: String(localized: "Female")
         }
+    }
+}
+
+// MARK: Reminders
+
+private struct RemindersPage: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+    @State private var isAsking = false
+    /// Said only once it matters: something was turned on, or is on and does not come.
+    @State private var hasTried = false
+    /// Whose time is being set.
+    @State private var picking: ReferenceWritableKeyPath<Settings, ReminderSetting>?
+
+    var body: some View {
+        let settings = app.settings, isOn = settings.workoutReminder.isOn || settings.streakReminder.isOn
+        SettingsFrame(title: String(localized: "Reminders")) {
+            if app.notificationsAreDenied, hasTried || isOn {
+                Text("Notifications from Workouts are turned off in Settings.").type(15).lineSpacing(4).padding(.top, 14)
+                Button("Open Settings") { openURL(URL(string: UIApplication.openNotificationSettingsURLString)!) }
+                    .buttonStyle(.wide(.outline)).padding(.vertical, 16)
+            }
+            reminder("Planned workouts", \.workoutReminder)
+            Explanation("Only if you haven't worked out yet that day.").padding(.top, 16)
+            reminder("Streak", \.streakReminder).padding(.top, 28)
+            Explanation("Only on a day that would end your streak.").padding(.top, 16)
+        }
+        .animation(.snappy, value: settings.workoutReminder.isOn)
+        .animation(.snappy, value: settings.streakReminder.isOn)
+        .animation(.snappy, value: app.notificationsAreDenied)
+        .animation(.snappy, value: picking)
+    }
+
+    private func reminder(_ title: LocalizedStringKey, _ setting: ReferenceWritableKeyPath<Settings, ReminderSetting>) -> some View {
+        let value = app.settings[keyPath: setting]
+        return VStack(spacing: 0) {
+            // Turning one on asks iOS for permission, so a second tap waits for the answer.
+            Toggle(isOn: Binding { value.isOn } set: { isOn in
+                guard !isAsking else { return }
+                isAsking = true
+                Task {
+                    await app.setReminder(setting, isOn)
+                    hasTried = true
+                    isAsking = false
+                }
+            }) { Text(title).type(17, .medium) }
+                .toggleStyle(PlainSwitch())
+                .padding(.vertical, 8).frame(minHeight: 64).hairline()
+            if value.isOn {
+                Button { picking = picking == setting ? nil : setting } label: {
+                    SheetRow(title: String(localized: "Time")) {
+                        Text(Self.time(value.minute), format: .dateTime.hour().minute()).type(15, digits: true)
+                            .foregroundStyle(picking == setting ? Palette.primary : Palette.secondary)
+                    }
+                }
+                .buttonStyle(.quiet)
+                if picking == setting {
+                    DatePicker("Time", selection: Binding { Self.time(value.minute) } set: { app.settings[keyPath: setting].minute = Self.minute($0) },
+                               displayedComponents: .hourAndMinute)
+                        .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity).hairline()
+                }
+            }
+        }
+    }
+
+    /// On a day without a change of the clocks, so that every time exists.
+    private static let day = DayKey(year: 2026, month: 1, day: 1)
+    private static func time(_ minute: Int) -> Date { Calendar.current.startOfDay(for: day.date()) + Double(minute * 60) }
+    private static func minute(_ time: Date) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }
 

@@ -45,6 +45,7 @@ struct WorkoutsApp: App {
             guard phase == .active, let app else { return }
             app.refreshDay()
             Task { await app.syncHealth() }
+            Task { await app.syncNotifications() }
         }
     }
 
@@ -71,6 +72,7 @@ struct WorkoutsApp: App {
         if let demo = try DebugLaunch.model() ?? SampleData.model() {
             demo.answerButtons()
             WidgetWriter.follow(demo)
+            ReminderWriter.follow(demo)
             return demo
         }
         #endif
@@ -78,6 +80,7 @@ struct WorkoutsApp: App {
                            health: HealthWriter(), keys: .app, folder: .applicationSupportDirectory)
         app.answerButtons()
         WidgetWriter.follow(app)
+        ReminderWriter.follow(app)
         return app
     }
 }

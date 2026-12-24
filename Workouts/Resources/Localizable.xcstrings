@@ -92,6 +92,9 @@
         }
       }
     },
+    "%@ today" : {
+
+    },
     "%@, %@" : {
       "localizations" : {
         "en" : {
@@ -958,6 +961,9 @@
     "Loading models…" : {
 
     },
+    "Log a workout or add a rest day to keep it." : {
+
+    },
     "Log next set" : {
 
     },
@@ -1148,6 +1154,9 @@
     "Nothing planned" : {
 
     },
+    "Notifications from Workouts are turned off in Settings." : {
+
+    },
     "Nutrition" : {
 
     },
@@ -1158,6 +1167,15 @@
 
     },
     "On" : {
+
+    },
+    "Only if you haven't worked out yet that day." : {
+
+    },
+    "Only on a day that would end your streak." : {
+
+    },
+    "Open Settings" : {
 
     },
     "Open Workouts first." : {
@@ -1207,6 +1225,9 @@
 
     },
     "Planned for tomorrow" : {
+
+    },
+    "Planned workouts" : {
 
     },
     "Plate" : {
@@ -1262,6 +1283,9 @@
 
     },
     "Recent" : {
+
+    },
+    "Reminders" : {
 
     },
     "Remove" : {
@@ -1523,6 +1547,9 @@
     "Stop timer" : {
 
     },
+    "Streak" : {
+
+    },
     "Strength Training" : {
 
     },
@@ -1536,6 +1563,9 @@
 
     },
     "Take out of superset" : {
+
+    },
+    "Takes you about %lld minutes." : {
 
     },
     "Tap a number to edit it." : {
@@ -1680,6 +1710,9 @@
 
     },
     "You can create a key at %@. It's stored in your iPhone's Keychain." : {
+
+    },
+    "Your %lld-day streak ends at midnight" : {
 
     },
     "Your API keys and chats are kept." : {

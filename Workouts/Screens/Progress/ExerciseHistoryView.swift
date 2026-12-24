@@ -49,7 +49,7 @@ struct ExerciseHistoryView: View {
                     SectionLabel(isGuess ? String(localized: "Added weight and reps") : title(measure)).padding(.top, 26).padding(.bottom, 4)
                     TrendChart(points: Array(headlines.suffix(Self.charted)), units: units, showsScale: !isGuess).padding(.top, 8)
                 }
-                let standings = app.library.rewards.standings(for: exerciseID, units: units)
+                let standings = app.library.rewards.standings(for: .exercise(exerciseID), units: units)
                 if !standings.isEmpty {
                     SectionLabel(String(localized: "Trophies")).padding(.top, 22).padding(.bottom, 4)
                     ForEach(standings) { StandingRow(standing: $0, title: $0.track.goal.title($0.kind)) }

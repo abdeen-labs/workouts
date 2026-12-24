@@ -86,6 +86,8 @@ These win over convenience. If one seems wrong, ask.
   again whenever those change. A reminder that is no longer true must not appear.
 - Trophies, XP and the level are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
   belongs to the unit a set was entered in, because picking other units must not take one away.
+- The volume that trophies are given for leaves out the body's own weight, unlike the weight lifted elsewhere in the app. It is only known from Apple
+  Health, and turning that off must not take a trophy away.
 - Sets of a bodyweight exercise are compared with one body weight for all of them, not that of their day. Otherwise losing weight would undo a
   best. Without Apple Health it is `Headline.usualBodyKg`, which puts sets in order and must not be shown.
 - Files that are imported are not trusted. `ExportFile.checked` drops what nobody could have logged.
@@ -114,7 +116,7 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `regions` and `equipment` the trophies of those groups |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
 | `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |

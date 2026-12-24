@@ -4,8 +4,22 @@
 
 import SwiftUI
 
+enum ProgressPage: Hashable {
+    case exercise(String), muscles, nutrition, trophies, regions, equipment
+
+    /// Where a trophy leads.
+    init?(_ subject: Track.Subject) {
+        switch subject {
+        case .training: return nil
+        case .exercise(let id): self = .exercise(id)
+        case .region: self = .regions
+        case .equipment: self = .equipment
+        }
+    }
+}
+
 struct ProgressScreen: View {
-    private enum Page: Hashable { case exercise(String), muscles, nutrition, trophies }
+    private typealias Page = ProgressPage
 
     @Environment(AppModel.self) private var app
     @State private var path: [Page] = []
@@ -20,12 +34,14 @@ struct ProgressScreen: View {
                     case .exercise(let id): ExerciseHistoryView(exerciseID: id).swipeBack()
                     case .muscles: MuscleSetsView().swipeBack()
                     case .nutrition: NutritionView().swipeBack()
-                    case .trophies: TrophiesView(page: Page.exercise).swipeBack()
+                    case .trophies: TrophiesView().swipeBack()
+                    case .regions: RegionTrophiesView().swipeBack()
+                    case .equipment: EquipmentTrophiesView().swipeBack()
                     }
                 }
         }
         #if DEBUG
-        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies][id] ?? .exercise(id)] } }
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies, "regions": .regions, "equipment": .equipment][id] ?? .exercise(id)] } }
         #endif
     }
 

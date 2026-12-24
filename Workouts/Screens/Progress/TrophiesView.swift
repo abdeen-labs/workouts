@@ -5,9 +5,7 @@
 import SwiftUI
 
 /// Progress > Level: what comes next, and every trophy so far.
-struct TrophiesView<Destination: Hashable>: View {
-    /// Where a trophy leads.
-    let page: (String) -> Destination
+struct TrophiesView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
@@ -18,7 +16,9 @@ struct TrophiesView<Destination: Hashable>: View {
     var body: some View {
         let rewards = app.library.rewards, level = rewards.level, history = app.library.history
         let recent = Set(history.sessions.filter { $0.day.days(until: app.today) <= Self.recentDays }.flatMap { $0.exercises.map(\.exerciseID) })
-        let closest = rewards.closest(Self.suggested, among: history.recentExerciseIDs.filter(recent.contains), units: app.settings.units)
+        let groups = Set(recent.compactMap { app.catalog[$0] }.flatMap(Track.Subject.groups(of:)))
+        let subjects = history.recentExerciseIDs.filter(recent.contains).map(Track.Subject.exercise) + Track.Subject.groups.filter(groups.contains)
+        let closest = rewards.closest(Self.suggested, among: subjects, units: app.settings.units)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 BackButton { dismiss() }
@@ -32,12 +32,16 @@ struct TrophiesView<Destination: Hashable>: View {
                 if !closest.isEmpty {
                     SectionLabel(String(localized: "Next")).padding(.top, 28).padding(.bottom, 4)
                     ForEach(closest) { standing in
-                        link(standing.track.exerciseID) { StandingRow(standing: standing, title: title(standing.track), showsNext: true) }
+                        let subject = standing.track.subject
+                        link(subject) { StandingRow(standing: standing, title: subject.name(app.catalog) ?? standing.track.goal.title(nil), showsNext: true) }
                     }
                 }
+                let logged = Set(Track.Subject.groups.filter { !rewards.standings(for: $0, units: app.settings.units).isEmpty })
+                if !logged.isDisjoint(with: Track.Subject.regions) { row(String(localized: "Volume per muscle group"), .regions) }
+                if !logged.isSubset(of: Track.Subject.regions) { row(String(localized: "Equipment"), .equipment) }
                 if !rewards.trophies.isEmpty {
                     SectionLabel(String(localized: "Trophies · \(rewards.trophies.count)")).padding(.top, 28).padding(.bottom, 16)
-                    TrophyGrid(trophies: rewards.trophies.reversed()) { trophy, cell in link(trophy.track.exerciseID) { cell } }
+                    TrophyGrid(trophies: rewards.trophies.reversed()) { trophy, cell in link(trophy.track.subject) { cell } }
                 }
                 Explanation("A set is \(Rewards.XP.set) XP, a workout \(Rewards.XP.workout), a new best \(Rewards.XP.best), and a trophy \(Rewards.XP.trophy).")
                     .padding(.top, 28)
@@ -51,10 +55,22 @@ struct TrophiesView<Destination: Hashable>: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
 
-    private func title(_ track: Track) -> String { track.exerciseID.map { app.catalog[$0]?.name ?? $0 } ?? track.goal.title(nil) }
+    @ViewBuilder private func link(_ subject: Track.Subject, @ViewBuilder _ label: () -> some View) -> some View {
+        if let page = ProgressPage(subject) { NavigationLink(value: page, label: label).buttonStyle(.quiet) } else { label() }
+    }
 
-    @ViewBuilder private func link(_ exerciseID: String?, @ViewBuilder _ label: () -> some View) -> some View {
-        if let exerciseID { NavigationLink(value: page(exerciseID), label: label).buttonStyle(.quiet) } else { label() }
+    private func row(_ title: String, _ page: ProgressPage) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: 12) {
+                Text(title).type(16, .medium).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                RowValue()
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 52)
+            .hairline()
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.quiet)
     }
 }
 
@@ -77,17 +93,17 @@ struct TrophyCell: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let goal = trophy.track.goal.title(trophy.kind), exercise = trophy.track.exerciseID.map { app.catalog[$0]?.name ?? $0 }
+        let goal = trophy.track.goal.title(trophy.kind), subject = trophy.track.subject.name(app.catalog)
         let day = Format.dayAndMonth(trophy.day, today: app.today)
         VStack(spacing: 0) {
             TrophyPlate(amount: trophy.amount, goal: trophy.track.goal)
-            Text(exercise ?? goal).type(13, .medium).lineLimit(2).padding(.top, 10)
-            Text(exercise == nil ? day : goal).type(12).foregroundStyle(Palette.secondary).padding(.top, 2)
+            Text(subject ?? goal).type(13, .medium).lineLimit(2).padding(.top, 10)
+            Text(subject == nil ? day : goal).type(12).foregroundStyle(Palette.secondary).padding(.top, 2)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text([exercise, goal, Format.amount(trophy.amount, trophy.track.goal), day].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text([subject, goal, Format.amount(trophy.amount, trophy.track.goal), day].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 
@@ -116,12 +132,12 @@ struct StandingRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "205 of 225 lb", with the goal in front of it when the title is an exercise.
+    /// "205 of 225 lb", with the goal in front of it where goals are mixed and the title does not say it.
     private var detail: String {
         let goal = standing.track.goal, now = standing.now
         let text = standing.next.map { String(localized: "\(Format.number(now, goal)) of \(Format.amount($0, goal))") } ?? Format.amount(now, goal)
         let name = goal.title(standing.kind)
-        return name == title ? text : "\(name) · \(text)"
+        return !showsNext || name == title ? text : "\(name) · \(text)"
     }
 }
 
@@ -152,6 +168,7 @@ extension Goal {
         case .reps: String(localized: "Reps in a set")
         case .time: String(localized: "Time")
         case .distance: String(localized: "Distance")
+        case .volume: String(localized: "Total volume")
         case .totalReps: String(localized: "Total reps")
         case .sets: String(localized: "Sets")
         case .workouts: String(localized: "Workouts")
@@ -168,6 +185,7 @@ extension Format {
         // Rounded down, so it never says the next trophy is there when it is not.
         case .distance: plain((amount.value * 100 + 1e-6).rounded(.down) / 100)
         case .time: clock(Int(amount.value))
+        case .volume: grouped((amount.value + 1e-6).rounded(.down))
         case .reps, .totalReps, .sets, .workouts, .streak: grouped(amount.value)
         }
     }
@@ -181,7 +199,7 @@ extension Format {
     /// The number on a trophy, and the word under it.
     static func plate(_ amount: Amount, _ goal: Goal) -> (number: String, unit: String) {
         let unit = switch goal {
-        case .weight: amount.weight?.rawValue ?? ""
+        case .weight, .volume: amount.weight?.rawValue ?? ""
         case .distance: amount.distance.map(Format.unit) ?? ""
         case .time: String(localized: "min")
         case .reps, .totalReps: String(localized: "reps")
@@ -189,6 +207,8 @@ extension Format {
         case .workouts: amount.value == 1 ? String(localized: "workout") : String(localized: "workouts")
         case .streak: String(localized: "days")
         }
+        // "250K" and "2.5M": all of the zeros do not fit.
+        if goal == .volume { return (amount.value.formatted(.number.notation(.compactName)), unit) }
         let isWholeMinutes = goal == .time && amount.value >= 60 && amount.value.truncatingRemainder(dividingBy: 60) == 0
         return (isWholeMinutes ? grouped(amount.value / 60) : number(amount, goal), unit)
     }

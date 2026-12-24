@@ -26,7 +26,7 @@
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
 - Can remind you of a planned workout, and of your streak on a day that would end it, at times you choose.
 - Tracks weekly totals, sets per muscle, monthly consistency, and per-exercise progress with an estimated one-rep max.
-- Gives XP, levels, and trophies for the weight, reps, and sets of each exercise, all worked out from your log.
+- Gives XP, levels, and trophies for the weight, reps, and sets of each exercise, the volume of each muscle group, and what you do with barbells, dumbbells, and other equipment, all worked out from your log.
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
 - Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and chats, or turn the Coach off to remove its tab.
 - Lets you ask the Coach to create, change, plan, or start workouts, set rest times, and look up past training. Its changes can be undone, and it deletes a workout or corrects a logged number only after you confirm.

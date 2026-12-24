@@ -173,6 +173,37 @@ enum SetField: String, Codable, Sendable, Hashable {
     case weight, reps, time, distance, incline, speed, level
 }
 
+/// The kinds of equipment people train with most. Small gear such as bands and balls belongs to none.
+enum EquipmentGroup: String, CaseIterable, Sendable {
+    case barbell, dumbbell, kettlebell, cable, machine, bodyweight
+
+    init?(slug: String?) {
+        switch slug {
+        case "barbell", "ez_bar", "trap_bar": self = .barbell
+        case "dumbbell": self = .dumbbell
+        case "kettlebell": self = .kettlebell
+        case "cable": self = .cable
+        case "leg_press", "hack_squat", "leg_curl", "leg_extension", "pec_deck": self = .machine
+        case nil, Exercise.noEquipment, "pull_up_bar", "dip_station", "rings", "suspension_trainer": self = .bodyweight
+        // The dataset names every machine there is.
+        case let slug?:
+            guard slug.hasSuffix("machine") else { return nil }
+            self = .machine
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .barbell: String(localized: "Barbells")
+        case .dumbbell: String(localized: "Dumbbells")
+        case .kettlebell: String(localized: "Kettlebells")
+        case .cable: String(localized: "Cables")
+        case .machine: String(localized: "Machines")
+        case .bodyweight: String(localized: "Bodyweight")
+        }
+    }
+}
+
 /// The derivation rules, in one place, as pure functions.
 enum ExerciseRules {
     static let bandEquipment: Set<String> = ["resistance_band", "loop_band"]

@@ -8,9 +8,9 @@
 
 <p align="center">
   <img src="docs/workout.png" width="24%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, and the rest timer">
-  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, and four new personal bests">
+  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, a body map of the muscles worked, and four new personal bests">
   <img src="docs/progress.png" width="24%" alt="Progress screen with weekly totals, a monthly calendar, and exercise history">
-  <img src="docs/coach.png" width="24%" alt="Coach screen showing a weekly review, next-session suggestions, and a chat field">
+  <img src="docs/coach.png" width="24%" alt="Coach chat where a request for a push day became a new workout, planned for Saturday, with a body map and an Undo button">
 </p>
 
 ## Features

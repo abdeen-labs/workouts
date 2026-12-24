@@ -103,6 +103,13 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 
 `Workouts/Debug/DebugLaunch.swift` has the rest.
 
+Pictures of the app in `docs/` use `-demo today -art none` and the same status bar, so that they match: 09:41, full signal, and a
+full battery that is not charging. Set all of it in one command, because setting one part resets the others.
+
+```bash
+xcrun simctl status_bar booted override --time 09:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+```
+
 There is no stand-in for the Coach. Everywhere in the app it is the real one, with the key and the model saved on that
 simulator, because made-up answers hide what a real model gets wrong. Opening its tab can request a review.
 

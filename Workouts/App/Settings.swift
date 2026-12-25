@@ -11,7 +11,10 @@ import UniformTypeIdentifiers
 @MainActor @Observable
 final class Settings {
     @ObservationIgnored private let defaults: UserDefaults
+    /// The part of the photo that is shown.
     @ObservationIgnored private let photoFile: URL
+    /// All of it, to choose another part later.
+    @ObservationIgnored private let wholePhotoFile: URL
 
     var units: UnitPreference { didSet { save(units, "units") } }
     var name: String { didSet { defaults.set(name, forKey: "name") } }
@@ -34,13 +37,16 @@ final class Settings {
     var streakReminder: ReminderSetting { didSet { save(streakReminder, "streakReminder") } }
     var sex: Sex { didSet { defaults.set(sex.rawValue, forKey: "sex") } }
     private(set) var photo: CGImage?
+    private(set) var photoCrop: PhotoCrop
     /// The day the app was first opened. Days before it are not judged.
     var firstUse: DayKey { didSet { defaults.set(firstUse.description, forKey: "firstUse") } }
 
     init(defaults: UserDefaults, today: DayKey, folder: URL) {
         self.defaults = defaults
         photoFile = folder.appending(path: "profile.jpg")
-        photo = (try? Data(contentsOf: photoFile)).flatMap { Self.image($0) }
+        wholePhotoFile = folder.appending(path: "profile-whole.jpg")
+        photo = (try? Data(contentsOf: photoFile)).flatMap { Self.image($0, pixels: Self.shownPixels) }
+        photoCrop = defaults.data(forKey: "photoCrop").flatMap { try? JSONDecoder().decode(PhotoCrop.self, from: $0) } ?? PhotoCrop()
         units = defaults.data(forKey: "units").flatMap { try? JSONDecoder().decode(UnitPreference.self, from: $0) } ?? .standard()
         name = defaults.string(forKey: "name") ?? ""
         healthIsOn = defaults.bool(forKey: "healthIsOn")
@@ -64,27 +70,66 @@ final class Settings {
         }
     }
 
-    /// Keeps a small copy in the app. False when the picture cannot be read.
-    func setPhoto(_ data: Data) -> Bool {
-        guard let small = Self.image(data) else { return false }
-        let file = NSMutableData()
-        guard let writer = CGImageDestinationCreateWithData(file, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
-        CGImageDestinationAddImage(writer, small, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-        guard CGImageDestinationFinalize(writer) else { return false }
+    /// Shows this part of a photo, or another part of the one there is. False when it cannot be saved.
+    func setPhoto(_ new: CGImage? = nil, crop: PhotoCrop) -> Bool {
+        guard let whole = new ?? wholePhoto, let shown = Self.cut(whole, to: crop), let small = Self.jpeg(shown) else { return false }
         do {
             try FileManager.default.createDirectory(at: photoFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try (file as Data).write(to: photoFile, options: .atomic)
+            if new != nil || !FileManager.default.fileExists(atPath: wholePhotoFile.path) {
+                guard let large = Self.jpeg(whole) else { return false }
+                try large.write(to: wholePhotoFile, options: .atomic)
+            }
+            try small.write(to: photoFile, options: .atomic)
         } catch { return false }
-        photo = small
+        photo = shown
+        photoCrop = crop
+        save(crop, "photoCrop")
         return true
     }
 
-    private static func image(_ data: Data) -> CGImage? {
+    func removePhoto() {
+        for file in [photoFile, wholePhotoFile] { try? FileManager.default.removeItem(at: file) }
+        defaults.removeObject(forKey: "photoCrop")
+        photoCrop = PhotoCrop()
+        photo = nil
+    }
+
+    /// The photo as it was picked. One from before it could be cropped is only there as it was shown.
+    var wholePhoto: CGImage? {
+        ((try? Data(contentsOf: wholePhotoFile)) ?? (try? Data(contentsOf: photoFile))).flatMap { Self.image($0, pixels: Self.wholePixels) }
+    }
+
+    /// A picked file as a picture that is upright and not larger than needed. Nil when it cannot be read.
+    @concurrent nonisolated static func readPhoto(_ data: Data) async -> CGImage? { image(data, pixels: wholePixels) }
+
+    private nonisolated static let shownPixels = 512
+    private nonisolated static let wholePixels = 2048
+
+    private nonisolated static func image(_ data: Data, pixels: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 512,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
         ] as CFDictionary)
+    }
+
+    private static func cut(_ photo: CGImage, to crop: PhotoCrop) -> CGImage? {
+        let part = crop.rect(in: CGSize(width: photo.width, height: photo.height)), side = min(shownPixels, Int(part.width.rounded()))
+        guard side > 0, let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                                space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        // The context counts from the bottom, the crop from the top.
+        let scale = CGFloat(side) / part.width, height = CGFloat(photo.height)
+        context.draw(photo, in: CGRect(x: -part.minX * scale, y: -(height - part.maxY) * scale, width: CGFloat(photo.width) * scale, height: height * scale))
+        return context.makeImage()
+    }
+
+    private static func jpeg(_ image: CGImage) -> Data? {
+        let file = NSMutableData()
+        guard let writer = CGImageDestinationCreateWithData(file, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(writer, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(writer) ? file as Data : nil
     }
 
     private func save(_ value: some Encodable, _ key: String) {

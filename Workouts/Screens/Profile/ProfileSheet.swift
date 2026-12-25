@@ -8,7 +8,6 @@ import SwiftUI
 struct ProfileSheet: View {
     @Environment(AppModel.self) private var app
     @State private var route = SettingsRoute { $0.path = [.coach] }
-    @State private var picked: PhotosPickerItem?
     @FocusState private var isNaming: Bool
 
     var body: some View {
@@ -23,10 +22,7 @@ struct ProfileSheet: View {
         let log = app.library.dayLog
         return ScrollView {
             VStack(spacing: 0) {
-                PhotosPicker(selection: $picked, matching: .images) { Avatar(size: 96) }
-                    .buttonStyle(.quiet)
-                    .accessibilityLabel(Text("Photo"))
-                    .padding(.top, 24)
+                ProfilePhoto().padding(.top, 24)
                 TextField("Name", text: $settings.name, prompt: Text("Name").foregroundStyle(Palette.placeholder))
                     .type(22, .semibold, em: -0.01)
                     .multilineTextAlignment(.center)
@@ -66,13 +62,6 @@ struct ProfileSheet: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Palette.sheet.onTapGesture { isNaming = false })
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) { _ = settings.setPhoto(data) }
-                picked = nil
-            }
-        }
     }
 
     private var reminders: String {
@@ -88,6 +77,101 @@ struct ProfileSheet: View {
     private func row(_ title: LocalizedStringResource, _ value: String?, _ page: SettingsPage) -> some View {
         Button { route.path.append(page) } label: { SheetRow(title: String(localized: title)) { RowValue(value: value) } }
             .buttonStyle(.quiet)
+    }
+}
+
+/// The photo at the top of Profile, and what can be done with it.
+private struct ProfilePhoto: View {
+    @Environment(AppModel.self) private var app
+    @State private var isPicking = false
+    @State private var picked: NSItemProvider?
+    @State private var cropping: PhotoTask?
+    @State private var loading: Task<Void, Never>?
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Group {
+                if app.settings.photo == nil {
+                    Button { isPicking = true } label: { avatar }
+                } else {
+                    Menu {
+                        Button("Choose photo", systemImage: "photo") { isPicking = true }
+                        Button("Move and zoom", systemImage: "crop", action: adjust)
+                        Button("Remove", systemImage: "trash") { app.settings.removePhoto() }
+                    } label: { avatar }
+                }
+            }
+            .buttonStyle(.quiet)
+            .disabled(loading != nil)
+            .accessibilityLabel(Text("Photo"))
+            if let problem { Text(problem).type(14).foregroundStyle(Palette.secondary).multilineTextAlignment(.center) }
+        }
+        // Only once the picker is gone: a cover that opens while it is still closing ends up under the status bar.
+        .sheet(isPresented: $isPicking, onDismiss: load) {
+            PhotoPicker {
+                picked = $0
+                isPicking = false
+            }
+            .ignoresSafeArea()
+        }
+        .fullScreenCover(item: $cropping) { PhotoCropView($0) }
+        .haptic(on: problem) { $1 == nil ? nil : .failure }
+        .onDisappear { loading?.cancel() }
+    }
+
+    private var avatar: some View {
+        Avatar(size: 96)
+            .opacity(loading == nil ? 1 : 0.35)
+            // A photo that is only in iCloud takes a while.
+            .overlay { if loading != nil { ProgressView().tint(Palette.primary) } }
+    }
+
+    private func adjust() {
+        problem = nil
+        guard let photo = app.settings.wholePhoto else { return problem = String(localized: "Couldn't open this picture.") }
+        cropping = PhotoTask(photo: photo, crop: app.settings.photoCrop, isNew: false)
+    }
+
+    private func load() {
+        guard let item = picked else { return }
+        picked = nil
+        problem = nil
+        loading = Task {
+            var photo: CGImage?
+            if let data = await PhotoPicker.data(item) { photo = await Settings.readPhoto(data) }
+            loading = nil
+            guard !Task.isCancelled else { return }
+            if let photo { cropping = PhotoTask(photo: photo) } else { problem = String(localized: "Couldn't open this picture.") }
+        }
+    }
+}
+
+/// Apple's picker by hand, because SwiftUI's does not say when it has closed.
+private struct PhotoPicker: UIViewControllerRepresentable {
+    /// Nil when it was canceled.
+    let onPick: (NSItemProvider?) -> Void
+
+    static func data(_ item: NSItemProvider) async -> Data? {
+        await withCheckedContinuation { done in _ = item.loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data) } }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: PHPickerViewController, context: Context) {}
+
+    final class Coordinator: PHPickerViewControllerDelegate {
+        let onPick: (NSItemProvider?) -> Void
+        init(onPick: @escaping (NSItemProvider?) -> Void) { self.onPick = onPick }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) { onPick(results.first?.itemProvider) }
     }
 }
 

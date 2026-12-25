@@ -680,6 +680,9 @@
     "Choose file" : {
 
     },
+    "Choose photo" : {
+
+    },
     "Clear" : {
 
     },
@@ -705,6 +708,9 @@
 
     },
     "Couldn't read your API key from the Keychain. Try adding it again in Profile." : {
+
+    },
+    "Couldn't save this photo." : {
 
     },
     "Couldn't save this workout to Apple Health" : {
@@ -1180,6 +1186,9 @@
 
     },
     "Most reps per session" : {
+
+    },
+    "Move and zoom" : {
 
     },
     "Move down" : {

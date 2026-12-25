@@ -268,6 +268,9 @@
         }
       }
     },
+    "%lld of %lld earned" : {
+
+    },
     "%lld reps" : {
       "localizations" : {
         "en" : {
@@ -538,6 +541,9 @@
     "Also works" : {
 
     },
+    "Amethyst" : {
+
+    },
     "Anything else?" : {
 
     },
@@ -615,6 +621,12 @@
 
     },
     "bpm" : {
+
+    },
+    "Brick" : {
+
+    },
+    "Bronze" : {
 
     },
     "Cables" : {
@@ -758,6 +770,9 @@
     "Deleted" : {
 
     },
+    "Diamond" : {
+
+    },
     "Discard this workout?" : {
 
     },
@@ -813,6 +828,9 @@
     "Each side on its own" : {
 
     },
+    "Earned" : {
+
+    },
     "Edit" : {
 
     },
@@ -826,6 +844,9 @@
 
     },
     "Elliptical" : {
+
+    },
+    "Emerald" : {
 
     },
     "End" : {
@@ -934,6 +955,9 @@
     "Glutes" : {
 
     },
+    "Gold" : {
+
+    },
     "Google rejected the request. Double-check your API key and selected model." : {
 
     },
@@ -996,6 +1020,9 @@
 
     },
     "incline %@" : {
+
+    },
+    "Iron" : {
 
     },
     "Keep" : {
@@ -1251,6 +1278,9 @@
     "None" : {
 
     },
+    "Not earned" : {
+
+    },
     "Not entered" : {
 
     },
@@ -1291,6 +1321,9 @@
 
     },
     "Only on a day that would end your streak." : {
+
+    },
+    "Opal" : {
 
     },
     "Open Settings" : {
@@ -1490,6 +1523,9 @@
     "Rowing machine" : {
 
     },
+    "Ruby" : {
+
+    },
     "Running" : {
 
     },
@@ -1627,6 +1663,9 @@
 
     },
     "Side delts" : {
+
+    },
+    "Silver" : {
 
     },
     "since last trained" : {

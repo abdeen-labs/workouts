@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// Progress > Level: what comes next, and every trophy so far.
+/// Progress > Level: what comes next, and the trophies as good as they have got.
 struct TrophiesView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -31,17 +31,17 @@ struct TrophiesView: View {
                 .type(13, digits: true).foregroundStyle(Palette.secondary).padding(.top, 10)
                 if !closest.isEmpty {
                     SectionLabel(String(localized: "Next")).padding(.top, 28).padding(.bottom, 4)
-                    ForEach(closest) { standing in
-                        let subject = standing.track.subject
-                        link(subject) { StandingRow(standing: standing, title: subject.name(app.catalog) ?? standing.track.goal.title(nil), showsNext: true) }
-                    }
+                    ForEach(closest) { StandingRow(standing: $0, title: $0.track.subject.name(app.catalog) ?? $0.track.goal.title(nil), showsNext: true) }
                 }
                 let logged = Set(Track.Subject.groups.filter { !rewards.standings(for: $0, units: app.settings.units).isEmpty })
                 if !logged.isDisjoint(with: Track.Subject.regions) { row(String(localized: "Volume per muscle group"), .regions) }
                 if !logged.isSubset(of: Track.Subject.regions) { row(String(localized: "Equipment"), .equipment) }
-                if !rewards.trophies.isEmpty {
-                    SectionLabel(String(localized: "Trophies · \(rewards.trophies.count)")).padding(.top, 28).padding(.bottom, 16)
-                    TrophyGrid(trophies: rewards.trophies.reversed()) { trophy, cell in link(trophy.track.subject) { cell } }
+                let trophies = rewards.collection
+                if !trophies.isEmpty {
+                    SectionLabel(String(localized: "Trophies · \(trophies.count)")).padding(.top, 28).padding(.bottom, 14)
+                    TrophyGrid(trophies: trophies) { trophy, cell in
+                        NavigationLink(value: ProgressPage.trophy(trophy.track)) { cell }.buttonStyle(.quiet)
+                    }
                 }
                 Explanation("A set is \(Rewards.XP.set) XP, a workout \(Rewards.XP.workout), a new best \(Rewards.XP.best), and a trophy \(Rewards.XP.trophy).")
                     .padding(.top, 28)
@@ -53,10 +53,6 @@ struct TrophiesView: View {
         .background(Palette.background)
         .foregroundStyle(Palette.primary)
         .toolbarVisibility(.hidden, for: .navigationBar)
-    }
-
-    @ViewBuilder private func link(_ subject: Track.Subject, @ViewBuilder _ label: () -> some View) -> some View {
-        if let page = ProgressPage(subject) { NavigationLink(value: page, label: label).buttonStyle(.quiet) } else { label() }
     }
 
     private func row(_ title: String, _ page: ProgressPage) -> some View {
@@ -74,70 +70,105 @@ struct TrophiesView: View {
     }
 }
 
-/// Plates side by side, with what each is for.
+/// Trophies side by side, with what each is for.
 struct TrophyGrid<Cell: View>: View {
     let trophies: [Trophy]
+    /// For a few that are new.
+    var isLarge = false
     /// Wraps a trophy, to make it a link.
     @ViewBuilder var cell: (Trophy, TrophyCell) -> Cell
     @ScaledMetric(relativeTo: .footnote) private var column: CGFloat = 98
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(column, 150)), spacing: 12, alignment: .top)], spacing: 22) {
-            ForEach(trophies) { cell($0, TrophyCell(trophy: $0)) }
+        let isAlone = isLarge && trophies.count == 1
+        let item = isAlone ? GridItem.Size.flexible() : .adaptive(minimum: min(isLarge ? column * 1.5 : column, 150))
+        LazyVGrid(columns: [GridItem(item, spacing: 12, alignment: .top)], spacing: 24) {
+            ForEach(trophies) { cell($0, TrophyCell(trophy: $0, size: isLarge ? 220 : 160, isAlone: isAlone)) }
         }
     }
 }
 
 struct TrophyCell: View {
     let trophy: Trophy
+    /// Less where the column is narrower.
+    var size: CGFloat = 160
+    /// With no others next to it to line up with.
+    var isAlone = false
     @Environment(AppModel.self) private var app
 
     var body: some View {
         let goal = trophy.track.goal.title(trophy.kind), subject = trophy.track.subject.name(app.catalog)
         let day = Format.dayAndMonth(trophy.day, today: app.today)
+        let statue = trophy.track.statue(app.catalog)
         VStack(spacing: 0) {
-            TrophyPlate(amount: trophy.amount, goal: trophy.track.goal)
-            Text(subject ?? goal).type(13, .medium).lineLimit(2).padding(.top, 10)
-            Text(subject == nil ? day : goal).type(12).foregroundStyle(Palette.secondary).padding(.top, 2)
+            TrophyArt(statue: statue, material: trophy.material, isTrimmed: isAlone, size: size)
+            Text(subject ?? goal).type(13, .medium).lineLimit(2).padding(.top, 8)
+            Text(Format.trophy(trophy.amount, trophy.track.goal)).type(12, digits: true).foregroundStyle(Palette.secondary).padding(.top, 2)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text([subject, goal, Format.amount(trophy.amount, trophy.track.goal), day].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text([subject, goal, trophy.material.name, Format.amount(trophy.amount, trophy.track.goal), day].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 
-/// One goal on the way to its next trophy, behind the last plate that was earned or the one to come.
+/// One goal on the way to its next trophy, behind the last one that was earned or the one to come. Opens all of them.
 struct StandingRow: View {
     let standing: Standing
     let title: String
     var showsNext = false
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        let goal = standing.track.goal, earned = showsNext ? nil : standing.last?.amount
+        NavigationLink(value: ProgressPage.trophy(standing.track)) { label }.buttonStyle(.quiet)
+    }
+
+    private var label: some View {
+        let earned = showsNext ? nil : standing.last
+        return StandingLabel(statue: standing.track.statue(app.catalog), material: earned?.material ?? standing.material, isEarned: earned != nil,
+                             title: title, detail: detail, fraction: standing.fraction)
+            .hairline()
+    }
+
+    /// With the goal in front of it where goals are mixed and the title does not say it.
+    private var detail: String {
+        let text = standing.next.map(standing.progress(to:)) ?? Format.amount(standing.now, standing.track.goal)
+        let name = standing.track.goal.title(standing.kind)
+        return !showsNext || name == title ? text : "\(name) · \(text)"
+    }
+}
+
+/// A trophy, and how far along it is.
+struct StandingLabel: View {
+    let statue: Statue
+    let material: TrophyMaterial
+    let isEarned: Bool
+    let title: String
+    let detail: String
+    let fraction: Double
+
+    var body: some View {
         HStack(spacing: 16) {
-            if let amount = earned ?? standing.next { TrophyPlate(amount: amount, goal: goal, isEarned: earned != nil, size: 60) }
+            TrophyArt(statue: statue, material: material, isEarned: isEarned, isTrimmed: true, size: 76).frame(height: 76)
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).type(16, .medium)
                     Text(detail).type(13, digits: true).foregroundStyle(Palette.secondary)
                 }
-                ProgressLine(fraction: standing.fraction)
+                ProgressLine(fraction: fraction)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 12)
-        .hairline()
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
+}
 
-    /// "205 of 225 lb", with the goal in front of it where goals are mixed and the title does not say it.
-    private var detail: String {
-        let goal = standing.track.goal, now = standing.now
-        let text = standing.next.map { String(localized: "\(Format.number(now, goal)) of \(Format.amount($0, goal))") } ?? Format.amount(now, goal)
-        let name = goal.title(standing.kind)
-        return !showsNext || name == title ? text : "\(name) · \(text)"
+extension Standing {
+    /// "205 of 225 lb".
+    func progress(to amount: Amount) -> String {
+        String(localized: "\(Format.number(now, track.goal)) of \(Format.amount(amount, track.goal))")
     }
 }
 
@@ -158,6 +189,23 @@ struct LevelRow<Trailing: View>: View {
         .frame(minHeight: Metric.touch)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension TrophyMaterial {
+    var name: String {
+        switch self {
+        case .brick: String(localized: "Brick")
+        case .iron: String(localized: "Iron")
+        case .bronze: String(localized: "Bronze")
+        case .silver: String(localized: "Silver")
+        case .gold: String(localized: "Gold")
+        case .diamond: String(localized: "Diamond")
+        case .emerald: String(localized: "Emerald")
+        case .ruby: String(localized: "Ruby")
+        case .amethyst: String(localized: "Amethyst")
+        case .opal: String(localized: "Opal")
+        }
     }
 }
 
@@ -196,8 +244,8 @@ extension Format {
         return [number(amount, goal), unit].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// The number on a trophy, and the word under it.
-    static func plate(_ amount: Amount, _ goal: Goal) -> (number: String, unit: String) {
+    /// What a trophy is for, with its unit and short enough to go under it: "225 lb", "250K lb", "30 min", "1,000 reps".
+    static func trophy(_ amount: Amount, _ goal: Goal) -> String {
         let unit = switch goal {
         case .weight, .volume: amount.weight?.rawValue ?? ""
         case .distance: amount.distance.map(Format.unit) ?? ""
@@ -208,8 +256,8 @@ extension Format {
         case .streak: String(localized: "days")
         }
         // "250K" and "2.5M": all of the zeros do not fit.
-        if goal == .volume { return (amount.value.formatted(.number.notation(.compactName)), unit) }
+        if goal == .volume { return "\(amount.value.formatted(.number.notation(.compactName))) \(unit)" }
         let isWholeMinutes = goal == .time && amount.value >= 60 && amount.value.truncatingRemainder(dividingBy: 60) == 0
-        return (isWholeMinutes ? grouped(amount.value / 60) : number(amount, goal), unit)
+        return "\(isWholeMinutes ? grouped(amount.value / 60) : number(amount, goal)) \(unit)"
     }
 }

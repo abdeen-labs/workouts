@@ -124,6 +124,7 @@ struct Trophy: Sendable, Identifiable, Equatable {
 
     var id: ID
     var kind: ExerciseKind?
+    var material: TrophyMaterial
     var amount: Amount
     var day: DayKey
     /// Nil when a rest day kept the streak going.
@@ -138,12 +139,26 @@ struct Standing: Sendable, Identifiable, Equatable {
     var now: Amount
     /// Nil once every trophy is earned.
     var next: Amount?
+    /// What the next one is made of, or the last one if there is no next.
+    var material: TrophyMaterial
     var last: Trophy?
     /// How much of the way from the last trophy to the next one is done. Tells which is closest: 205 of 225 lb is not nearly there.
     var closeness: Double
     /// What is shown, which has to agree with the two numbers.
     var fraction: Double { next.map { min(1, max(0, now.value / $0.value)) } ?? 1 }
     var id: Track { track }
+}
+
+/// One of the trophies of a goal, earned or not.
+struct Rung: Sendable, Identifiable, Equatable {
+    /// Counted from 1.
+    var step: Int
+    var material: TrophyMaterial
+    var amount: Amount
+    var isEarned: Bool
+    /// The day it was reached. A strong first set reaches several at once.
+    var day: DayKey?
+    var id: Int { step }
 }
 
 struct Level: Sendable, Equatable {
@@ -193,6 +208,12 @@ struct Rewards: Sendable {
     func xp(of session: UUID) -> Int { sessions[session] ?? 0 }
 
     func trophies(of session: UUID) -> [Trophy] { trophies.filter { $0.session == session } }
+
+    /// The trophy each goal has got to, the best material first and then the newest. A better one takes the place of the one before it.
+    var collection: [Trophy] {
+        trophies.enumerated().filter { tallies[$0.element.track]?.last?.id == $0.element.id }
+            .sorted { ($0.element.material, $0.offset) > ($1.element.material, $1.offset) }.map(\.element)
+    }
 
     init(history: History, catalog: Catalog, log: DayLog, calendar: Calendar = .current) {
         let bests = history.bests(upTo: history.sessions.count - 1)
@@ -301,8 +322,9 @@ struct Rewards: Sendable {
         let reached = tally.steps.reached(amount.value, isMetric: amount.isMetric)
         if reached > tally.reached {
             tally.reached = reached
-            let trophy = Trophy(id: .init(track: track, step: reached), kind: kind,
-                                amount: amount.with(tally.steps.numbers(isMetric: amount.isMetric)[reached - 1]), day: day, session: session)
+            let numbers = tally.steps.numbers(isMetric: amount.isMetric)
+            let trophy = Trophy(id: .init(track: track, step: reached), kind: kind, material: TrophyMaterial(step: reached, of: numbers.count),
+                                amount: amount.with(numbers[reached - 1]), day: day, session: session)
             tally.last = trophy
             trophies.append(trophy)
             give(XP.trophy, to: session)
@@ -314,7 +336,7 @@ struct Rewards: Sendable {
 
     /// The goals of an exercise, of a group, or of training as a whole, that something was logged for.
     func standings(for subject: Track.Subject, units: UnitPreference) -> [Standing] {
-        Goal.allCases.compactMap { standing(Track(goal: $0, subject: subject), units) }
+        Goal.allCases.compactMap { standing(Track(goal: $0, subject: subject), units: units) }
     }
 
     /// The trophies that are closest, one for each exercise and group.
@@ -328,7 +350,32 @@ struct Rewards: Sendable {
             .map(\.element).prefix(count))
     }
 
-    private func standing(_ track: Track, _ units: UnitPreference) -> Standing? {
+    /// Every trophy of a goal, first to last. Those that were earned keep the unit they were earned in.
+    func ladder(_ track: Track, units: UnitPreference) -> [Rung] {
+        guard let tally = tallies[track], let (now, reached) = progress(track, units) else { return [] }
+        let numbers = tally.steps.numbers(isMetric: now.isMetric), earned = trophies.filter { $0.track == track }
+        return numbers.indices.map { i in
+            let step = i + 1, by = earned.first { $0.id.step >= step }
+            var amount = now.with(numbers[i])
+            if let by { amount = by.amount.with(tally.steps.numbers(isMetric: by.amount.isMetric)[i]) }
+            return Rung(step: step, material: TrophyMaterial(step: step, of: numbers.count), amount: amount, isEarned: step <= reached, day: by?.day)
+        }
+    }
+
+    func standing(_ track: Track, units: UnitPreference) -> Standing? {
+        guard let tally = tallies[track], let (now, reached) = progress(track, units) else { return nil }
+        let numbers = tally.steps.numbers(isMetric: now.isMetric)
+        let material = TrophyMaterial(step: reached + 1, of: numbers.count)
+        guard reached < numbers.count else {
+            return Standing(track: track, kind: tally.kind, now: now, next: nil, material: material, last: tally.last, closeness: 1)
+        }
+        let next = numbers[reached], from = reached > 0 ? numbers[reached - 1] : 0
+        return Standing(track: track, kind: tally.kind, now: now, next: now.with(next), material: material, last: tally.last,
+                        closeness: min(1, max(0, (now.value - from) / (next - from))))
+    }
+
+    /// How far a goal is in the units that are shown, and how many steps that is.
+    private func progress(_ track: Track, _ units: UnitPreference) -> (now: Amount, reached: Int)? {
         guard let tally = tallies[track] else { return nil }
         let now: Amount
         switch track.goal {
@@ -338,12 +385,7 @@ struct Rewards: Sendable {
             now = Amount(value: tally.value / unit.meters, distance: unit)
         default: now = Amount(value: tally.value)
         }
-        let numbers = tally.steps.numbers(isMetric: now.isMetric)
         // In other units than the sets, the number can be past a step that has no trophy yet. What comes next is above both.
-        let reached = max(tally.reached, tally.steps.reached(now.value, isMetric: now.isMetric))
-        guard reached < numbers.count else { return Standing(track: track, kind: tally.kind, now: now, next: nil, last: tally.last, closeness: 1) }
-        let next = numbers[reached], from = reached > 0 ? numbers[reached - 1] : 0
-        return Standing(track: track, kind: tally.kind, now: now, next: now.with(next), last: tally.last,
-                        closeness: min(1, max(0, (now.value - from) / (next - from))))
+        return (now, max(tally.reached, tally.steps.reached(now.value, isMetric: now.isMetric)))
     }
 }

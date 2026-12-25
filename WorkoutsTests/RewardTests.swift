@@ -143,9 +143,10 @@ import Testing
                       ("cable", .cable), (nil, .bodyweight), ("pull_up_bar", .bodyweight), ("resistance_band", nil), ("medicine_ball", nil)])
     func equipmentGroups(slug: String?, group: EquipmentGroup?) { #expect(EquipmentGroup(slug: slug) == group) }
 
-    @Test func aPlateShortensVolume() {
-        let plates = [10_000.0, 250_000, 2_500_000].map { Format.plate(Amount(value: $0, weight: .lb), .volume) }
-        #expect(plates.map(\.number) == ["10K", "250K", "2.5M"] && plates.allSatisfy { $0.unit == "lb" })
+    @Test func whatATrophyIsForIsShort() {
+        #expect([10_000.0, 250_000, 2_500_000].map { Format.trophy(Amount(value: $0, weight: .lb), .volume) } == ["10K lb", "250K lb", "2.5M lb"])
+        #expect(Format.trophy(Amount(value: 1800), .time) == "30 min" && Format.trophy(Amount(value: 30), .time) == "0:30 min")
+        #expect(Format.trophy(Amount(value: 1), .workouts) == "1 workout" && Format.trophy(Amount(value: 1000), .totalReps) == "1,000 reps")
         // Never rounded up to the trophy.
         #expect(Format.amount(Amount(value: 9999.7, weight: .lb), .volume) == "9,999 lb")
     }

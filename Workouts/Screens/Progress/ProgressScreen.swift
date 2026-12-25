@@ -5,17 +5,7 @@
 import SwiftUI
 
 enum ProgressPage: Hashable {
-    case exercise(String), muscles, nutrition, trophies, regions, equipment
-
-    /// Where a trophy leads.
-    init?(_ subject: Track.Subject) {
-        switch subject {
-        case .training: return nil
-        case .exercise(let id): self = .exercise(id)
-        case .region: self = .regions
-        case .equipment: self = .equipment
-        }
-    }
+    case exercise(String), muscles, nutrition, trophies, trophy(Track), regions, equipment
 }
 
 struct ProgressScreen: View {
@@ -35,13 +25,14 @@ struct ProgressScreen: View {
                     case .muscles: MuscleSetsView().swipeBack()
                     case .nutrition: NutritionView().swipeBack()
                     case .trophies: TrophiesView().swipeBack()
+                    case .trophy(let track): TrophyPage(track: track).swipeBack()
                     case .regions: RegionTrophiesView().swipeBack()
                     case .equipment: EquipmentTrophiesView().swipeBack()
                     }
                 }
         }
         #if DEBUG
-        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies, "regions": .regions, "equipment": .equipment][id] ?? .exercise(id)] } }
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [DebugPages.page(id)] } }
         #endif
     }
 
@@ -52,7 +43,7 @@ struct ProgressScreen: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Progress").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
                 if !history.sessions.isEmpty {
-                    let rewards = app.library.rewards, count = rewards.trophies.count
+                    let rewards = app.library.rewards, count = rewards.collection.count
                     NavigationLink(value: Page.trophies) {
                         LevelRow(level: rewards.level) { RowValue(value: count == 1 ? String(localized: "1 trophy") : String(localized: "\(count) trophies")) }
                     }

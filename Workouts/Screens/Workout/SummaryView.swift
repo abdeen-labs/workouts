@@ -37,8 +37,8 @@ struct SummaryView: View {
                     .padding(.top, 18)
                     BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: BodyMap.summary).padding(.top, 22)
                     if !trophies.isEmpty {
-                        SectionLabel(String(localized: "New trophies")).padding(.top, 20).padding(.bottom, 16)
-                        TrophyGrid(trophies: trophies) { _, cell in cell }.padding(.bottom, 8)
+                        SectionLabel(String(localized: "New trophies")).padding(.top, 20).padding(.bottom, 14)
+                        TrophyGrid(trophies: trophies, isLarge: true) { _, cell in cell }.padding(.bottom, 8)
                     }
                     if !bests.isEmpty {
                         SectionLabel(String(localized: "New bests")).padding(.top, 20).padding(.bottom, 4)

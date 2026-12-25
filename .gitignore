@@ -12,3 +12,7 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 /MuscleHeatmap
+
+# Tools for drawing the trophies
+scripts/trophies/.venv/
+__pycache__/

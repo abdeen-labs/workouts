@@ -28,6 +28,7 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 | `Workouts/Debug` | Sample data. Debug builds only |
 | `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged, and other names for the search |
 | `Workouts/Resources/OwnExercises.json` | Exercises the dataset does not have, in its format and in our own words |
+| `Workouts/Resources/Trophies` | A picture of every statue in every material, drawn by `scripts/trophies` and never by hand |
 | `Shared` | What the app and its widgets both need: colors, days, the streak, the Live Activity, `WidgetSnapshot` |
 | `WorkoutsWidget` | The Live Activity and the widgets for the Home and Lock Screen |
 
@@ -53,7 +54,8 @@ These win over convenience. If one seems wrong, ask.
 ## Look and words
 
 - Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
-- Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
+- Orange marks what the user did or is doing, and nothing else. Primary buttons are white. Trophies are the exception: they have the color of
+  their material.
 - Red is for the button behind a swipe, `swipeToDelete`, which every list uses. What cannot be brought back asks there too, not in a
   pop-up. The other places are the end of a past workout's sheet, which is no row to swipe, and the Coach's question before it deletes a workout.
 - What can be felt comes from `Haptic`, one per event, through `.haptic(…)`. Buttons that only open something stay silent, except wide ones.
@@ -96,6 +98,8 @@ These win over convenience. If one seems wrong, ask.
   again whenever those change. A reminder that is no longer true must not appear.
 - Trophies, XP and the level are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
   belongs to the unit a set was entered in, because picking other units must not take one away.
+- A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from brick to opal. `Rewards.collection` has the
+  one each goal has got to, `Rewards.ladder` all of them.
 - The volume that trophies are given for leaves out the body's own weight, unlike the weight lifted elsewhere in the app. It is only known from Apple
   Health, and turning that off must not take a trophy away.
 - Sets of a bodyweight exercise are compared with one body weight for all of them, not that of their day. Otherwise losing weight would undo a
@@ -126,7 +130,7 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `regions` and `equipment` the trophies of those groups |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `regions` and `equipment` the trophies of those groups, `front-squat:weight`, `chest:volume` or `training:streak` one trophy in every material |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-heart` | Stands in for a heart rate monitor: about how fast the heart beats, in the running workout and in past ones |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
@@ -161,6 +165,24 @@ simulator, because made-up answers hide what a real model gets wrong. Opening it
 - Before a release, the credits need the public link to the heatmap's editable source, because its license asks for it. Ask
   for the link, never make one up.
 - To ship other exercise art, write an `ArtPack` and add it to `ExerciseMedia.bundled`. No screen has to change.
+
+## Trophies
+
+`scripts/trophies` draws them. `statues.py` poses a figure, Blender only works out where its surfaces are, and `paint.py` draws flat tones, ink lines
+and the material on top. They are 2D illustrations and must not look like 3D renders.
+
+```bash
+python3.13 -m venv scripts/trophies/.venv
+scripts/trophies/.venv/bin/python -m pip install -r scripts/trophies/requirements.txt
+PYTHON="$PWD/scripts/trophies/.venv/bin/python" scripts/trophies/draw.sh squat bench
+```
+
+- Without names it draws all of them, which takes a few minutes. `build/trophies/sheet.png` shows what was drawn.
+- The arm, the chest and the bust are modeled from simple shapes with `clay`, because a body that is cut off looks like an accident. Hands are blocks,
+  and lines are only drawn where large muscles meet: anything smaller turns into scratches.
+- A new statue needs a function in `statues.py` and a case with the same name in `Statue`, and `TrophyTests` checks that its pictures exist.
+- Every plinth is in the same place in its picture, so that trophies next to each other stand on one line. Nothing is written on it: the words are
+  under the picture.
 
 ## Commits
 

@@ -115,12 +115,12 @@ enum DebugLaunch {
             app.start(plan)
             guard let engine = app.engine else { return }
             func at(_ minutes: Int, _ seconds: Int) { clock.set(start + Double(minutes * 60 + seconds)) }
-            func log(_ exercise: Int, _ rows: [(Double, Double)]) {
+            func log(_ exercise: Int, _ rows: [(weight: Double, reps: Double)]) {
                 for (i, row) in rows.enumerated() {
-                    let item = engine.exercises[exercise], fields = engine.info(item)!.fields
+                    let item = engine.exercises[exercise]
                     clock.advance(60)
-                    engine.enter(fields[0], row.0, row: item.rows[i].id, of: item)
-                    engine.enter(fields[1], row.1, row: item.rows[i].id, of: item)
+                    engine.enter(.weight, row.weight, row: item.rows[i].id, of: item)
+                    engine.enter(.reps, row.reps, row: item.rows[i].id, of: item)
                 }
             }
             func segment(_ i: Int, _ values: [Double]) {
@@ -334,7 +334,7 @@ struct Seed {
     static func chats(_ count: Int) -> [Chat] {
         let talks: [(String, [(String, String)])] = [
             ("Is my incline press stalling?", [
-                ("Is my incline press stalling?", "Not yet. You went from 60 × 9 to 60 × 10 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
+                ("Is my incline press stalling?", "Not yet. You went from 9 × 60 to 10 × 60 this month, which is slow but still up. Your second set is where it fades: 8 reps, the same as three weeks ago."),
                 ("What should I change?", "Rest a full three minutes before the second set for the next two sessions. If it still stops at 8, take 55 for the last set and aim for 12."),
             ]),
             ("Why did leg volume drop?", [("Why did leg volume drop?", "Friday's Lower Body ended after two exercises. The other sessions match the week before.")]),

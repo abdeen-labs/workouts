@@ -63,7 +63,7 @@ enum CoachSummary {
             "\(session.day) \(weekday(session.day)): \(session.name), \(Int((session.duration / 60).rounded())) min, \(session.setCount) sets"
         }
 
-        lines += ["", "EXERCISES (each session's sets, newest first)"]
+        lines += ["", "EXERCISES (each session's sets as reps × weight, newest first)"]
         for id in history.recentExerciseIDs {
             let entries = history.entries(for: id).filter { $0.session.day >= first && $0.session.day <= today }
             guard let exercise = entries.last?.exercise, let info = catalog[id] else { continue }

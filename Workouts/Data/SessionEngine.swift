@@ -129,7 +129,9 @@ final class SessionEngine {
     // MARK: Sets
 
     /// The only way a number gets into a row. `nil` takes it out again.
-    func enter(_ field: SetField, _ value: Double?, row rowID: UUID, of exercise: SessionExercise) {
+    /// - Parameter isMidSet: The user is still in this row. The rest waits for `rest(after:of:)`, because a set can count before its last
+    ///   number is in: a pull-up without its added weight, or a run without its distance.
+    func enter(_ field: SetField, _ value: Double?, row rowID: UUID, of exercise: SessionExercise, isMidSet: Bool = false) {
         var rows = exercise.rows
         guard let i = rows.firstIndex(where: { $0.id == rowID }) else { return }
         let counted = rows[i].values.counts(as: exercise.kind)
@@ -137,7 +139,7 @@ final class SessionEngine {
         let meaningful = [.reps, .time, .distance].contains(field) && value == 0 ? nil : value
         rows[i].values.set(field, to: meaningful, units: units, kind: exercise.kind)
         if field == .time { rows[i].clockStartedAt = nil }
-        finish(&rows, at: i, of: exercise, wasCounted: counted)
+        finish(&rows, at: i, of: exercise, wasCounted: counted, isMidSet: isMidSet)
     }
 
     /// Enters last time's numbers for a row in one go: the Live Activity's Log button.
@@ -153,18 +155,27 @@ final class SessionEngine {
         return true
     }
 
-    private func finish(_ rows: inout [SetRow], at i: Int, of exercise: SessionExercise, wasCounted: Bool) {
+    private func finish(_ rows: inout [SetRow], at i: Int, of exercise: SessionExercise, wasCounted: Bool, isMidSet: Bool = false) {
         let counts = rows[i].values.counts(as: exercise.kind)
         if counts != wasCounted { rows[i].enteredAt = counts ? now : nil }
         exercise.rows = rows
-        if counts, !wasCounted {
-            if turn(after: rows[i].id, of: exercise).isRest {
-                rest.start(length: library.restLength(for: exercise.exerciseID), for: exercise.id, at: now)
-            } else {
-                rest.clear()
-            }
-        }
+        if counts, !wasCounted, !isMidSet { beginRest(after: rows[i].id, of: exercise) }
         saved()
+    }
+
+    /// The rest after a set that was entered with `isMidSet`, once the user is done with its row.
+    func rest(after rowID: UUID, of exercise: SessionExercise) {
+        guard exercise.rows.first(where: { $0.id == rowID })?.values.counts(as: exercise.kind) == true else { return }
+        beginRest(after: rowID, of: exercise)
+        saved()
+    }
+
+    private func beginRest(after rowID: UUID, of exercise: SessionExercise) {
+        if turn(after: rowID, of: exercise).isRest {
+            rest.start(length: library.restLength(for: exercise.exerciseID), for: exercise.id, at: now)
+        } else {
+            rest.clear()
+        }
     }
 
     /// Whose turn it is in a superset once this set is in, and whether there is a rest before it. The next exercise follows

@@ -56,7 +56,7 @@ import Testing
         ("stationary-bike", [.time, .distance, .level]), ("air-bike", [.time, .distance, .level]),
         ("elliptical-trainer", [.time, .distance, .level]), ("stair-climber", [.time, .distance, .level]),
         ("rowing-machine", [.time, .distance]), ("ski-erg", [.time, .distance]), ("running", [.time, .distance]),
-        ("high-plank", [.time]), ("barbell-zercher-hold", [.weight, .time]), ("pull-up", [.weight, .reps]),
+        ("high-plank", [.time]), ("barbell-zercher-hold", [.weight, .time]), ("pull-up", [.reps, .weight]),
         ("dumbbell-farmers-walk", [.weight, .distance]), ("band-pull-apart", [.reps]),
     ])
     func fields(id: String, fields: [SetField]) { #expect(catalog[id]?.fields == fields) }

@@ -179,7 +179,7 @@ private struct MonthGrid: View {
 }
 
 extension Headline {
-    /// "Best set 60 lb × 10", "Best set +25 lb × 5", "Best 9 reps", "Longest 1:00", "Farthest 1.10 mi".
+    /// "Best set 10 × 60 lb", "Best set 5 × +25 lb", "Best 9 reps", "Longest 1:00", "Farthest 1.10 mi".
     var sentence: String {
         let value = Format.headline(self)
         return switch measure {

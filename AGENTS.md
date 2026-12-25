@@ -63,6 +63,8 @@ These win over convenience. If one seems wrong, ask.
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.
 - No text that explains what the reader already knows.
+- When something that was reported turns out not to be a bug, explain it and leave the screen as it is, because an addition nobody asked for is unwelcome
+  even when it is meant to help. Suggest it instead of building it.
 - The workout reminder sounds like a training partner: "Upper Body today", never a count of exercises. Nobody thinks of their workout
   that way.
 - The Coach shows instead of telling: what it did is a card in `ChangeCards`, and its words are one or two short sentences that do
@@ -100,6 +102,8 @@ These win over convenience. If one seems wrong, ask.
   belongs to the unit a set was entered in, because picking other units must not take one away.
 - A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from copper to opal. `Rewards.collection` has the
   one each goal has got to, `Rewards.ladder` all of them.
+- Every goal has ten trophies, one in each material, and `Steps` has the numbers. They are paced in months of training for the first ones and years for
+  the last, and so is `Level`, because a trophy that a few workouts earn is worth nothing. Weights depend on the lift.
 - The volume that trophies are given for leaves out the body's own weight, unlike the weight lifted elsewhere in the app. It is only known from Apple
   Health, and turning that off must not take a trophy away.
 - Sets of a bodyweight exercise are compared with one body weight for all of them, not that of their day. Otherwise losing weight would undo a

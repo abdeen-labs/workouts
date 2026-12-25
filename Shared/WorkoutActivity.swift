@@ -24,7 +24,7 @@ struct WorkoutAttributes: ActivityAttributes {
 
         struct Loggable: Codable, Hashable {
             let row: UUID
-            /// "60 × 9"
+            /// "9 × 60"
             let values: String
         }
 
@@ -32,7 +32,7 @@ struct WorkoutAttributes: ActivityAttributes {
         /// "Set 2 of 3"
         var position: String
         var timer: Timer
-        /// "60 × 9", for the set that comes next.
+        /// "9 × 60", for the set that comes next.
         var lastTime: String?
         /// Set only when last time's numbers can be entered as they are.
         var loggable: Loggable?

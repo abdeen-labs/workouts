@@ -155,7 +155,7 @@ struct Exercise: Identifiable, Sendable, Hashable {
     /// For a set logged before the exercise's type was changed by an update.
     func fields(as kind: ExerciseKind) -> [SetField] {
         switch kind {
-        case .weighted, .bodyweight: [.weight, .reps]
+        case .weighted, .bodyweight: [.reps, .weight]
         case .repsOnly: [.reps]
         case .hold: holdTakesWeight ? [.weight, .time] : [.time]
         case .carry: [.weight, .distance]

@@ -16,13 +16,15 @@ final class WorkoutController {
     private(set) var keypad: Keypad?
     /// The row being filled in, when it was not a set yet. Correcting an old one does not pass the turn on.
     private var newRow: UUID?
+    /// The row that became a set while its other numbers are still being filled in. Its rest starts when the user is done with it.
+    private var unrested: UUID?
 
     init(engine: SessionEngine) { self.engine = engine }
 
     private func exercise(_ id: UUID) -> SessionExercise? { engine.exercises.first { $0.id == id } }
 
     func open(_ field: SetField, row: UUID, of exercise: SessionExercise) {
-        commitTyped()
+        leaveField(for: row)
         guard let i = exercise.rows.firstIndex(where: { $0.id == row }) else { return }
         if newRow != row { newRow = exercise.rows[i].values.counts(as: exercise.kind) ? nil : row }
         let entered = exercise.rows[i].values.number(field)
@@ -45,7 +47,7 @@ final class WorkoutController {
     func next() {
         guard let target, let keypad, let exercise = exercise(target.exercise) else { return close() }
         let following = following(target, in: exercise)
-        engine.enter(target.field, keypad.value, row: target.row, of: exercise)
+        enter(target, keypad.value, of: exercise, isMidSet: following?.row == target.row)
         self.target = nil
         self.keypad = nil
         if isTurn(target, in: exercise), exercise.rows.first(where: { $0.id == target.row })?.values.counts(as: exercise.kind) == true {
@@ -81,7 +83,7 @@ final class WorkoutController {
 
     /// Closing without Next keeps what the user typed and leaves an untouched grey value grey.
     func close() {
-        commitTyped()
+        leaveField(for: nil)
         target = nil
         keypad = nil
     }
@@ -95,25 +97,43 @@ final class WorkoutController {
             target = nil
             keypad = nil
         }
+        if unrested == row { unrested = nil }
         engine.deleteRow(row, of: exercise)
     }
 
-    private func commitTyped() {
-        guard let target, let keypad, keypad.wasTyped, let exercise = exercise(target.exercise) else { return }
-        engine.enter(target.field, keypad.value, row: target.row, of: exercise)
+    /// Keeps what was typed, on the way to a field of this row or, with nil, out of the keypad.
+    private func leaveField(for row: UUID?) {
+        guard let target, let exercise = exercise(target.exercise) else { return }
+        let isMidSet = target.row == row
+        if let keypad, keypad.wasTyped {
+            enter(target, keypad.value, of: exercise, isMidSet: isMidSet)
+        } else if !isMidSet {
+            startRest(after: target.row, of: exercise)
+        }
     }
 
-    /// "Set 2 · last time 60 × 9 · Next keeps 60"
-    var hint: String {
-        guard let target, let keypad, let exercise = exercise(target.exercise),
-              let i = exercise.rows.firstIndex(where: { $0.id == target.row }) else { return "" }
-        let number = exercise.rows.spokenNumber(i, exercise.kind)
-        let last = engine.lastValues(for: exercise.rows[i], of: exercise).map {
-            String(localized: "last time \(Format.set($0, kind: exercise.kind, units: engine.units))")
+    private func enter(_ target: Target, _ value: Double?, of exercise: SessionExercise, isMidSet: Bool) {
+        func counts() -> Bool { exercise.rows.first { $0.id == target.row }?.values.counts(as: exercise.kind) == true }
+        let counted = counts()
+        engine.enter(target.field, value, row: target.row, of: exercise, isMidSet: isMidSet)
+        if isMidSet {
+            if counts() != counted { unrested = counted ? nil : target.row }
+        } else {
+            startRest(after: target.row, of: exercise)
         }
-        let keeps = keypad.isFresh && keypad.value != nil && !keypad.display.isEmpty
-            ? String(localized: "Next keeps \(keypad.display)") : nil
-        return [number, last, isLast && keeps != nil ? String(localized: "Done keeps \(keypad.display)") : keeps].compactMap { $0 }
-            .joined(separator: " · ")
+    }
+
+    private func startRest(after row: UUID, of exercise: SessionExercise) {
+        guard unrested == row else { return }
+        unrested = nil
+        engine.rest(after: row, of: exercise)
+    }
+
+    /// "Last time 9 × 60"
+    var hint: String {
+        guard let target, let exercise = exercise(target.exercise), let row = exercise.rows.first(where: { $0.id == target.row }) else { return "" }
+        return engine.lastValues(for: row, of: exercise).map {
+            String(localized: "Last time \(Format.set($0, kind: exercise.kind, units: engine.units))")
+        } ?? ""
     }
 }

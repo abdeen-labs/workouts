@@ -14,7 +14,7 @@ struct ExercisePage: View {
 
     var body: some View {
         let info = engine.info(exercise)
-        let fields = info?.fields ?? [.weight, .reps]
+        let fields = info?.fields ?? [.reps, .weight]
         let grey = engine.placeholders(for: exercise)
         let rows = exercise.rows
         ScrollViewReader { proxy in
@@ -258,7 +258,8 @@ private struct SetRowView: View {
             let entered = Format.entered(field, row.values, kind: exercise.kind)
             let placeholder = Format.field(field, grey, kind: exercise.kind)
             let text = isOpen ? controller.keypad?.display ?? "" : entered ?? placeholder ?? ""
-            let isGrey = isOpen ? controller.keypad?.isFresh == true && entered == nil : entered == nil
+            // With only its reps in, a bodyweight set reads BW, but the weight in the keypad is still a suggestion.
+            let isGrey = isOpen ? controller.keypad?.isFresh == true && row.values.number(field) == nil : entered == nil
             number(text.isEmpty ? (isOpen ? " " : "–") : text, isGrey || text.isEmpty ? Palette.placeholder : Palette.primary, isGrey ? .medium : .semibold)
                 .background {
                     if isOpen {

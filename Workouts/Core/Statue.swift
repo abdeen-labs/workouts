@@ -10,16 +10,8 @@ enum TrophyMaterial: Int, CaseIterable, Sendable, Comparable {
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
-    /// The material of a step, counted from 1. Every goal starts with copper and ends with opal, however many steps it has: with fewer than
-    /// there are materials some are left out, and with more, the steps past the last material stay in it.
-    init(step: Int, of count: Int) {
-        let missing = max(0, Self.allCases.count - count)
-        let used = Self.allCases.filter { !Self.leftOut.prefix(missing).contains($0) }
-        self = used[min(max(step, 1), used.count) - 1]
-    }
-
-    /// Bronze is the closest to its neighbors.
-    private static let leftOut: [Self] = [.bronze, .amethyst, .ruby, .emerald, .silver, .diamond, .iron, .gold]
+    /// The material of a step, counted from 1. Every goal has one step for each.
+    init(step: Int) { self = Self.allCases[min(max(step, 1), Self.allCases.count) - 1] }
 }
 
 /// Who or what stands on a trophy. The pictures are named after these; see scripts/trophies.

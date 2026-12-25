@@ -17,7 +17,7 @@ import Testing
 
     @Test func itIsAnExerciseLikeAnyOther() throws {
         let saved = library.saveExercise(belt()), exercise = try #require(library.catalog[saved.id])
-        #expect(exercise.name == "Belt Squat" && exercise.isOwn && exercise.fields == [.weight, .reps])
+        #expect(exercise.name == "Belt Squat" && exercise.isOwn && exercise.fields == [.reps, .weight])
         #expect(library.catalog.named("belt squat")?.id == saved.id)
         #expect(library.catalog.search("belt").contains { $0.id == saved.id })
         #expect(library.catalog.swaps(for: exercise, excluding: []).contains { $0.primaryMuscles.contains("quadriceps") })

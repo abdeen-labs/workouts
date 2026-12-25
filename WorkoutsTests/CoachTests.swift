@@ -314,7 +314,7 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(text.contains("2026-11-22"))
         #expect(!text.contains("2026-11-21"))
         #expect(!text.contains(catalog["pull-up"]!.name))
-        #expect(text.contains("  2026-12-19: 60 × 10; 55 × 8"))
+        #expect(text.contains("  2026-12-19: 10 × 60; 8 × 55"))
         #expect(text.contains("weight is for each of 2"))
         #expect(text.contains("2026-12-13 to 2026-12-19: 1 workouts, 52 min, \((60 * 10 + 55 * 8) * 2) lb lifted"))
     }

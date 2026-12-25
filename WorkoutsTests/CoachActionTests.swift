@@ -204,12 +204,12 @@ import Testing
         world.log(push, on: "2026-12-18", [[weighted(135, 5)]])
         let all = perform(.showLog(from: "", to: "")).reply
         #expect(all.contains("2026-03-02 to 2026-12-19: 2 workouts"))
-        #expect(all.contains("95 × 5"))
-        #expect(!perform(.showLog(from: "2026-04-01", to: "")).reply.contains("95 × 5"))
+        #expect(all.contains("5 × 95"))
+        #expect(!perform(.showLog(from: "2026-04-01", to: "")).reply.contains("5 × 95"))
         #expect(perform(.showLog(from: "2026-04-01", to: "2026-05-01")).reply.contains("Nothing logged"))
         #expect(perform(.showLog(from: "spring", to: "")).reply.contains("is not a day"))
         let bench = perform(.showExercise(name("bench-press"))).reply
-        #expect(bench.contains("2026-03-02: 95 × 5"))
+        #expect(bench.contains("2026-03-02: 5 × 95"))
         #expect(bench.contains("In these workouts: Push."))
         // The dataset's instructions may not be passed on.
         for step in catalog["bench-press"]!.instructions { #expect(!bench.contains(step)) }
@@ -232,7 +232,7 @@ import Testing
             let wrong = CoachChange.Correction(session: id, exercise: id, row: id, exerciseID: "bench-press", kind: kind, day: day("2026-12-18"), set: 2, before: before, numbers: numbers)
             return [wrong.before, wrong.after].map { ChangeWords.set($0, wrong, lb) }
         }
-        #expect(words(.weighted, weighted(100, 5), [.weight: 105]) == ["100 × 5", "105 × 5"])
+        #expect(words(.weighted, weighted(100, 5), [.weight: 105]) == ["5 × 100", "5 × 105"])
         let walk = SetValues(seconds: 65, distance: 31, distanceUnit: .mi, incline: 10)
         #expect(words(.cardio, walk, [.time: 3900, .distance: 3.1]) == ["1:05, 31.00 mi", "1:05:00, 3.10 mi"])
         #expect(words(.cardio, walk, [.incline: 12]) == ["incline 10", "incline 12"])

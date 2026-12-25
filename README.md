@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="docs/workout.png" width="24%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, and the rest timer">
-  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, the XP earned, a body map of the muscles worked, and an iron trophy for a one-minute plank">
+  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, the XP earned, a body map of the muscles worked, and new bests">
   <img src="docs/progress.png" width="24%" alt="Progress screen with the level and trophies, weekly totals, a body map of the muscles trained this week, and a monthly calendar">
   <img src="docs/coach.png" width="24%" alt="Coach chat where a request for a push day became a new workout, planned for Saturday, with a body map and an Undo button">
 </p>
@@ -36,7 +36,7 @@
 - Can track your heart rate during a workout with AirPods Pro 3 or another heart rate monitor connected to your iPhone, and saves it with the workout.
 - Can show your calories and macros from the last 7 days in Progress, if Apple Health has any. You can turn this off.
 
-<p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>
+<p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 9 × 60 or skip rest"></p>
 
 ## Privacy
 

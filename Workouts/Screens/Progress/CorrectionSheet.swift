@@ -113,7 +113,7 @@ struct CorrectionSheet: View {
         pad = nil
     }
 
-    /// "Set 2 · was 60 × 9"
+    /// "Set 2 · was 9 × 60"
     private func hint(_ logged: LoggedExercise) -> String {
         guard let i = logged.sets.firstIndex(where: { $0.id == target?.row }) else { return "" }
         let was = Format.set(logged.sets[i].values, kind: logged.kind, units: app.settings.units)
@@ -121,7 +121,7 @@ struct CorrectionSheet: View {
     }
 
     private func fields(of logged: LoggedExercise) -> [SetField] {
-        app.catalog[logged.exerciseID]?.fields(as: logged.kind) ?? [.weight, .reps]
+        app.catalog[logged.exerciseID]?.fields(as: logged.kind) ?? [.reps, .weight]
     }
 
     /// The header names the units the numbers were entered in, not the ones now in use.

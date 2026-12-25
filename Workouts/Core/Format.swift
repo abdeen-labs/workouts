@@ -84,7 +84,7 @@ enum Format {
         return "\(text) \(Format.unit(unit))"
     }
 
-    /// "60 × 9", "+25 × 5", "9", "0:50", "0.50 mi", "60 × 100 ft". The unit of a weight is named only when it is not
+    /// "9 × 60", "5 × +25", "9", "0:50", "0.50 mi", "60 × 100 ft". The unit of a weight is named only when it is not
     /// the one in use, since the column or caption already says it.
     static func set(_ values: SetValues, kind: ExerciseKind, units: UnitPreference) -> String {
         func weight() -> String {
@@ -93,10 +93,10 @@ enum Format {
             return "\(text) \(unit.rawValue)"
         }
         switch kind {
-        case .weighted: return "\(weight()) × \(values.reps ?? 0)"
+        case .weighted: return "\(values.reps ?? 0) × \(weight())"
         case .bodyweight:
             guard let added = values.weight, added != 0 else { return "\(values.reps ?? 0)" }
-            return "\(weight()) × \(values.reps ?? 0)"
+            return "\(values.reps ?? 0) × \(weight())"
         case .repsOnly: return "\(values.reps ?? 0)"
         case .hold:
             let time = clock(values.seconds ?? 0)
@@ -106,13 +106,13 @@ enum Format {
         }
     }
 
-    /// "60 lb × 10", "+25 lb × 5", "9 reps", "1:00", "1.10 mi".
+    /// "10 × 60 lb", "5 × +25 lb", "9 reps", "1:00", "1.10 mi".
     static func headline(_ headline: Headline) -> String {
         let values = headline.values
         switch headline.measure {
-        case .bestSet: return "\(plain(values.weight ?? 0)) \((values.weightUnit ?? .kg).rawValue) × \(values.reps ?? 0)"
+        case .bestSet: return "\(values.reps ?? 0) × \(plain(values.weight ?? 0)) \((values.weightUnit ?? .kg).rawValue)"
         case .load where (values.weight ?? 0) != 0:
-            return "\(field(.weight, values, kind: .bodyweight) ?? "") \((values.weightUnit ?? .kg).rawValue) × \(values.reps ?? 0)"
+            return "\(values.reps ?? 0) × \(field(.weight, values, kind: .bodyweight) ?? "") \((values.weightUnit ?? .kg).rawValue)"
         case .reps, .load: return String(localized: "\(values.reps ?? 0) reps")
         case .time: return clock(values.seconds ?? 0)
         case .distance:

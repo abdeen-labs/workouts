@@ -108,11 +108,11 @@ struct ExerciseHistoryView: View {
 }
 
 extension Headline {
-    /// The number without what its caption already says: "60 × 10", "+25 × 5", "9", "1:00", "1.10 mi".
+    /// The number without what its caption already says: "10 × 60", "5 × +25", "9", "1:00", "1.10 mi".
     var value: String {
         switch measure {
-        case .bestSet: "\(Format.plain(values.weight ?? 0)) × \(values.reps ?? 0)"
-        case .load where (values.weight ?? 0) != 0: "\(Format.field(.weight, values, kind: .bodyweight) ?? "") × \(values.reps ?? 0)"
+        case .bestSet: "\(values.reps ?? 0) × \(Format.plain(values.weight ?? 0))"
+        case .load where (values.weight ?? 0) != 0: "\(values.reps ?? 0) × \(Format.field(.weight, values, kind: .bodyweight) ?? "")"
         case .reps, .load: "\(values.reps ?? 0)"
         case .time, .distance: Format.headline(self)
         }
@@ -120,7 +120,7 @@ extension Headline {
 }
 
 private extension String {
-    /// Keeps "60 × 10" on one line when a list of sets wraps.
+    /// Keeps "10 × 60" on one line when a list of sets wraps.
     var joinedByHardSpaces: String { replacingOccurrences(of: " ", with: "\u{00A0}") }
 }
 

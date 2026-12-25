@@ -6,7 +6,7 @@ import SwiftUI
 
 struct KeypadTray: View {
     let pad: Keypad?
-    /// The line above the keys.
+    /// The line above the keys. It keeps its place when it is empty, so that they never move.
     let hint: String
     let action: LocalizedStringKey
     let press: ((inout Keypad) -> Void) -> Void
@@ -14,7 +14,7 @@ struct KeypadTray: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text(hint).type(14, digits: true).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(hint.isEmpty ? " " : hint).type(14, digits: true).foregroundStyle(Palette.secondary).lineLimit(1).minimumScaleFactor(0.7)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow { digit(1); digit(2); digit(3); step(-1, pad) }
                 GridRow { digit(4); digit(5); digit(6); step(1, pad) }

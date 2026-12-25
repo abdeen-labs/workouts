@@ -111,7 +111,7 @@ struct CoachActions {
             let most = best.measure == .bestSet ? " Estimated one-rep max: \(Int(units.weight.fromKg(best.score).rounded())) \(units.weight.rawValue)." : ""
             lines.append("All-time best: \(Format.headline(best)).\(most)")
         }
-        lines.append("Logged \(entries.count) times since \(entries[0].session.day). The latest, newest first:")
+        lines.append("Logged \(entries.count) times since \(entries[0].session.day). The latest, sets as reps × weight, newest first:")
         lines += entries.suffix(15).reversed().map { "\($0.session.day): \(sets($0.exercise))" }
         return lines.joined(separator: "\n")
     }
@@ -128,6 +128,7 @@ struct CoachActions {
         var lines = ["\(first) to \(last): \(totals.workouts) workouts, \(Int(totals.seconds / 60)) min, "
             + "\(Int(units.weight.fromKg(totals.kg).rounded())) \(units.weight.rawValue) lifted. Newest first:"]
         let isShort = sessions.count <= 14
+        if isShort { lines.append("Sets are reps × weight.") }
         for session in sessions.reversed().prefix(limit) {
             lines.append("\(session.day) \(CoachSummary.weekday(session.day)): \(session.name), \(Int((session.duration / 60).rounded())) min")
             if isShort { lines += session.exercises.map { "  \(catalog[$0.exerciseID]?.name ?? $0.exerciseID): \(sets($0))" } }

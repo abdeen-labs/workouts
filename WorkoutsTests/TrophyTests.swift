@@ -15,30 +15,18 @@ import Testing
 
     private let bench = Track(goal: .weight, subject: .exercise("bench-press"))
 
-    @Test(arguments: 1...20)
-    func everyGoalGoesFromCopperToOpal(count: Int) {
-        let materials = (1...count).map { TrophyMaterial(step: $0, of: count) }
-        #expect(materials.first == .copper && (count == 1 || materials.last == .opal))
-        #expect(materials == materials.sorted())
-        // Each step is a better material until there is none left.
-        #expect(Set(materials).count == min(count, TrophyMaterial.allCases.count))
-    }
-
-    @Test func fewerStepsLeaveOutBronzeFirst() {
-        #expect((1...9).map { TrophyMaterial(step: $0, of: 9) } == TrophyMaterial.allCases.filter { $0 != .bronze })
-        #expect((1...7).map { TrophyMaterial(step: $0, of: 7) } == [.copper, .iron, .silver, .gold, .diamond, .emerald, .opal])
-    }
+    @Test func eachStepIsABetterMaterial() { #expect((1...10).map(TrophyMaterial.init(step:)) == TrophyMaterial.allCases) }
 
     @Test func aHeavierSetIsABetterMaterial() {
-        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(95, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(135, 5)])]),
-                               session("2026-12-05", [logged("bench-press", [weighted(275, 5)])])])
+        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(135, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(155, 5)])]),
+                               session("2026-12-05", [logged("bench-press", [weighted(225, 5)])])])
         #expect(rewards.trophies.filter { $0.track == bench }.map(\.material) == [.copper, .iron, .gold])
         #expect(rewards.standing(bench, units: lb)?.material == .diamond)
     }
 
     @Test func theCollectionHasTheBestOfEachGoal() {
-        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(95, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(185, 5)])]),
-                               session("2026-12-05", [logged("front-squat", [weighted(95, 5)])])])
+        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(135, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(185, 5)])]),
+                               session("2026-12-04", [logged("ohp", [weighted(95, 5)])]), session("2026-12-05", [logged("front-squat", [weighted(225, 5)])])])
         let collection = rewards.collection
         #expect(collection.count == Set(rewards.trophies.map(\.track)).count)
         #expect(collection.first?.track == bench && collection.first?.material == .bronze)
@@ -50,15 +38,14 @@ import Testing
     @Test func theLadderCountsStepsThatWereSkipped() {
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(185, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(225, 5)])])])
         let ladder = rewards.ladder(bench, units: lb)
-        #expect(ladder.map(\.amount.value) == Steps.bar.imperial && ladder.map(\.step) == Array(1...17))
-        #expect(ladder.filter(\.isEarned).map(\.material) == [.copper, .iron, .bronze, .silver])
-        #expect(ladder.prefix(5).map(\.day) == [day("2026-12-01"), day("2026-12-01"), day("2026-12-01"), day("2026-12-03"), nil])
-        #expect(ladder.dropFirst(9).allSatisfy { $0.material == .opal && !$0.isEarned })
+        #expect(ladder.map(\.amount.value) == Steps.bench.imperial && ladder.map(\.step) == Array(1...10))
+        #expect(ladder.filter(\.isEarned).map(\.material) == [.copper, .iron, .bronze, .silver, .gold])
+        #expect(ladder.prefix(6).map(\.day) == [day("2026-12-01"), day("2026-12-01"), day("2026-12-01"), day("2026-12-03"), day("2026-12-03"), nil])
     }
 
     @Test func whatWasEarnedKeepsItsUnit() {
-        let ladder = rewards([session("2026-12-01", [logged("bench-press", [weighted(135, 5)])])]).ladder(bench, units: kg)
-        #expect(ladder.prefix(3).map { Format.amount($0.amount, .weight) } == ["95 lb", "135 lb", "80 kg"])
+        let ladder = rewards([session("2026-12-01", [logged("bench-press", [weighted(155, 5)])])]).ladder(bench, units: kg)
+        #expect(ladder.prefix(3).map { Format.amount($0.amount, .weight) } == ["135 lb", "155 lb", "80 kg"])
     }
 
     @Test func aGoalThatWasNeverTriedHasNoLadder() { #expect(rewards([]).ladder(bench, units: lb).isEmpty) }

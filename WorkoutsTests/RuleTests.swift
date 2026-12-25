@@ -299,7 +299,7 @@ import Testing
     @Test func bestSetRanksByEstimatedMaxAndShowsTheSet() throws {
         let best = try #require(Headline.of(logged("incline-db-press", [weighted(60, 10), weighted(65, 5), weighted(70, 1)])))
         #expect(best.values == weighted(60, 10))
-        #expect(Format.headline(best) == "60 lb × 10")
+        #expect(Format.headline(best) == "10 × 60 lb")
         #expect(abs(WeightUnit.lb.fromKg(best.score) - 80) < 0.001)
     }
 
@@ -314,12 +314,12 @@ import Testing
 
     @Test func addedWeightCountsInABodyweightBest() {
         func best(_ sets: SetValues..., body: Double? = nil) -> String? { Headline.of(logged("pull-up", sets), bodyKg: body).map(Format.headline) }
-        #expect(best(weighted(nil, 10), weighted(45, 5)) == "+45 lb × 5")
+        #expect(best(weighted(nil, 10), weighted(45, 5)) == "5 × +45 lb")
         #expect(best(weighted(nil, 20), weighted(10, 1)) == "20 reps")
-        #expect(best(weighted(-50, 10), weighted(-30, 8)) == "−30 lb × 8")
-        #expect(best(weighted(20, 5, .kg), weighted(45, 5)) == "+45 lb × 5")
+        #expect(best(weighted(-50, 10), weighted(-30, 8)) == "8 × −30 lb")
+        #expect(best(weighted(20, 5, .kg), weighted(45, 5)) == "5 × +45 lb")
         // The lighter the body, the more the plates are.
-        #expect(best(weighted(nil, 14), weighted(45, 5), body: 60) == "+45 lb × 5")
+        #expect(best(weighted(nil, 14), weighted(45, 5), body: 60) == "5 × +45 lb")
         #expect(best(weighted(nil, 14), weighted(45, 5), body: 110) == "14 reps")
     }
 
@@ -328,7 +328,7 @@ import Testing
         let second = session("2026-12-05", [logged("pull-up", [weighted(45, 5)])])
         let third = session("2026-12-09", [logged("pull-up", [weighted(nil, 11)])])
         let history = History([first, second, third])
-        #expect(history.bests(in: second).map { Format.headline($0.headline) } == ["+45 lb × 5"])
+        #expect(history.bests(in: second).map { Format.headline($0.headline) } == ["5 × +45 lb"])
         #expect(history.bests(in: third).isEmpty)
         #expect(history.headlines(for: "pull-up").map(\.headline.measure) == [.load, .load, .load])
         #expect(history.bestDay(for: "pull-up") == day("2026-12-05"))
@@ -356,7 +356,7 @@ import Testing
     @Test func unitsCompareFairly() {
         let history = History([session("2026-12-01", [logged("front-squat", [weighted(100, 5, .kg)])]),
                                session("2026-12-05", [logged("front-squat", [weighted(200, 5, .lb)])])])
-        #expect(history.best(for: "front-squat").map(Format.headline) == "100 kg × 5")
+        #expect(history.best(for: "front-squat").map(Format.headline) == "5 × 100 kg")
     }
 
     @Test func onlyDatesFarBackSayTheirYear() {
@@ -392,7 +392,7 @@ import Testing
     @Test func risingWeightsNameTheirUnitOnce() {
         let history = History([50, 55, 60, 65].enumerated().map { session("2026-12-\(10 + $0.offset)", [logged("incline-db-press", [weighted($0.element, 8)])]) })
         let insight = Insights.rising(history: history, catalog: catalog, units: lb).first
-        #expect(insight?.figures == ["55 × 8", "60 × 8", "65 × 8"])
+        #expect(insight?.figures == ["8 × 55", "8 × 60", "8 × 65"])
         #expect(insight?.unit == "lb")
     }
 

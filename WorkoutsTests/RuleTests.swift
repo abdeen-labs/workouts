@@ -176,6 +176,22 @@ import Testing
         #expect(log(first: "2026-12-10").status(day("2026-12-09")) == .none)
         #expect(log(first: "2026-12-10").status(day("2026-12-10")) == .missed)
     }
+
+    @Test func daysInARowShareAMarkUnlessTheyAreOnlyPlanned() {
+        // Two before first use, two misses, two workouts, two rest days, then today and tomorrow planned.
+        let log = log(done: ["2026-12-15", "2026-12-16"], rest: ["2026-12-17", "2026-12-18"], planned: ["2026-12-19", "2026-12-20"],
+                      first: "2026-12-13")
+        let runs = log.runs((0..<10).map { day("2026-12-11").adding($0) })
+        #expect(runs.map(\.status) == [.none, .none, .missed, .done, .rest, .planned, .planned])
+        #expect(runs.map(\.count) == [1, 1, 2, 2, 2, 1, 1])
+        #expect(runs[3].first == day("2026-12-15"))
+    }
+
+    @Test func theSameKindApartKeepsItsOwnMarks() {
+        let runs = log(done: ["2026-12-14", "2026-12-16", "2026-12-17"], rest: ["2026-12-15"]).runs((14...17).map { day("2026-12-\($0)") })
+        #expect(runs.map(\.status) == [.done, .rest, .done])
+        #expect(runs.map(\.count) == [1, 1, 2])
+    }
 }
 
 @Suite struct RestTimerTests {

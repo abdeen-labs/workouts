@@ -25,6 +25,7 @@ enum Palette {
     static let control = Color(hex: 0x232326)
     static let key = Color(hex: 0x2A2A2D)
     static let upcoming = Color(hex: 0x2E2E31)
+    static let missed = Color(hex: 0x3A3A3D)
     static let grabber = Color(hex: 0x3A3A3D)
     static let mediaBox = Color(hex: 0xE9E8E4)
     static let footnote = Color(hex: 0x8E8D88)

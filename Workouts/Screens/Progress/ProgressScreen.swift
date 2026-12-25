@@ -137,46 +137,53 @@ struct ProgressScreen: View {
     }
 }
 
-/// This month, one mark a day.
+/// This month, a week in each row.
 private struct MonthGrid: View {
     let today: DayKey
     let log: DayLog
 
     var body: some View {
         let days = today.month()
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 10) {
-            ForEach(today.week(), id: \.self) { day in
-                Text(day.date().formatted(.dateTime.weekday(.narrow))).type(11, .medium).foregroundStyle(Palette.placeholder)
-                    .accessibilityHidden(true)
+        VStack(spacing: 10) {
+            HStack(spacing: 0) {
+                ForEach(today.week(), id: \.self) { day in
+                    Text(day.date().formatted(.dateTime.weekday(.narrow))).type(11, .medium).foregroundStyle(Palette.placeholder)
+                        .frame(maxWidth: .infinity)
+                }
             }
-            ForEach(days.indices, id: \.self) { i in
-                if let day = days[i] { mark(day) } else { Color.clear.frame(height: 12).accessibilityHidden(true) }
-            }
+            .accessibilityHidden(true)
+            ForEach(Array(stride(from: 0, to: days.count, by: 7)), id: \.self) { row(Array(days[$0..<min($0 + 7, days.count)])) }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private func mark(_ day: DayKey) -> some View {
-        let status = log.status(day)
-        return Group {
-            switch status {
-            case .done: Circle().fill(Palette.accent).frame(width: 10, height: 10)
-            case .rest: Capsule().fill(Palette.secondary).frame(width: 12, height: 2)
-            case .missed: ring(Palette.placeholder, 1.5)
-            case .planned, .inProgress: ring(Palette.primary, day == today ? 2 : 1.5)
-            // Today with nothing planned still shows where in the month it is.
-            case .none where day == today: ring(Palette.primary, 2)
-            case .none: Circle().fill(Palette.upcoming).frame(width: 4, height: 4)
+    /// VoiceOver reads the days one by one, also those that share a mark.
+    private func row(_ days: [DayKey?]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(days.indices, id: \.self) { i in
+                if let day = days[i] { spoken(day) } else { Color.clear.accessibilityHidden(true) }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: 12)
-        .accessibilityElement()
-        .accessibilityLabel(Text(day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))))
-        .accessibilityValue(Text(day == today ? String(localized: "Today, \(status.spoken)") : status.spoken))
+        .frame(height: 12)
+        .overlay { WeekMarks(days: days, log: log) { mark($0, stretch: $1) } }
     }
 
-    private func ring(_ color: Color, _ width: CGFloat) -> some View {
-        Circle().strokeBorder(color, lineWidth: width).frame(width: 10, height: 10)
+    private func spoken(_ day: DayKey) -> some View {
+        let status = log.status(day)
+        return Color.clear
+            .accessibilityElement()
+            .accessibilityLabel(Text(day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))))
+            .accessibilityValue(Text(day == today ? String(localized: "Today, \(status.spoken)") : status.spoken))
+    }
+
+    @ViewBuilder private func mark(_ run: DayRun, stretch: CGFloat) -> some View {
+        let isToday = run.first == today
+        if run.status == .none, !isToday {
+            Circle().fill(Palette.upcoming).frame(width: 4, height: 4)
+        } else {
+            // Today with nothing planned still shows where in the month it is.
+            DayMark(status: run.status == .none ? .planned : run.status, size: 10, stretch: stretch, line: isToday ? 2 : 1.5)
+        }
     }
 }
 

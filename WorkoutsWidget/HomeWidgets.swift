@@ -163,7 +163,7 @@ private struct WeekWidgetView: View {
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 6) {
                     Label { Text("\(streak) days") } icon: { Image(systemName: "flame") }.font(.headline).widgetAccentable()
-                    week(mark: 1.1, done: Palette.primary)
+                    week(mark: 7, isOnLockScreen: true)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             default:
@@ -176,7 +176,7 @@ private struct WeekWidgetView: View {
                     }
                     Text("day streak").font(.system(size: 13)).foregroundStyle(Palette.secondary)
                     Spacer(minLength: 0)
-                    week(mark: 1.25, done: Palette.accent)
+                    week(mark: 8)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
@@ -190,16 +190,17 @@ private struct WeekWidgetView: View {
         .accessibilityValue(Text("\(streak) days"))
     }
 
-    private func week(mark: CGFloat, done: Color) -> some View {
-        HStack(spacing: 0) {
-            ForEach(entry.day.week(), id: \.self) { day in
-                VStack(spacing: 6) {
+    private func week(mark: CGFloat, isOnLockScreen: Bool = false) -> some View {
+        let days = entry.day.week()
+        return VStack(spacing: 6) {
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
                     Text(day.date().formatted(.dateTime.weekday(.narrow))).font(.system(size: 11, weight: day == entry.day ? .bold : .medium))
                         .foregroundStyle(day == entry.day ? Palette.primary : Palette.secondary)
-                    DayMark(status: entry.log.status(day), scale: mark, done: done)
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
+            WeekMarks(days: days, log: entry.log) { DayMark(status: $0.status, size: mark, stretch: $1, isOnLockScreen: isOnLockScreen) }.frame(height: mark)
         }
     }
 }

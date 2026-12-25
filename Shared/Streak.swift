@@ -13,6 +13,15 @@ enum DayStatus: Sendable, Equatable {
     case inProgress
 }
 
+/// Days in a row that share one mark.
+struct DayRun: Equatable, Sendable, Identifiable {
+    let status: DayStatus
+    let first: DayKey
+    var count = 1
+
+    var id: DayKey { first }
+}
+
 /// What is known about each day, and the rules that follow from it.
 struct DayLog: Codable, Equatable, Sendable {
     var restDays: Set<DayKey> = []
@@ -33,6 +42,18 @@ struct DayLog: Codable, Equatable, Sendable {
             return day < firstDay ? .none : .missed
         }
         return plannedDays.contains(day) || activeDay == day ? .planned : .none
+    }
+
+    /// The marks for days that follow each other. Done, rest and missed days join the same kind before them. What is only planned stays apart.
+    func runs(_ days: [DayKey]) -> [DayRun] {
+        days.reduce(into: []) { runs, day in
+            let status = status(day), joins = status == .done || status == .rest || status == .missed
+            if joins, let last = runs.last, last.status == status {
+                runs[runs.count - 1].count += 1
+            } else {
+                runs.append(DayRun(status: status, first: day))
+            }
+        }
     }
 
     /// A planned rest day, or a workout ended with at least one set.

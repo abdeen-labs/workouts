@@ -17,7 +17,7 @@ S = 1920                              # drawn three times as large as it is save
 KEYS = ["line", "deep", "shade", "base", "light", "shine"]
 MATERIALS = {
     # contour, deep shadow, shadow, base, light, highlight
-    "brick": ("3a120c", "7a2a1c", "9c3d29", "bd5539", "d06f4e", "e08f6c"),
+    "copper": ("240a05", "501a0e", "7a2c18", "a8442a", "cc6f50", "f6bfa4"),
     "iron": ("090b0e", "23282f", "39404a", "545d69", "7a8592", "b3bdc9"),
     "bronze": ("2c1206", "6b3414", "94501f", "bf7434", "dd9c58", "ffd9a6"),
     "silver": ("22262d", "6a727d", "959da8", "c3c9d1", "e4e8ec", "ffffff"),
@@ -163,22 +163,7 @@ def facets(seed, light, mask, gap, jitter):
     return np.where(m, tone[f], light), edge & m
 
 
-def bricks(u, v, w, h, seed=3):
-    """Courses of bricks. Gives the joints, and a number for each brick."""
-    wob = nd.gaussian_filter(np.random.default_rng(seed).normal(size=(S, S)), 9)
-    wob = wob / wob.std() * 2.2
-    v = v + wob
-    u = u + np.roll(wob, 300, 1)
-    row = np.floor(v / h)
-    x = u / w + .5 * (row % 2)
-    col = np.floor(x)
-    fx, fy = (x - col) * w, (v / h - row) * h
-    joint = np.minimum(np.minimum(fx, w - fx), np.minimum(fy, h - fy))
-    number = np.modf(np.abs(np.sin(row * 127.1 + col * 311.7) * 43758.5453))[0]
-    return joint, number, np.minimum(fx, fy), np.minimum(w - fx, h - fy)
-
-
-STEPS = {"brick": (.34, .55, .82, .95), "iron": (.28, .50, .78, .925)}
+STEPS = {"copper": (.34, .56, .80, .925), "iron": (.28, .50, .78, .925)}
 
 
 def fill(name, light, colors, width=.010):
@@ -238,21 +223,6 @@ def paint(name, material, t=None):
     else:
         img = fill(material, value, c)
 
-    if material == "brick":
-        n = t.broad
-        u = np.where(figure, xx + n[..., 0] * 46, xx)
-        v = np.where(figure, yy - n[..., 1] * 30, yy)
-        ju, num, tl, br = bricks(u, v, 118, 52)
-        jf, num2, tl2, br2 = bricks(xx + 34, yy - (1 - .180) * S, 176, 73, 5)
-        joint, num = np.where(figure, ju, jf), np.where(figure, num, num2)
-        tl, br = np.where(figure, tl, tl2), np.where(figure, br, br2)
-        img = img * (.80 + .36 * num)[..., None]
-        img = over(img, c["shine"], (tl < 9) * .30 * all_)
-        img = over(img, c["line"], (br < 9) * .34 * all_)
-        speck = nd.gaussian_filter(np.random.default_rng(2).normal(size=(S, S)), 2.4)
-        img = over(img, c["line"], soft(speck / speck.std(), 1.9, 2.3) * .5)
-        mortar = np.where(value[..., None] > .43, rgb("d9c3ac"), rgb("9c8270"))
-        img = over(img, mortar, soft(5.2 - joint, -.8, .8))
     if material == "iron":
         r = np.random.default_rng(4)
         dent = nd.gaussian_filter(r.normal(size=(S, S)), 20)
@@ -268,7 +238,7 @@ def paint(name, material, t=None):
 
     # Two slanted reflections on the polished ones
     slant = xx / S + (yy / S) * .62
-    gloss = {"brick": 0, "iron": .16, "bronze": .42}.get(material, .82)
+    gloss = {"copper": .22, "iron": .16, "bronze": .42}.get(material, .82)
     base = 1.0
     for a, b in ((.0, .050), (.105, .185)):
         band = soft(slant - (base + a), 0, .0016) * soft((base + b) - slant, 0, .0016)

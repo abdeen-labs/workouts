@@ -98,7 +98,7 @@ These win over convenience. If one seems wrong, ask.
   again whenever those change. A reminder that is no longer true must not appear.
 - Trophies, XP and the level are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
   belongs to the unit a set was entered in, because picking other units must not take one away.
-- A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from brick to opal. `Rewards.collection` has the
+- A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from copper to opal. `Rewards.collection` has the
   one each goal has got to, `Rewards.ladder` all of them.
 - The volume that trophies are given for leaves out the body's own weight, unlike the weight lifted elsewhere in the app. It is only known from Apple
   Health, and turning that off must not take a trophy away.

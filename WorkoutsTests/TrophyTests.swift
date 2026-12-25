@@ -16,9 +16,9 @@ import Testing
     private let bench = Track(goal: .weight, subject: .exercise("bench-press"))
 
     @Test(arguments: 1...20)
-    func everyGoalGoesFromBrickToOpal(count: Int) {
+    func everyGoalGoesFromCopperToOpal(count: Int) {
         let materials = (1...count).map { TrophyMaterial(step: $0, of: count) }
-        #expect(materials.first == .brick && (count == 1 || materials.last == .opal))
+        #expect(materials.first == .copper && (count == 1 || materials.last == .opal))
         #expect(materials == materials.sorted())
         // Each step is a better material until there is none left.
         #expect(Set(materials).count == min(count, TrophyMaterial.allCases.count))
@@ -26,13 +26,13 @@ import Testing
 
     @Test func fewerStepsLeaveOutBronzeFirst() {
         #expect((1...9).map { TrophyMaterial(step: $0, of: 9) } == TrophyMaterial.allCases.filter { $0 != .bronze })
-        #expect((1...7).map { TrophyMaterial(step: $0, of: 7) } == [.brick, .iron, .silver, .gold, .diamond, .emerald, .opal])
+        #expect((1...7).map { TrophyMaterial(step: $0, of: 7) } == [.copper, .iron, .silver, .gold, .diamond, .emerald, .opal])
     }
 
     @Test func aHeavierSetIsABetterMaterial() {
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(95, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(135, 5)])]),
                                session("2026-12-05", [logged("bench-press", [weighted(275, 5)])])])
-        #expect(rewards.trophies.filter { $0.track == bench }.map(\.material) == [.brick, .iron, .gold])
+        #expect(rewards.trophies.filter { $0.track == bench }.map(\.material) == [.copper, .iron, .gold])
         #expect(rewards.standing(bench, units: lb)?.material == .diamond)
     }
 
@@ -51,7 +51,7 @@ import Testing
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(185, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(225, 5)])])])
         let ladder = rewards.ladder(bench, units: lb)
         #expect(ladder.map(\.amount.value) == Steps.bar.imperial && ladder.map(\.step) == Array(1...17))
-        #expect(ladder.filter(\.isEarned).map(\.material) == [.brick, .iron, .bronze, .silver])
+        #expect(ladder.filter(\.isEarned).map(\.material) == [.copper, .iron, .bronze, .silver])
         #expect(ladder.prefix(5).map(\.day) == [day("2026-12-01"), day("2026-12-01"), day("2026-12-01"), day("2026-12-03"), nil])
         #expect(ladder.dropFirst(9).allSatisfy { $0.material == .opal && !$0.isEarned })
     }

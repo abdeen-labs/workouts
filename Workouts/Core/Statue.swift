@@ -6,11 +6,11 @@ import Foundation
 
 /// What a trophy is made of, from the first one to the best.
 enum TrophyMaterial: Int, CaseIterable, Sendable, Comparable {
-    case brick, iron, bronze, silver, gold, diamond, emerald, ruby, amethyst, opal
+    case copper, iron, bronze, silver, gold, diamond, emerald, ruby, amethyst, opal
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
-    /// The material of a step, counted from 1. Every goal starts with brick and ends with opal, however many steps it has: with fewer than
+    /// The material of a step, counted from 1. Every goal starts with copper and ends with opal, however many steps it has: with fewer than
     /// there are materials some are left out, and with more, the steps past the last material stay in it.
     init(step: Int, of count: Int) {
         let missing = max(0, Self.allCases.count - count)

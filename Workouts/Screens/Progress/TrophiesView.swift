@@ -195,7 +195,7 @@ struct LevelRow<Trailing: View>: View {
 extension TrophyMaterial {
     var name: String {
         switch self {
-        case .brick: String(localized: "Brick")
+        case .copper: String(localized: "Copper")
         case .iron: String(localized: "Iron")
         case .bronze: String(localized: "Bronze")
         case .silver: String(localized: "Silver")

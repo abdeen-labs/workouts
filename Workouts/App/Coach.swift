@@ -51,9 +51,10 @@ final class Coach {
     @ObservationIgnored private let settings: Settings
     @ObservationIgnored private let bodyMass: () async -> BodyMass?
     @ObservationIgnored private let meals: () async -> Nutrition
-    /// What takes more than the log: opening a workout, and a corrected set that Apple Health has too. From `AppModel`.
+    /// What takes more than the log: opening a workout, and changing one that Apple Health has too. From `AppModel`.
     @ObservationIgnored var start: (PlanItem) -> Bool = { _ in false }
     @ObservationIgnored var correct: (CoachChange.Correction) -> Void = { _ in }
+    @ObservationIgnored var erase: (CoachChange.Done) -> Void = { _ in }
 
     init(service: any CoachService, keys: KeyStore, setup: UserDefaults? = nil, defaults: UserDefaults, library: Library, settings: Settings,
          bodyMass: @escaping () async -> BodyMass? = { nil }, meals: @escaping () async -> Nutrition = { Nutrition() }) {
@@ -67,8 +68,7 @@ final class Coach {
         self.bodyMass = bodyMass
         self.meals = meals
         let chosen = setup.string(forKey: "coachProvider").flatMap(CoachProvider.init)
-        // Before there could be several keys, the chosen provider was the one with a key.
-        let known = setup.stringArray(forKey: "coachKeys")?.compactMap(CoachProvider.init) ?? [chosen].compactMap { $0 }
+        let known = (setup.stringArray(forKey: "coachKeys") ?? []).compactMap(CoachProvider.init)
         // A backup restored to another iPhone brings the settings without the keys.
         providers = known.filter { !keys.lacks($0) }
         if let chosen, providers.contains(chosen), let model: CoachModel = Self.load("coachModel", setup) {
@@ -240,13 +240,13 @@ final class Coach {
     }
 
     /// - Parameter kept: What was done for the same question before its answer broke off.
-    func ask(_ text: String, in chat: Chat, kept: [CoachChange]? = nil) {
+    func ask(_ text: String, in chat: Chat, kept: [CoachChange] = []) {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, isReady, arriving[chat.id] == nil, let choice else { return }
         var earlier = Array(chat.exchanges.filter { !$0.isUnanswered }.suffix(Self.memory))
         // A question can be about the review, so it goes along as an answer like any other.
         if let opening = chat.opening { earlier.insert(Exchange(question: Self.reviewQuestion, answer: opening.text, model: ""), at: 0) }
-        let changes = chat.exchanges.flatMap { $0.changes ?? [] } + (kept ?? [])
+        let changes = chat.exchanges.flatMap(\.changes) + kept
         var exchange = Exchange(question: question, model: choice.model.name, changes: kept)
         let access = access()
         if access == nil { exchange.problem = KeychainError().localizedDescription }
@@ -303,8 +303,8 @@ final class Coach {
         // The chat may be gone or the Coach turned off by the time the model has made up its mind.
         guard arriving[id]?.exchange == exchange, let chat = chats.first(where: { $0.id == id }) else { return "Stopped. Nothing was done." }
         let actions = CoachActions(library: library, units: settings.units, history: history, start: start)
-        let result = actions.perform(request, earlier: chat.exchanges.flatMap { $0.changes ?? [] })
-        if let change = result.change { update(exchange, in: id) { $0.changes = ($0.changes ?? []) + [change] } }
+        let result = actions.perform(request, earlier: chat.exchanges.flatMap(\.changes))
+        if let change = result.change { update(exchange, in: id) { $0.changes.append(change) } }
         return result.reply
     }
 
@@ -320,6 +320,7 @@ final class Coach {
         switch change.kind {
         case .deleted(let id, _): library.workout(id).map(library.delete)
         case .corrected(let set): correct(set)
+        case .erased(let done): erase(done)
         case .created, .changed, .exercise, .planned, .rest: return
         }
         mark(change, .done, in: chat)
@@ -330,8 +331,8 @@ final class Coach {
     }
 
     private func mark(_ change: CoachChange, _ state: CoachChange.State, in chat: UUID) {
-        guard let exchange = chats.first(where: { $0.id == chat })?.exchanges.first(where: { $0.changes?.contains { $0.id == change.id } == true }) else { return }
-        update(exchange.id, in: chat) { $0.changes = $0.changes?.map { $0.id == change.id ? change.with(state) : $0 } }
+        guard let exchange = chats.first(where: { $0.id == chat })?.exchanges.first(where: { $0.changes.contains { $0.id == change.id } }) else { return }
+        update(exchange.id, in: chat) { $0.changes = $0.changes.map { $0.id == change.id ? change.with(state) : $0 } }
     }
 
     /// An empty name changes nothing.

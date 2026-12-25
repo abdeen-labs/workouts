@@ -41,6 +41,7 @@ struct CoachActions {
         case .plan(let days): plan(days)
         case .startWorkout(let name): Result(begin(name))
         case .setRest(let exercise, let seconds): rest(exercise, seconds)
+        case .deleteLogged(let day, let name): deleteLogged(day, name)
         case .correctSet(let day, let exercise, let set, let isWarmUp, let numbers): correct(day, exercise, set: set, isWarmUp: isWarmUp, numbers)
         }
         if let kind = result.change?.kind, kind.needsConfirmation, earlier.contains(where: { $0.state == .asking && $0.kind == kind }) {
@@ -304,6 +305,18 @@ struct CoachActions {
         return Result("The rest after a set of \(exercise.name) is \(seconds) seconds now.", .rest(exerciseID: exercise.id, before: before, after: seconds))
     }
 
+    private func deleteLogged(_ dayText: String, _ name: String) -> Result {
+        guard let day = day(dayText) else { return Result(notADay(dayText)) }
+        let all = history.sessions(on: day), key = SearchText.key(name)
+        guard !all.isEmpty else { return Result("They logged no workout on \(day).") }
+        let meant = key.isEmpty ? all : all.filter { SearchText.key($0.name) == key }
+        func times(_ sessions: [LoggedSession]) -> String { sessions.map { "\($0.name), \(Format.minutes($0.duration))" }.joined(separator: "; ") }
+        guard let session = meant.first else { return Result("They logged no \(name) on \(day). There is: \(times(all)).") }
+        guard meant.count == 1 else { return Result("They logged several on \(day): \(times(meant)). They can delete the right one in the app: Today, that day, View workout.") }
+        let done = CoachChange.Done(session: session.id, name: session.name, day: day, duration: session.duration)
+        return Result("Not deleted yet. A question with a Delete button is right above your answer, and only their tap on it deletes \(session.name) of \(day).", .erased(done))
+    }
+
     private func correct(_ dayText: String, _ name: String, set: Int, isWarmUp: Bool, _ numbers: [SetField: Double]) -> Result {
         guard let day = day(dayText) else { return Result(notADay(dayText)) }
         guard let exercise = catalog.named(name) else { return Result(unknown([name])) }
@@ -357,7 +370,7 @@ struct CoachActions {
         case .exercise(let exercise):
             return library.ownExercises.contains(exercise) && !library.isLogged(exercise.id) && !library.workouts.contains { $0.exerciseIDs.contains(exercise.id) }
         case .rest(let id, _, let after): return library.restLength(for: id) == after
-        case .deleted, .corrected: return false
+        case .deleted, .corrected, .erased: return false
         }
     }
 
@@ -369,7 +382,7 @@ struct CoachActions {
         case .planned(let days): for day in days { library.setPlans(day.before.map { library.workout($0.workoutID) }, on: day.day) }
         case .exercise(let exercise): library.deleteExercise(exercise.id)
         case .rest(let id, let before, _): library.setRestLength(before, for: id)
-        case .deleted, .corrected: return false
+        case .deleted, .corrected, .erased: return false
         }
         return true
     }

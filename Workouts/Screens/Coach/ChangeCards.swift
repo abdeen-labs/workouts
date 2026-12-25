@@ -98,6 +98,23 @@ private struct ChangeCard: View {
         case .rest(let id, let before, let after):
             plain { NewNumber(title: name(id), detail: String(localized: "Rest"), before: Format.clock(before), after: Format.clock(after)) }
             footer(String(localized: "Changed"))
+        case .erased(let done):
+            if change.state == .done || app.library.history[done.session] == nil {
+                over(String(localized: "Deleted"))
+            } else {
+                plain {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(done.name).type(16, .medium)
+                        Text(verbatim: "\(Format.shortDay(done.day, today: app.today)) · \(Format.minutes(done.duration))")
+                            .type(13, digits: true).foregroundStyle(Palette.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                DeleteLoggedQuestion().padding(.top, 4)
+                buttons("Delete", .destructive)
+            }
+        case .corrected(let wrong) where change.state == .asking && app.library.history[wrong.session] == nil:
+            over(String(localized: "Deleted"))
         case .corrected(let wrong):
             let units = app.settings.units
             plain {
@@ -150,12 +167,8 @@ private struct ChangeCard: View {
     }
 
     private func buttons(_ action: LocalizedStringKey, _ look: WideButton.Look) -> some View {
-        let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return side {
-            Button("Keep") { withAnimation(.snappy) { app.coach.decline(change, in: chat) } }.buttonStyle(.wide(.outline))
-            Button(action) { withAnimation(.snappy) { app.coach.confirm(change, in: chat) } }.buttonStyle(.wide(look))
-        }
-        .padding(.bottom, 6)
+        KeepButtons(action: action, look: look) { app.coach.decline(change, in: chat) } perform: { app.coach.confirm(change, in: chat) }
+            .padding(.bottom, 6)
     }
 
     /// What is settled and has nothing left to show.
@@ -170,11 +183,43 @@ private struct ChangeCard: View {
         case .planned(let days): days.count == 1 ? Format.shortDay(days[0].day, today: app.today) : String(localized: "\(days.count) days planned")
         case .rest(let id, _, _): name(id)
         case .corrected(let wrong): name(wrong.exerciseID)
+        case .erased(let done): done.name
         }
     }
 
     private func name(_ id: String) -> String { app.catalog[id]?.name ?? id }
     private func status(_ id: UUID) -> String? { app.library.workout(id).flatMap(app.library.status) }
+}
+
+/// Before a workout is deleted from the log.
+struct DeleteLoggedQuestion: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Delete this workout?").type(17, .semibold)
+            Text(app.settings.healthIsOn ? "This can't be undone. It will be deleted from Apple Health too." : "This can't be undone.")
+                .type(14).foregroundStyle(Palette.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The two answers to a question about something that cannot be brought back.
+struct KeepButtons: View {
+    let action: LocalizedStringKey
+    let look: WideButton.Look
+    let keep: () -> Void
+    let perform: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        side {
+            Button("Keep") { withAnimation(.snappy, keep) }.buttonStyle(.wide(.outline))
+            Button(action) { withAnimation(.snappy, perform) }.buttonStyle(.wide(look))
+        }
+    }
 }
 
 /// The days a plan covers, with what each has now.

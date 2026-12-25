@@ -262,6 +262,7 @@ private struct RemindersPage: View {
 private struct HealthPage: View {
     @Environment(AppModel.self) private var app
     @State private var problem: String?
+    @State private var heartProblem: String?
     @State private var weightProblem: String?
     @State private var nutritionProblem: String?
     @State private var isAsking = false
@@ -270,9 +271,15 @@ private struct HealthPage: View {
         let settings = app.settings
         SettingsFrame(title: String(localized: "Apple Health")) {
             toggle("Save workouts", settings.healthIsOn, $problem) { await app.setHealth($0) }
-            Explanation("Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved.")
+            Explanation("Finished workouts are saved with duration, distance, and calories. Without a heart rate monitor, calories are estimated from your body weight in Apple Health; if none is available, they aren't saved.")
                 .padding(.top, 16)
             if let problem { Text(problem).type(15).lineSpacing(4).padding(.top, 16) }
+
+            toggle("Track heart rate", settings.readsHeartRate, $heartProblem) { await app.setReadsHeartRate($0) }
+                .padding(.top, 28)
+            Explanation("During a workout, AirPods Pro 3 or another heart rate monitor connected to your iPhone measures your heart rate. It's saved with the workout.")
+                .padding(.top, 16)
+            if let heartProblem { Text(heartProblem).type(15).lineSpacing(4).padding(.top, 16) }
 
             toggle("Read body weight", settings.readsBodyWeight, $weightProblem) { await app.setReadsBodyWeight($0) }
                 .padding(.top, 28)

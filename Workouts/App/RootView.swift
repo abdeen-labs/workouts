@@ -6,6 +6,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         ZStack {
@@ -26,6 +27,7 @@ struct RootView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in app.refreshDay() }
         .task(id: app.today) { await app.syncHealth() }
+        .task { await BodyMapPictures.shared.follow(app, scale: scale) }
         .onOpenURL { url in
             switch WidgetLink(url) {
             case .today: app.showToday()

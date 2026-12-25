@@ -551,9 +551,10 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(coach.providers == [.anthropic])
     }
 
-    @Test func theKeyFromBeforeThereCouldBeSeveralIsKept() throws {
+    @Test func aKeyThatTheSettingsDoNotListGoes() throws {
         #expect(keys.save("mine", for: .anthropic))
         #expect(keys.save("forgotten", for: .google))
+        defaults.set(["anthropic"], forKey: "coachKeys")
         defaults.set("anthropic", forKey: "coachProvider")
         defaults.set(try JSONEncoder().encode(CoachModel(id: "m", name: "M")), forKey: "coachModel")
         let coach = coach()
@@ -750,7 +751,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
         let chat = try #require(coach.startChat("Make me a push day"))
         await settle(coach)
         #expect(chat.exchanges[0].answer == "Re: Make me a push day")
-        let changes = try #require(chat.exchanges[0].changes)
+        let changes = chat.exchanges[0].changes
         #expect(changes.map(\.state) == [.done, .done])
         #expect(world.library.workouts.map(\.name) == ["Push"])
         #expect(world.library.openPlans(on: day("2026-12-20")).map(\.name) == ["Push"])
@@ -758,8 +759,8 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(world.library.openPlans(on: day("2026-12-20")).isEmpty)
         coach.undo(changes[0], in: chat.id)
         #expect(world.library.workouts.isEmpty)
-        #expect(chat.exchanges[0].changes?.map(\.state) == [.undone, .undone])
-        #expect(!coach.canUndo(try #require(chat.exchanges[0].changes?[0])))
+        #expect(chat.exchanges[0].changes.map(\.state) == [.undone, .undone])
+        #expect(!coach.canUndo(chat.exchanges[0].changes[0]))
         // The model knows about it from then on, also after a relaunch.
         _ = world.relaunch()
         let again = self.coach()
@@ -783,15 +784,15 @@ private final class FakeService: CoachService, @unchecked Sendable {
         coach.ask("Yes, do it", in: chat)
         await settle(coach)
         #expect(world.library.workouts.count == 1)
-        let question = try #require(chat.exchanges.flatMap { $0.changes ?? [] }.first)
-        #expect(chat.exchanges.flatMap { $0.changes ?? [] }.count == 1)
+        let question = try #require(chat.exchanges.flatMap(\.changes).first)
+        #expect(chat.exchanges.flatMap(\.changes).count == 1)
         #expect(!coach.canUndo(question))
         coach.undo(question, in: chat.id)
-        #expect(chat.exchanges[0].changes?[0].state == .asking)
+        #expect(chat.exchanges[0].changes[0].state == .asking)
         coach.confirm(question, in: chat.id)
         #expect(world.library.workouts.isEmpty)
         #expect(world.library.openPlans(on: day("2026-12-20")).isEmpty)
-        #expect(chat.exchanges[0].changes?[0].state == .done)
+        #expect(chat.exchanges[0].changes[0].state == .done)
     }
 
     @Test func aNoIsKept() async throws {
@@ -800,8 +801,8 @@ private final class FakeService: CoachService, @unchecked Sendable {
         service.requests = [.deleteWorkout("Push")]
         let chat = try #require(coach.startChat("Delete push"))
         await settle(coach)
-        coach.decline(try #require(chat.exchanges[0].changes?[0]), in: chat.id)
-        let declined = try #require(chat.exchanges[0].changes?[0])
+        coach.decline(chat.exchanges[0].changes[0], in: chat.id)
+        let declined = chat.exchanges[0].changes[0]
         #expect(declined.state == .declined)
         // The buttons are gone, and so is what they do.
         coach.confirm(declined, in: chat.id)
@@ -816,7 +817,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
         let chat = try #require(coach.startChat("Make me a push day"))
         await settle(coach)
         #expect(chat.exchanges[0].isUnanswered)
-        #expect(chat.exchanges[0].changes?.count == 1)
+        #expect(chat.exchanges[0].changes.count == 1)
         service.failure = nil
         service.requests = [.createWorkout(name: "Push", exercises: ["Barbell Bench Press"])]
         coach.askAgain(in: chat)
@@ -825,7 +826,7 @@ private final class FakeService: CoachService, @unchecked Sendable {
         #expect(service.told.last?.contains("already is a workout called Push") == true)
         #expect(world.library.workouts.count == 1)
         #expect(chat.exchanges.count == 1)
-        #expect(chat.exchanges[0].changes?.count == 1)
+        #expect(chat.exchanges[0].changes.count == 1)
     }
 
     @Test func anAnswerThatWasStoppedDoesNothingMore() async throws {

@@ -97,7 +97,7 @@ struct ProgressScreen: View {
     private func muscles(_ history: History) -> some View {
         let sets = MuscleSets.weeks(1, history: history, catalog: app.catalog, today: app.today)[0]
         return VStack(spacing: 10) {
-            BodyMap(light: MuscleSets.light(sets), height: 210).accessibilityHidden(true)
+            BodyMap(light: MuscleSets.light(sets), height: BodyMap.week).accessibilityHidden(true)
             HStack(spacing: 12) {
                 Text("Sets per muscle").type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
                 RowValue()

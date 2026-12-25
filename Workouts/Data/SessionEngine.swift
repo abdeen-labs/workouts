@@ -15,6 +15,10 @@ final class SessionEngine {
     let session: Session
     private(set) var exercises: [SessionExercise]
     private(set) var rest: RestTimer
+    /// Whether a monitor is asked for the heart rate during this workout.
+    var measuresHeart = false
+    /// The newest heart rate.
+    private(set) var pulse: HeartReading?
     /// Called after each change, for the notification and the Live Activity.
     @ObservationIgnored var onChange: (() -> Void)?
 
@@ -262,6 +266,15 @@ final class SessionEngine {
         library.setRestLength(length, for: restExercise.exerciseID)
         rest.length = length
         saved()
+    }
+
+    // MARK: Heart rate
+
+    /// Saved, but not announced: nothing outside the app shows it.
+    func add(_ reading: HeartReading) {
+        session.heart.add(reading.bpm, at: reading.date.timeIntervalSince(session.startedAt))
+        library.save()
+        if reading.date > pulse?.date ?? .distantPast { pulse = reading }
     }
 
     // MARK: Exercises

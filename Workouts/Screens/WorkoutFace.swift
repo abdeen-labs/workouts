@@ -33,11 +33,19 @@ struct WorkoutFace: View {
         }
     }
 
+    private static func height(_ isCompact: Bool) -> CGFloat { isCompact ? 124 : 188 }
+    private static func isLegs(_ exercises: [Exercise]) -> Bool { BodyMap.crop(MuscleLight.intensities(for: exercises), closeUp: true) == .lower }
+
+    static func map(_ exercises: [Exercise], isCompact: Bool = false) -> BodyMap {
+        let height = height(isCompact)
+        return BodyMap(exercises: exercises, height: isLegs(exercises) ? height * 1.2 : height - 14, style: .closeUp)
+    }
+
     var body: some View {
         // The largest text needs the whole width.
         let hasFigure = app.media.bodyMap != nil && !textSize.isAccessibilitySize
-        let isLegs = BodyMap.crop(MuscleLight.intensities(for: exercises), closeUp: true) == .lower
-        let height: CGFloat = isCompact ? 124 : 188, figure: CGFloat = isCompact ? 92 : 132
+        let isLegs = Self.isLegs(exercises)
+        let height = Self.height(isCompact), figure: CGFloat = isCompact ? 92 : 132
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Text(name).type(isCompact ? 18 : 22, .semibold, em: -0.01).lineLimit(2)
@@ -55,7 +63,7 @@ struct WorkoutFace: View {
         .background(alignment: isLegs ? .topTrailing : .bottomTrailing) {
             if hasFigure {
                 // It runs off the edge of the card, so it does not look cut: a torso at the bottom, legs at both ends.
-                BodyMap(exercises: exercises, height: isLegs ? height * 1.2 : height - 14, style: .closeUp)
+                Self.map(exercises, isCompact: isCompact)
                     .frame(width: figure).padding(.trailing, 14).accessibilityHidden(true)
             }
         }

@@ -70,7 +70,7 @@ enum SampleData: String, CaseIterable {
             }
             try container.mainContext.save()
         }
-        return AppModel(container: container, catalog: catalog, defaults: defaults, presence: WorkoutPresence(), health: HealthWriter(),
+        return AppModel(container: container, catalog: catalog, defaults: defaults, presence: WorkoutPresence(), health: HealthWriter(), heart: HeartMonitor(),
                         keys: keys, coachSetup: coachSetup, folder: folder)
     }
 

@@ -19,6 +19,9 @@ final class AppModel {
     /// The Live Activity and the notification. Nil in tests and demos.
     @ObservationIgnored private let presence: WorkoutPresence?
     @ObservationIgnored let health: HealthWriter?
+    @ObservationIgnored private let heart: (any HeartSource)?
+    /// What is being written to Apple Health. One after the other, so a workout is there before it is corrected or deleted.
+    @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private let weighIns: () async -> [BodyMass]
     @ObservationIgnored private let recentMeals: () async -> Nutrition
     @ObservationIgnored private let notifications: NotificationAccess
@@ -51,7 +54,7 @@ final class AppModel {
     var catalog: Catalog { library.catalog }
 
     init(container: ModelContainer, catalog: Catalog, media: ExerciseMedia = .bundled(), defaults: UserDefaults,
-         presence: WorkoutPresence? = nil, health: HealthWriter? = nil, coach: any CoachService = ProviderService(),
+         presence: WorkoutPresence? = nil, health: HealthWriter? = nil, heart: (any HeartSource)? = nil, coach: any CoachService = ProviderService(),
          keys: KeyStore, coachSetup: UserDefaults? = nil, bodyMass: (() async -> BodyMass?)? = nil,
          weighIns: (() async -> [BodyMass])? = nil, meals: ((DayKey, DayKey) async -> [NutritionDay])? = nil,
          notifications: NotificationAccess = .system, folder: URL, now: @escaping () -> Date = { Date() }) {
@@ -60,6 +63,7 @@ final class AppModel {
         self.now = now
         self.presence = presence
         self.health = health
+        self.heart = heart
         self.notifications = notifications
         self.weighIns = weighIns ?? { await health?.bodyMasses() ?? [] }
         let meals = meals ?? { await health?.nutrition(from: $0, to: $1) ?? [] }
@@ -80,6 +84,7 @@ final class AppModel {
             return engine != nil
         }
         self.coach.correct = { [weak self] in self?.correct(session: $0.session, exercise: $0.exercise, row: $0.row, $0.numbers) }
+        self.coach.erase = { [weak self] in self?.delete(session: $0.session) }
         if let session = library.active { engine = SessionEngine(session: session, library: library, units: settings.units) }
         if let engine { follow(engine) } else { presence?.clear() }
     }
@@ -90,6 +95,10 @@ final class AppModel {
             presence?.show(engine)
         }
         presence?.show(engine)
+        guard settings.readsHeartRate, let heart else { return }
+        engine.measuresHeart = true
+        let activity = HealthPlan.activity(for: engine.exercises.compactMap { catalog[$0.exerciseID] })
+        heart.start(activity, at: engine.session.startedAt) { [weak engine] in engine?.add($0) }
     }
 
     /// The one that is open, for shortcuts.
@@ -158,7 +167,7 @@ final class AppModel {
         ending = ended
         presence?.clear()
         refreshDay()
-        if let ended { saveToHealth(ended.logged) }
+        saveToHealth(ended?.logged)
     }
 
     func closeSummary() {
@@ -169,6 +178,7 @@ final class AppModel {
     }
 
     func discardWorkout() {
+        saveToHealth(nil)
         engine?.discard()
         engine = nil
         presence?.clear()
@@ -226,7 +236,21 @@ final class AppModel {
             if settings.showsNutrition == nil { settings.showsNutrition = true }
             await syncNutrition()
         } catch { return String(localized: "Couldn't connect to Apple Health.") }
-        return settings.healthIsOn ? nil : String(localized: "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again.")
+        return settings.healthIsOn ? nil : Self.accessNeeded
+    }
+
+    private static var accessNeeded: String {
+        String(localized: "Allow Workouts access in the Health app under Profile > Apps, then try turning this on again.")
+    }
+
+    /// Turning it on is when iOS asks for permission. It stays off without it. Returns what to tell the user.
+    func setReadsHeartRate(_ isOn: Bool) async -> String? {
+        if isOn {
+            guard let health, HealthWriter.isAvailable else { return String(localized: "Apple Health isn't available on this device.") }
+            do { guard try await health.requestHeartRate() else { return Self.accessNeeded } } catch { return String(localized: "Couldn't connect to Apple Health.") }
+        }
+        settings.readsHeartRate = isOn
+        return nil
     }
 
     /// Turning it on is when iOS asks for permission to read it. Returns what to tell the user.
@@ -280,11 +304,16 @@ final class AppModel {
         settings.sendsNutrition = isOn
     }
 
-    private func saveToHealth(_ session: LoggedSession) {
-        guard settings.healthIsOn, let health else { return }
-        Task {
+    /// Also ends the measuring. Nil when nothing was logged, which leaves no workout in Apple Health either.
+    private func saveToHealth(_ session: LoggedSession?) {
+        write { [self] in
+            let live = await heart?.end()
+            guard let session, settings.healthIsOn, let health else {
+                live?.discardWorkout()
+                return
+            }
             do {
-                let activity = try await health.save(session, catalog: catalog)
+                let activity = try await health.save(session, catalog: catalog, live: live)
                 healthNote = String(localized: "Saved to Apple Health · \(activity.name)")
             } catch {
                 healthNote = String(localized: "Couldn't save this workout to Apple Health")
@@ -292,10 +321,24 @@ final class AppModel {
         }
     }
 
+    private func write(_ next: @escaping () async -> Void) {
+        let before = writing
+        writing = Task {
+            await before?.value
+            await next()
+        }
+    }
+
     /// Corrects one number in a past set. A new distance is written to Apple Health too.
     func correct(session: UUID, exercise: UUID, row: UUID, _ numbers: [SetField: Double]) {
         guard library.correct(session: session, exercise: exercise, row: row, numbers), numbers[.distance] != nil,
               settings.healthIsOn, let health, let corrected = library.history[session] else { return }
-        Task { try? await health.replace(corrected, catalog: catalog) }
+        write { [catalog] in try? await health.replace(corrected, catalog: catalog) }
+    }
+
+    /// Deletes a workout from the log, and from Apple Health if it was saved there.
+    func delete(session: UUID) {
+        guard library.delete(session: session), let health else { return }
+        write { try? await health.delete(session) }
     }
 }

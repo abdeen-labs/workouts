@@ -4,11 +4,14 @@
 
 import SwiftUI
 
-/// What was done in one past workout. Reading only; numbers are corrected from the exercise's own page.
+/// What was done in one past workout, and the way to delete it. Numbers are corrected from the exercise's own page.
 struct SessionSheet: View {
     let id: UUID
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAsking = false
+    @State private var isDeleted = false
 
     private static let figure: CGFloat = 124
 
@@ -35,13 +38,45 @@ struct SessionSheet: View {
                         }
                         .background(Palette.control, in: .rect(cornerRadius: 22, style: .continuous))
                     }
+                    if !session.heart.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Heart rate").type(16, .medium)
+                            HeartRateView(session: session, size: 20)
+                        }
+                        .padding(18)
+                        .background(Palette.control, in: .rect(cornerRadius: 22, style: .continuous))
+                    }
+                    deletion
                 }
                 .padding(.horizontal, Metric.margin)
                 .padding(.bottom, 24)
             }
         }
+        // The question is higher than the button it replaces, so its answers would be below the edge.
+        .defaultScrollAnchor(isAsking ? .bottom : .top, for: .sizeChanges)
         .scrollIndicators(.hidden)
         .sheetStyle([.fraction(0.7), .large])
+        // Once the sheet is gone, so it does not empty while it closes.
+        .onDisappear { if isDeleted { withAnimation(.snappy) { app.delete(session: id) } } }
+    }
+
+    @ViewBuilder private var deletion: some View {
+        if isAsking {
+            VStack(alignment: .leading, spacing: 14) {
+                DeleteLoggedQuestion()
+                KeepButtons(action: "Delete", look: .destructive) { isAsking = false } perform: {
+                    isDeleted = true
+                    dismiss()
+                }
+            }
+            .padding(.top, 18)
+        } else {
+            Button { withAnimation(.snappy) { isAsking = true } } label: {
+                Text("Delete workout").type(16, .medium).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .buttonStyle(.quiet)
+            .padding(.top, 8)
+        }
     }
 
     private func header(_ session: LoggedSession) -> some View {

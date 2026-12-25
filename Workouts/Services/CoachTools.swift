@@ -50,6 +50,9 @@ struct CoachTool: Tool {
             CoachTool("delete_workout", "Asks them whether to delete a saved workout. Only their tap deletes it.", act) { (input: WorkoutInput) in
                 .deleteWorkout(input.workout)
             },
+            CoachTool("delete_logged_workout", "Asks them whether to delete a workout they did from their log, with all its sets. Only their tap deletes it.", act) { (input: LoggedInput) in
+                .deleteLogged(day: input.day, workout: input.workout ?? "")
+            },
             CoachTool("create_exercise", "Adds an exercise the app does not have. First look for it with find_exercises, also under other names.", act) { (input: NewExerciseInput) in
                 .createExercise(name: input.name, logged: input.logged, muscles: input.muscles, helping: input.helpingMuscles ?? [],
                                 equipment: input.equipment ?? "", isPerSide: input.isPerSide ?? false)
@@ -163,6 +166,14 @@ private struct ChangeInput {
 private struct WorkoutInput {
     @Guide(description: "Its name")
     var workout: String
+}
+
+@Generable(description: "One workout in the log")
+private struct LoggedInput {
+    @Guide(description: "The day it was done, as 2026-12-19")
+    var day: String
+    @Guide(description: "Its name. Needed when there was more than one that day")
+    var workout: String?
 }
 
 @Generable(description: "Days to plan")

@@ -77,7 +77,7 @@ struct WorkoutsApp: App {
         }
         #endif
         let app = AppModel(container: try Store.container(), catalog: try Catalog.bundled(), defaults: .standard, presence: WorkoutPresence(),
-                           health: HealthWriter(), keys: .app, folder: .applicationSupportDirectory)
+                           health: HealthWriter(), heart: HeartMonitor(), keys: .app, folder: .applicationSupportDirectory)
         app.answerButtons()
         WidgetWriter.follow(app)
         ReminderWriter.follow(app)

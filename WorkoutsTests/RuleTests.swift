@@ -231,6 +231,12 @@ import Testing
         #expect(RestTimer.adjusted(120, by: 15) == 135)
         #expect(RestTimer.adjusted(15, by: -15) == 15)
     }
+
+    @Test func theLengthThatIsSetCanBePicked() {
+        let usual = RestTimer.choices(with: 120)
+        #expect(usual.contains(120) && Set(usual).count == usual.count)
+        #expect(RestTimer.choices(with: 105) == (usual + [105]).sorted())
+    }
 }
 
 @Suite struct KeypadTests {

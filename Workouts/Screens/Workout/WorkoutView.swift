@@ -78,10 +78,13 @@ struct WorkoutView: View {
         VStack(spacing: 0) {
             HStack {
                 TimelineView(.periodic(from: engine.session.startedAt, by: 1)) { _ in
-                    Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt))))
-                        .type(17, .medium, digits: true).foregroundStyle(Palette.secondary)
-                        .accessibilityLabel(Text("Elapsed time"))
-                        .accessibilityValue(Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt)))))
+                    HStack(spacing: 14) {
+                        Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt))))
+                            .type(17, .medium, digits: true).foregroundStyle(Palette.secondary)
+                            .accessibilityLabel(Text("Elapsed time"))
+                            .accessibilityValue(Text(Format.clock(Int(app.now().timeIntervalSince(engine.session.startedAt)))))
+                        Pulse(engine: engine, now: app.now())
+                    }
                 }
                 Spacer()
                 Button {

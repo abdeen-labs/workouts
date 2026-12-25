@@ -10,6 +10,8 @@ import UIKit
 struct HorizontalPan: UIGestureRecognizerRepresentable {
     enum Phase { case changed(CGFloat), ended(translation: CGFloat, velocity: CGFloat), cancelled }
     var accepts: (_ isLeftward: Bool) -> Bool = { _ in true }
+    /// Where the finger is, from the view's left edge.
+    var follow: ((CGFloat) -> Void)?
     let onChange: (Phase) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
@@ -38,6 +40,7 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
         let x = recognizer.translation(in: recognizer.view).x
+        if let follow, recognizer.state == .began || recognizer.state == .changed { follow(context.converter.localLocation.x) }
         switch recognizer.state {
         case .began, .changed: onChange(.changed(x))
         case .ended: onChange(.ended(translation: x, velocity: recognizer.velocity(in: recognizer.view).x))

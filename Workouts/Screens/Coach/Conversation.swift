@@ -103,7 +103,7 @@ private struct ExchangeView: View {
                 .padding(.leading, 48)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             // Above the words, so nothing moves while they are still being written.
-            if let chat, let changes = exchange.changes { ChangeCards(changes: changes, chat: chat) }
+            if let chat, !exchange.changes.isEmpty { ChangeCards(changes: exchange.changes, chat: chat) }
             if !answer.isEmpty { Prose(answer) }
             if arriving != nil {
                 if answer.isEmpty || isQuiet { Text("Thinking…").type(17).foregroundStyle(Palette.secondary) }
@@ -120,7 +120,7 @@ private struct ExchangeView: View {
         .padding(.top, 8)
         .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.snappy, value: exchange.changes?.count)
+        .animation(.snappy, value: exchange.changes.count)
         .task(id: arriving) {
             isQuiet = false
             guard arriving != nil, (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }

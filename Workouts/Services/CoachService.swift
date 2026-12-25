@@ -159,8 +159,8 @@ struct ProviderService: CoachService {
 
     private static let toolInstructions = """
         You can also do things in their app, with your tools: look up exercises and older training, create, change and delete \
-        saved workouts, add exercises the app does not have, plan days, start a workout, set rest times, and correct a number \
-        they logged.
+        saved workouts, add exercises the app does not have, plan days, start a workout, set rest times, correct a number they \
+        logged, and delete a workout from their log.
         When they are still thinking about a change, help them decide: say what you would do and why, or ask one question that \
         matters. When they ask for something or agree to it, do it right away without asking again. If they leave the details \
         to you, choose them from their log. Do only what they want, and say something was done only after the tool said so.
@@ -174,7 +174,7 @@ struct ProviderService: CoachService {
         A workout is only a name and exercises in order, and all of them have to be in the app. Exercises can be joined to a \
         superset, which is done in turns with one rest after each round. The app shows the sets, reps and weights of last \
         time by itself, so those cannot be part of it.
-        You cannot log sets, add or delete past training, or change the plan of days that are over.
+        You cannot log sets, add past training, delete single sets of it, or change the plan of days that are over.
         """
 
     /// For a model that cannot use tools.

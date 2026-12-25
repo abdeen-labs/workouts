@@ -167,6 +167,24 @@ import Testing
         #expect(perform(.correctSet(day: "2026-12-18", exercise: name("bench-press"), set: 1, numbers: [.reps: 6]), earlier: []).change != nil)
     }
 
+    @Test func aLoggedWorkoutGoesOnlyAfterATap() throws {
+        let app = world.app()
+        world.log(world.workout("Push", ["bench-press"]), on: "2026-12-18", [[weighted(100, 5)]])
+        world.log(world.workout("Pull", ["pull-up"]), on: "2026-12-18", [[weighted(nil, 8)]])
+        for (day, workout, reason) in [("2026-12-17", "", "no workout"), ("2026-12-18", "", "several"), ("2026-12-18", "Legs", "There is: Push"), ("Friday", "", "is not a day")] {
+            let refused = perform(.deleteLogged(day: day, workout: workout))
+            #expect(refused.change == nil && refused.reply.contains(reason))
+        }
+        let change = try #require(perform(.deleteLogged(day: "2026-12-18", workout: "push")).change)
+        #expect(change.state == .asking && library.history.sessions.count == 2)
+        #expect(!CoachActions.canUndo(change, in: library))
+        guard case .erased(let done) = change.kind else { return #expect(Bool(false)) }
+        app.library.reload()
+        app.coach.erase(done)
+        library.reload()
+        #expect(library.history.sessions.map(\.name) == ["Pull"] && library.workouts.count == 2)
+    }
+
     @Test func exercisesAreFoundByNameMuscleAndEquipment() {
         let presses = perform(.findExercises(words: "incline press", muscle: "chest", equipment: "dumbbells")).reply
         #expect(presses.contains(name("incline-db-press")))

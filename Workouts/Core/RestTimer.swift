@@ -80,6 +80,11 @@ struct RestTimer: Codable, Sendable, Equatable {
         exerciseID = nil
     }
 
+    /// The usual ones to pick from, with the one that is set now.
+    static func choices(with length: Int) -> [Int] {
+        Set([30, 45, 60, 75, 90, 120, 150, 180, 240, 300, length]).sorted()
+    }
+
     static func adjusted(_ length: Int, by delta: Int) -> Int {
         min(max(length + delta, lengths.lowerBound), lengths.upperBound)
     }

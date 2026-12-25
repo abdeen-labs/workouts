@@ -60,9 +60,9 @@ final class World {
 
     /// The whole app on this data. Tests run inside the real app, so its settings, keys and files are none of the user's.
     func app(weighIns: (() async -> [BodyMass])? = nil, meals: ((DayKey, DayKey) async -> [NutritionDay])? = nil,
-             notifications: NotificationAccess = .init { true } isDenied: { false }) -> AppModel {
+             notifications: NotificationAccess = .init { true } isDenied: { false }, defaults: UserDefaults? = nil, heart: (any HeartSource)? = nil) -> AppModel {
         let name = "tests.\(UUID().uuidString)"
-        return AppModel(container: container, catalog: catalog, defaults: UserDefaults(suiteName: name)!, keys: KeyStore(service: name),
+        return AppModel(container: container, catalog: catalog, defaults: defaults ?? UserDefaults(suiteName: name)!, heart: heart, keys: KeyStore(service: name),
                         weighIns: weighIns, meals: meals, notifications: notifications, folder: .temporaryDirectory.appending(path: name), now: { [unowned self] in now })
     }
 

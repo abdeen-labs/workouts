@@ -28,6 +28,8 @@ enum CoachRequest: Sendable, Equatable {
     case plan([Day])
     case startWorkout(String)
     case setRest(exercise: String, seconds: Int)
+    /// One they did. An empty name is the only one of that day.
+    case deleteLogged(day: String, workout: String)
     case correctSet(day: String, exercise: String, set: Int, isWarmUp: Bool = false, numbers: [SetField: Double])
 }
 
@@ -72,6 +74,14 @@ struct CoachChange: Codable, Sendable, Equatable, Identifiable {
         }
     }
 
+    /// A workout in the log.
+    struct Done: Codable, Sendable, Equatable {
+        var session: UUID
+        var name: String
+        var day: DayKey
+        var duration: TimeInterval
+    }
+
     enum Kind: Codable, Sendable, Equatable {
         case created(UUID, List)
         case changed(UUID, before: List, after: List)
@@ -80,11 +90,12 @@ struct CoachChange: Codable, Sendable, Equatable, Identifiable {
         case planned([Day])
         case rest(exerciseID: String, before: Int, after: Int)
         case corrected(Correction)
+        case erased(Done)
 
         /// What cannot be brought back waits for the user.
         var needsConfirmation: Bool {
             switch self {
-            case .deleted, .corrected: true
+            case .deleted, .corrected, .erased: true
             case .created, .changed, .exercise, .planned, .rest: false
             }
         }
@@ -156,6 +167,7 @@ extension CoachSummary {
         case .exercise(let exercise): "Added the exercise \(exercise.name)"
         case .planned(let days): "Planned " + days.map { "\($0.day) \(names($0.after))" }.joined(separator: "; ")
         case .rest(let id, _, let after): "Set the rest for \(catalog[id]?.name ?? id) to \(after) seconds"
+        case .erased(let done): "Delete the logged workout \(done.name) of \(done.day)"
         case .corrected(let set):
             "Correct set \(set.set) of \(catalog[set.exerciseID]?.name ?? set.exerciseID) on \(set.day): "
                 + set.numbers.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.rawValue) \(Format.plain($1))" }.joined(separator: ", ")

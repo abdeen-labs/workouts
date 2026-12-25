@@ -381,4 +381,31 @@ import Testing
         engine.enter(.reps, 8, row: engine.current.rows[0].id, of: engine.current)
         #expect(!world.library.correct(session: engine.session.id, exercise: engine.current.id, row: engine.current.rows[0].id, [.reps: 9]))
     }
+
+    @Test func aLoggedWorkoutCanBeDeleted() throws {
+        let workout = world.workout(["pull-up"]), library = world.library!
+        let plan = try #require(library.plan(workout, on: day("2026-12-19")))
+        let older = world.log(workout, on: "2026-12-17", [[weighted(nil, 8)]])
+        let engine = world.start(workout, plan: plan)
+        engine.enter(.reps, 9, row: engine.current.rows[0].id, of: engine.current)
+        #expect(!library.delete(session: engine.session.id), "it is still running")
+        let done = try #require(engine.end()).logged
+        #expect(library.history.lastSets(for: "pull-up").map(\.values.reps) == [9])
+        #expect(library.delete(session: done.id) && !library.delete(session: done.id))
+        #expect(library.history.sessions.map(\.id) == [older.id] && library.history.lastSets(for: "pull-up").map(\.values.reps) == [8])
+        #expect(library.openPlans(on: day("2026-12-19")).map(\.id) == [plan.id], "today it can be done again")
+        #expect(library.workouts.count == 1)
+        #expect(try library.context.fetchCount(FetchDescriptor<SessionExercise>()) == 1)
+    }
+
+    @Test func deletingAWorkoutOfAPastDayTakesItsPlanAlong() throws {
+        let workout = world.workout(["pull-up"]), library = world.library!
+        let plan = try #require(library.plan(workout, on: day("2026-12-19")))
+        let engine = world.start(workout, plan: plan)
+        engine.enter(.reps, 9, row: engine.current.rows[0].id, of: engine.current)
+        let done = try #require(engine.end()).logged
+        world.advance(2 * 86_400)
+        #expect(library.delete(session: done.id))
+        #expect(library.openPlans(on: day("2026-12-19")).isEmpty && library.history.sessions.isEmpty)
+    }
 }

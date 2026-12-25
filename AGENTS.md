@@ -44,16 +44,18 @@ These win over convenience. If one seems wrong, ask.
 2. It is free: no purchases, no ads.
 3. Few things on screen. A new control needs a reason to be on a main surface.
 4. A set exists only if the user entered it. Gray numbers are placeholders: never saved, counted or exported.
-5. A day that has ended cannot change, except to correct a number in a set that was entered.
+5. A day that has ended cannot change, except to correct a number in a set that was entered, or to delete a whole workout.
 6. In a chat, the Coach does what it is asked right away, with Undo. What cannot be undone, deleting a workout or correcting a
    logged number, waits for a tap on the question in the chat. A typed yes is not enough, because the model could misread it.
+7. Whatever the Coach can do, the user can do in the app too, because the Coach is a shortcut and never the only way. A new Coach tool needs its
+   place on a screen first.
 
 ## Look and words
 
 - Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
 - Orange marks what the user did or is doing, and nothing else. Primary buttons are white.
 - Red is for the button behind a swipe, `swipeToDelete`, which every list uses. What cannot be brought back asks there too, not in a
-  pop-up. The Coach's question before it deletes a workout is the one other place.
+  pop-up. The other places are the end of a past workout's sheet, which is no row to swipe, and the Coach's question before it deletes a workout.
 - What can be felt comes from `Haptic`, one per event, through `.haptic(…)`. Buttons that only open something stay silent, except wide ones.
 - No chips, no gradients, no cards inside cards. Touch targets are at least 44 points, and every control has a VoiceOver
   label.
@@ -80,6 +82,14 @@ These win over convenience. If one seems wrong, ask.
 - Nutrition shows only when Apple Health has some from the last 7 days: an empty section would nag people who do not log meals.
 - What comes from Apple Health goes to the Coach's provider only behind a switch of its own that starts off, apart from the one that
   shows it in the app, because sharing it is a separate decision.
+- AirPods and other monitors measure the heart rate only while an `HKWorkoutSession` runs, so `HeartMonitor` runs one along with the workout.
+  Its workout is the one that is saved: `HealthWriter` adds what was logged and finishes it, because Apple Health ties what was measured to it.
+- Calories are estimated only when none were measured, because Apple Health would count both.
+- Track heart rate also asks to write the heart rate and calories. A correction replaces the workout in Apple Health, and without that permission
+  the new one would lose what was measured, so then Apple Health keeps the old one.
+- Do not add `workout-processing` to the iPhone app's background modes: App Store Connect rejects it there, and the session keeps the app running without it.
+- A `BodyMap` is there in the first frame, because one that fills in later looks like a download. `BodyMapPictures` draws those on the main screens
+  ahead. A new place for one belongs in its `maps`.
 - Widgets cannot open the log. `WidgetWriter` puts a `WidgetSnapshot` and its pictures into the app group whenever something changes. The
   log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
 - Reminders are worked out, never stored: `Reminder.upcoming` reads them from the log and the plans, and `ReminderWriter` hands them to iOS
@@ -118,6 +128,7 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
 | `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `regions` and `equipment` the trophies of those groups |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
+| `-heart` | Stands in for a heart rate monitor: about how fast the heart beats, in the running workout and in past ones |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
 | `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |
 | `-art none` | The app without the preview art, as in Release builds |
@@ -130,6 +141,9 @@ full battery that is not charging. Set all of it in one command, because setting
 ```bash
 xcrun simctl status_bar booted override --time 09:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 ```
+
+The simulator makes up a heart rate of its own while a workout session runs, so Track heart rate can be tried there without AirPods. The first
+session on a simulator opens the Settings app once. iOS does that, not the app.
 
 There is no stand-in for the Coach. Everywhere in the app it is the real one, with the key and the model saved on that
 simulator, because made-up answers hide what a real model gets wrong. Opening its tab can request a review.

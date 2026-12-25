@@ -266,14 +266,30 @@ final class Library {
         save()
     }
 
-    // MARK: Corrections
+    // MARK: The past
 
-    /// The one change the past allows: a different value for a number that was already entered. It keeps the unit it
+    /// Takes a finished workout out of the log. The plan it was started from is open again today, as if it had not been done.
+    /// On a day that is over it goes along, because nobody could remove it there.
+    @discardableResult
+    func delete(session id: UUID) -> Bool {
+        guard let session = finished(id) else { return false }
+        if session.day < today, let plan = plans[session.day]?.first(where: { $0.id == session.planItemID }) { context.delete(plan) }
+        context.delete(session)
+        save()
+        reload()
+        return true
+    }
+
+    private func finished(_ id: UUID) -> Session? {
+        let match = FetchDescriptor<Session>(predicate: #Predicate { $0.id == id })
+        return (try? context.fetch(match).first).flatMap { $0.endedAt == nil ? nil : $0 }
+    }
+
+    /// The one change to a set the past allows: a different value for a number that was already entered. It keeps the unit it
     /// was entered in, cannot add or empty a number, and cannot turn a set into something that does not count.
     @discardableResult
     func correct(session sessionID: UUID, exercise exerciseID: UUID, row rowID: UUID, _ numbers: [SetField: Double]) -> Bool {
-        let match = FetchDescriptor<Session>(predicate: #Predicate { $0.id == sessionID })
-        guard let session = try? context.fetch(match).first, session.endedAt != nil,
+        guard let session = finished(sessionID),
               let exercise = session.exercises.first(where: { $0.id == exerciseID }) else { return false }
         var rows = exercise.rows
         guard let i = rows.firstIndex(where: { $0.id == rowID }), numbers.keys.allSatisfy({ rows[i].values.number($0) != nil }) else { return false }

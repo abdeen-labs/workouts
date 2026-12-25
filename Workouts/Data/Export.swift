@@ -23,6 +23,11 @@ struct ExportFile: Codable, Sendable {
     }
     struct SessionEntry: Codable, Sendable {
         var id: UUID; var workout: String; var workoutID: UUID?; var day: DayKey; var start: Date; var end: Date; var exercises: [ExerciseEntry]
+        var heartRate: HeartEntry?
+    }
+    struct HeartEntry: Codable, Sendable {
+        /// From the start of the workout, one number for each of these spans. 0 is not measured.
+        var everySeconds: Int; var bpm: [Int]
     }
     /// An exercise the user made.
     struct OwnEntry: Codable, Sendable { var createdAt: Date; var removed: Bool; var exercise: CustomExercise }
@@ -52,6 +57,17 @@ struct ExportFile: Codable, Sendable {
         decoder.dateDecodingStrategy = .iso8601
         self = try decoder.decode(ExportFile.self, from: json)
     }
+}
+
+extension ExportFile.HeartEntry {
+    /// Nil when there is nothing to write.
+    init?(_ heart: HeartRate) {
+        guard !heart.isEmpty else { return nil }
+        self.init(everySeconds: HeartRate.step, bpm: heart.bpm)
+    }
+
+    /// Empty for a file that counts in other spans.
+    var heart: HeartRate { everySeconds == HeartRate.step ? HeartRate(bpm: bpm) : HeartRate() }
 }
 
 extension ExportFile.SetEntry {

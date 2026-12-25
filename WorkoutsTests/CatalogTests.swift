@@ -146,6 +146,18 @@ import Testing
         }
     }
 
+    @Test func drawnBodyMapsStayUntilThereAreTooMany() throws {
+        let kit = try #require(ExerciseMedia.bundled().bodyMap)
+        func request(_ muscle: String) -> BodyMap.Request { .init(muscles: [muscle: 1], figure: .male, sides: [.front], crop: .whole, pixels: 256) }
+        let chest = request("pectoralis_major"), lats = request("latissimus_dorsi"), quads = request("quadriceps")
+        let first = try #require(BodyMapPictures(limit: 0).draw(chest, kit)), pictures = BodyMapPictures(limit: first.bytesPerRow * first.height * 2)
+        #expect(pictures.ready(chest) == nil)
+        for one in [chest, lats] { #expect(pictures.draw(one, kit) != nil) }
+        // The one that was looked at last stays.
+        #expect(pictures.ready(chest) != nil && pictures.draw(quads, kit) != nil)
+        #expect(pictures.ready(chest) != nil && pictures.ready(quads) != nil && pictures.ready(lats) == nil)
+    }
+
     @Test func aSmallFigureIsSeenFromTheSideOfTheWork() throws {
         let kit = try #require(ExerciseMedia.bundled().bodyMap)
         func side(_ ids: String...) -> BodyMapKit.Side { kit.side(for: ids.map { catalog[$0]! }) }

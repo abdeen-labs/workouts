@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// A workout is a name and its exercises, some of them as supersets. Nothing else is configured here.
+/// A workout is a name and its exercises, some of them as supersets. The rest after a set belongs to the exercise, in every workout.
 struct BuilderView: View {
     let workout: Workout?
     let onSave: (Workout) -> Void
@@ -27,6 +27,8 @@ struct BuilderView: View {
     @State private var draftCount = 0
     @State private var missing: [String] = []
     @State private var editing: EditorTask?
+    /// Chosen here and not saved yet, by exercise.
+    @State private var rests: [String: Int] = [:]
     @State private var firstSaved: Workout?
     @State private var saves = 0
     @State private var deleting: DoomedWorkout?
@@ -177,6 +179,11 @@ struct BuilderView: View {
             if let own = app.library.ownExercises.first(where: { $0.id == entry.exercise.id }) {
                 Button("Edit exercise", systemImage: "pencil") { editing = .edit(own) }
             }
+            let id = entry.exercise.id, rest = rests[id] ?? app.library.restLength(for: id)
+            Picker("Rest", systemImage: "timer", selection: Binding { rest } set: { rests[id] = $0 }) {
+                ForEach(RestTimer.choices(with: rest), id: \.self) { Text(verbatim: Format.clock($0)) }
+            }
+            .pickerStyle(.menu)
             Button("Remove", systemImage: "trash") { remove(entry) }
         }
     }
@@ -200,6 +207,8 @@ struct BuilderView: View {
 
     private func save() {
         let saved = app.library.saveWorkout(workout, name: trimmed, exercises: ExerciseList(groups: groups.map { $0.map(\.exercise.id) }))
+        for (id, seconds) in rests { app.library.setRestLength(seconds, for: id) }
+        rests = [:]
         firstSaved = firstSaved ?? saved
         saves += 1
         guard drafts.count > 1 else { return close() }

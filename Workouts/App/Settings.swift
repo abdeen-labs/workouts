@@ -24,6 +24,8 @@ final class Settings {
     var sendsNutrition: Bool { didSet { defaults.set(sendsNutrition, forKey: "sendsNutrition") } }
     /// Whether bodyweight sets count the user's weight, read from Apple Health. Off until they say so.
     var readsBodyWeight: Bool { didSet { defaults.set(readsBodyWeight, forKey: "readsBodyWeight") } }
+    /// Whether a workout session runs along with a workout, to measure the heart rate. Off until they say so.
+    var readsHeartRate: Bool { didSet { defaults.set(readsHeartRate, forKey: "readsHeartRate") } }
     /// Whether Progress shows what Apple Health has about the last days' meals. Nil until iOS asked for permission.
     var showsNutrition: Bool? { didSet { defaults.set(showsNutrition, forKey: "showsNutrition") } }
     /// On days with a planned workout.
@@ -46,6 +48,7 @@ final class Settings {
         sendsBodyWeight = defaults.bool(forKey: "sendsBodyWeight")
         sendsNutrition = defaults.bool(forKey: "sendsNutrition")
         readsBodyWeight = defaults.bool(forKey: "readsBodyWeight")
+        readsHeartRate = defaults.bool(forKey: "readsHeartRate")
         showsNutrition = defaults.object(forKey: "showsNutrition") as? Bool
         func reminder(_ key: String, hour: Int) -> ReminderSetting {
             defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(ReminderSetting.self, from: $0) } ?? ReminderSetting(minute: hour * 60)

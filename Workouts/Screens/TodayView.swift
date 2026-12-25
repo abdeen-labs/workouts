@@ -208,7 +208,7 @@ private struct CardLayout<Action: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ViewThatFits(in: .vertical) {
-                content(map: 290)
+                content(map: BodyMap.card)
                 content(map: 220)
                 content(map: 150)
             }

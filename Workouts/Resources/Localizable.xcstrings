@@ -158,6 +158,9 @@
         }
       }
     },
+    "%lld beats per minute" : {
+
+    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -559,6 +562,19 @@
     "Assisted pull-up machine" : {
 
     },
+    "Average %lld, highest %lld, lowest %lld beats per minute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Average %1$lld, highest %2$lld, lowest %3$lld beats per minute"
+          }
+        }
+      }
+    },
+    "average" : {
+
+    },
     "Back" : {
 
     },
@@ -596,6 +612,9 @@
 
     },
     "Box" : {
+
+    },
+    "bpm" : {
 
     },
     "Cables" : {
@@ -730,6 +749,9 @@
     "Delete this chat?" : {
 
     },
+    "Delete this workout?" : {
+
+    },
     "Delete workout" : {
 
     },
@@ -783,6 +805,9 @@
 
     },
     "Dumbbells" : {
+
+    },
+    "During a workout, AirPods Pro 3 or another heart rate monitor connected to your iPhone measures your heart rate. It's saved with the workout." : {
 
     },
     "Each side on its own" : {
@@ -882,7 +907,7 @@
     "Female" : {
 
     },
-    "Finished workouts are saved with duration, distance, and estimated calories. Your body weight is read from Apple Health to calculate calories; if none is available, calories aren't saved." : {
+    "Finished workouts are saved with duration, distance, and calories. Without a heart rate monitor, calories are estimated from your body weight in Apple Health; if none is available, they aren't saved." : {
 
     },
     "Flexibility" : {
@@ -913,6 +938,12 @@
 
     },
     "Hamstrings" : {
+
+    },
+    "Heart rate" : {
+
+    },
+    "highest" : {
 
     },
     "Hip flexors" : {
@@ -1073,6 +1104,9 @@
     "Lower body" : {
 
     },
+    "lowest" : {
+
+    },
     "m" : {
 
     },
@@ -1197,6 +1231,9 @@
 
     },
     "No model chosen" : {
+
+    },
+    "No reading" : {
 
     },
     "No sets have been logged yet, so there's nothing to save." : {
@@ -1673,6 +1710,12 @@
     "Thinking…" : {
 
     },
+    "This can't be undone." : {
+
+    },
+    "This can't be undone. It will be deleted from Apple Health too." : {
+
+    },
     "This file isn't an export from Workouts, Strong or Hevy." : {
 
     },
@@ -1719,6 +1762,9 @@
 
     },
     "Total volume" : {
+
+    },
+    "Track heart rate" : {
 
     },
     "Traps" : {

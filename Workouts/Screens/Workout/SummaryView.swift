@@ -35,7 +35,7 @@ struct SummaryView: View {
                         Text("+\(xp.formatted()) XP").type(16, .semibold, digits: true).foregroundStyle(Palette.accent)
                     }
                     .padding(.top, 18)
-                    BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: 260).padding(.top, 22)
+                    BodyMap(exercises: session.exercises.compactMap { app.catalog[$0.exerciseID] }, height: BodyMap.summary).padding(.top, 22)
                     if !trophies.isEmpty {
                         SectionLabel(String(localized: "New trophies")).padding(.top, 20).padding(.bottom, 16)
                         TrophyGrid(trophies: trophies) { _, cell in cell }.padding(.bottom, 8)
@@ -51,6 +51,10 @@ struct SummaryView: View {
                             .padding(.vertical, 8).frame(minHeight: 48).hairline()
                             .accessibilityElement(children: .combine)
                         }
+                    }
+                    if !session.heart.isEmpty {
+                        SectionLabel(String(localized: "Heart rate")).padding(.top, 24).padding(.bottom, 12)
+                        HeartRateView(session: session).padding(.bottom, 8)
                     }
                     if let workout = app.library.workout(session.workoutID), ending.listBefore != nil {
                         Toggle(isOn: Binding { app.keepsChanges } set: { app.keepsChanges = $0 }) {
@@ -90,6 +94,7 @@ struct Stat: View {
     var note: String?
     var size: CGFloat = 26
     var alignment: HorizontalAlignment = .leading
+    var color = Palette.primary
 
     var body: some View {
         VStack(alignment: alignment, spacing: 2) {
@@ -97,7 +102,7 @@ struct Stat: View {
             Text(verbatim: "0").type(size, .semibold, em: -0.02, digits: true).hidden()
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: Alignment(horizontal: alignment, vertical: .firstTextBaseline)) {
-                    Text(value).type(size, .semibold, em: -0.02, digits: true).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(value).type(size, .semibold, em: -0.02, digits: true).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
                 }
             Text(label).type(13).foregroundStyle(Palette.secondary)
             if let note { Text(note).type(13, digits: true).foregroundStyle(Palette.secondary) }

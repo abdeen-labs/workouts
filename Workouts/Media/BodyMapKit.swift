@@ -5,6 +5,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Synchronization
 
 /// The muscle heatmap in `MuscleHeatmap/`: for each figure and side a body, and one transparent picture per muscle layer
 /// for its left and its right. All pictures of a side have the same size and line up.
@@ -75,21 +76,29 @@ struct BodyMapKit: Sendable {
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         context.interpolationQuality = .high
+        var parts: [(url: URL, opacity: Double, frame: CGRect)] = []
         for (index, side) in sides.enumerated() {
             guard let view = manifest.figures[figure]?[side.rawValue] else { return nil }
             // Core Graphics counts from the bottom.
             let frame = CGRect(x: CGFloat(index) * width, y: shown - full + (full * rows.lowerBound).rounded(), width: width, height: full)
-            func draw(_ file: String, _ opacity: Double) {
-                guard let image = image(folder.appending(path: "\(view.path)/half/\(file)"), height: height) else { return }
-                context.setAlpha(opacity)
-                context.draw(image, in: frame)
-            }
-            draw(view.base, 1)
+            func add(_ file: String, _ opacity: Double) { parts.append((folder.appending(path: "\(view.path)/half/\(file)"), opacity, frame)) }
+            add(view.base, 1)
             let layers = view.layers.filter { lit[$0.key] != nil }
             for (name, layer) in layers.filter({ $0.value.deep != true }) + layers.filter({ $0.value.deep == true }) {
-                draw(layer.L.file, lit[name]!)
-                draw(layer.R.file, lit[name]!)
+                add(layer.L.file, lit[name]!)
+                add(layer.R.file, lit[name]!)
             }
+        }
+        // Reading the pictures is nearly all of the work, so they are read side by side.
+        let images = Mutex([CGImage?](repeating: nil, count: parts.count)), urls = parts.map(\.url)
+        DispatchQueue.concurrentPerform(iterations: urls.count) { i in
+            let image = image(urls[i], height: height)
+            images.withLock { $0[i] = image }
+        }
+        for (part, image) in zip(parts, images.withLock { $0 }) {
+            guard let image else { continue }
+            context.setAlpha(part.opacity)
+            context.draw(image, in: part.frame)
         }
         return context.makeImage()
     }

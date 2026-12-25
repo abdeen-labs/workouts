@@ -88,6 +88,8 @@ final class Session {
     var currentExerciseID: UUID?
     private var restData: Data?
     private var originalData: Data
+    /// Nil when no heart rate was measured.
+    private var heartData: Data?
     @Relationship(deleteRule: .cascade, inverse: \SessionExercise.session) var exercises: [SessionExercise] = []
 
     /// The day it started on, whenever it ends.
@@ -96,6 +98,11 @@ final class Session {
     var rest: RestTimer {
         get { restData.flatMap { try? JSONDecoder().decode(RestTimer.self, from: $0) } ?? RestTimer() }
         set { restData = try? JSONEncoder().encode(newValue) }
+    }
+
+    var heart: HeartRate {
+        get { heartData.map(HeartRate.init(data:)) ?? HeartRate() }
+        set { heartData = newValue.isEmpty ? nil : newValue.data }
     }
 
     var ordered: [SessionExercise] { exercises.sorted { $0.order < $1.order } }
@@ -210,10 +217,10 @@ struct Exchange: Codable, Sendable, Equatable, Identifiable {
     /// The name of the model that was asked.
     var model: String
     /// What the Coach did in the app for it, in order.
-    var changes: [CoachChange]?
+    var changes: [CoachChange] = []
 
     /// Also true for a question the app was closed on. A model that did something may have nothing to add.
-    var isUnanswered: Bool { problem != nil || (answer.isEmpty && changes == nil) }
+    var isUnanswered: Bool { problem != nil || (answer.isEmpty && changes.isEmpty) }
 }
 
 /// A conversation with the Coach. It is kept on this phone.
@@ -284,6 +291,6 @@ extension LoggedSession {
         }
         guard !exercises.isEmpty else { return nil }
         self.init(id: session.id, workoutID: session.workoutID, name: session.name, day: session.day,
-                  start: session.startedAt, end: end, exercises: exercises)
+                  start: session.startedAt, end: end, exercises: exercises, heart: session.heart)
     }
 }

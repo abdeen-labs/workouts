@@ -35,7 +35,10 @@ struct HealthPlan: Sendable, Equatable {
     }
 
     static func activity(for session: LoggedSession, catalog: Catalog) -> Activity {
-        let exercises = session.exercises.filter { !$0.sets.isEmpty }.compactMap { catalog[$0.exerciseID] }
+        activity(for: session.exercises.filter { !$0.sets.isEmpty }.compactMap { catalog[$0.exerciseID] })
+    }
+
+    static func activity(for exercises: [Exercise]) -> Activity {
         if exercises.contains(where: { $0.category != "cardio" && !$0.isStretch }) { return .strength }
         let cardio = Set(exercises.filter { $0.category == "cardio" }.map { cardioType($0) ?? .mixedCardio })
         if cardio.isEmpty { return .flexibility }

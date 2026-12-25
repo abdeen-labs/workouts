@@ -25,7 +25,7 @@ extension Library {
                   exercises: session.exercises.map { exercise in
                 .init(id: exercise.exerciseID, name: catalog[exercise.exerciseID]?.name ?? exercise.exerciseID, type: exercise.kind.rawValue,
                       perSide: exercise.isPerSide, implements: exercise.implements, superset: exercise.superset, sets: exercise.sets.map { .init($0) })
-            })
+            }, heartRate: .init(session.heart))
         }
         return file
     }
@@ -63,6 +63,7 @@ extension Library {
             let session = Session(id: entry.id, workoutID: entry.workoutID, name: entry.workout, exercises: ExerciseList(groups: groups),
                                   startedAt: entry.start, day: entry.day)
             session.endedAt = max(entry.start, entry.end)
+            if let heart = entry.heartRate?.heart { session.heart = heart }
             context.insert(session)
             for (order, exercise) in entry.exercises.enumerated() {
                 let item = SessionExercise(entry: exercise, order: order)

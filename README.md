@@ -33,6 +33,7 @@
 - Imports your history from Strong and Hevy.
 - Exports everything as JSON, which it can import again, and can optionally save finished workouts to Apple Health.
 - Can read your body weight from Apple Health, so pull-ups, dips, and other bodyweight exercises count it in the weight lifted.
+- Can track your heart rate during a workout with AirPods Pro 3 or another heart rate monitor connected to your iPhone, and saves it with the workout.
 - Can show your calories and macros from the last 7 days in Progress, if Apple Health has any. You can turn this off.
 
 <p align="center"><img src="docs/lock-screen.png" width="420" alt="Lock Screen Live Activity with buttons to log 60 × 9 or skip rest"></p>
@@ -52,7 +53,7 @@ When you use the Coach, only the following data is sent:
 | Your calories and macros from the last 7 days (from Apple Health) | The same provider | Only if you turn on "Send nutrition" |
 | Your API key (stored in the iOS Keychain) | That provider only | With Coach requests and when listing available models |
 
-Your name, profile photo, screenshots, and other chats are never sent.
+Your name, profile photo, screenshots, heart rate, and other chats are never sent.
 
 ## Building from source
 

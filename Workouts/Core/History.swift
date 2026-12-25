@@ -29,6 +29,8 @@ struct LoggedSession: Sendable, Identifiable, Equatable {
     var exercises: [LoggedExercise]
     /// What the user weighed that day, from Apple Health. Looked up when the log is read, never saved.
     var bodyKg: Double? = nil
+    /// Empty when none was measured.
+    var heart = HeartRate()
 
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
     /// Without warm-ups.

@@ -50,7 +50,10 @@ enum DebugLaunch {
         if let live = UserDefaults.standard.string(forKey: "live") {
             Live(app: app, clock: clock).play(live)
             // Held still for pictures unless asked to run.
-            if UserDefaults.standard.string(forKey: "ticking") != nil { clock.release() }
+            if UserDefaults.standard.string(forKey: "ticking") != nil {
+                clock.release()
+                Live(app: app, clock: clock).keepBeating()
+            }
         }
         if let name = UserDefaults.standard.string(forKey: "tab") {
             app.tab = AppTab.allCases.first { "\($0)" == name } ?? .today
@@ -76,7 +79,31 @@ enum DebugLaunch {
         let app: AppModel
         let clock: Clock
 
+        /// `-heart 120` stands in for a monitor, with a heart that beats about that fast.
+        private func beat(_ engine: SessionEngine) {
+            let bpm = UserDefaults.standard.integer(forKey: "heart"), start = engine.session.startedAt
+            guard bpm > 0 else { return }
+            engine.measuresHeart = true
+            for second in stride(from: 0, to: Int(clock.now.timeIntervalSince(start)) + 1, by: HeartRate.step) {
+                engine.add(HeartReading(date: start + Double(second), bpm: Seed.pulse(bpm, second)))
+            }
+        }
+
+        /// A new reading every few seconds, as from AirPods.
+        func keepBeating() {
+            let bpm = UserDefaults.standard.integer(forKey: "heart")
+            guard bpm > 0 else { return }
+            Task { [weak app] in
+                while let engine = app?.engine {
+                    let now = clock.now
+                    engine.add(HeartReading(date: now, bpm: Seed.pulse(bpm, Int(now.timeIntervalSince(engine.session.startedAt)) * 3)))
+                    try? await Task.sleep(for: .seconds(3))
+                }
+            }
+        }
+
         func play(_ name: String) {
+            defer { if let engine = app.engine { beat(engine) } }
             // Noon for pictures. In real time when it has to agree with the Lock Screen, which has its own clock.
             let isReal = UserDefaults.standard.string(forKey: "presence") != nil
             let start = isReal ? Date() - 1122 : Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
@@ -159,6 +186,7 @@ enum DebugLaunch {
             at(39, 5); engine.stopClock(row: plank.rows[1].id, of: plank)
             engine.enter(.time, 45, row: plank.rows[2].id, of: plank)
             at(52, 18)
+            beat(engine)
             app.endWorkout()
             if name == "done" { app.closeSummary() }
             if name == "summary" { app.healthNote = String(localized: "Saved to Apple Health · \(HealthPlan.Activity.strength.name)") }
@@ -252,6 +280,13 @@ struct Seed {
         }
     }
 
+    /// Slow at first, then up quickly with each set and down slowly in the rest after it.
+    static func pulse(_ bpm: Int, _ second: Int) -> Int {
+        let time = Double(second), warm = min(1, time / 480), turn = time.truncatingRemainder(dividingBy: 215)
+        let effort = turn < 50 ? turn / 50 : exp(-(turn - 50) / 70)
+        return bpm - 36 + Int(warm * (22 + 34 * effort) + 7 * sin(time / 640) + 2 * sin(time / 11))
+    }
+
     func fill() {
         let created = today.adding(-400).date()
         let upper = Workout(name: "Upper Body", exercises: ExerciseList(Self.upper), createdAt: created)
@@ -329,6 +364,12 @@ struct Seed {
         let session = Session(workoutID: workout.id, planItemID: plan.id, name: workout.name, exercises: workout.exercises,
                               startedAt: start, day: day)
         session.endedAt = start + minutes * 60
+        let bpm = UserDefaults.standard.integer(forKey: "heart")
+        if bpm > 0 {
+            var heart = HeartRate()
+            for second in stride(from: 0, to: Int(minutes) * 60, by: HeartRate.step) { heart.add(Self.pulse(bpm, second + recent * 40), at: Double(second)) }
+            session.heart = heart
+        }
         context.insert(session)
         // Yesterday was cut short and calves have been left out for two weeks: the Coach's other two insights.
         let skipped: Set<String> = recent == 0 ? ["romanian-deadlift", "glute-bridge", "standing-calf-raise"] : recent < 9 ? ["standing-calf-raise"] : []

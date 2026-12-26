@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/huggingface/AnyLanguageModel.git",
       "state" : {
-        "revision" : "9a2e14571904c6bf3726bbb308fb549cc9f35377",
-        "version" : "1.5.1"
+        "revision" : "ff052959d301c045eef17a561b71fd9b36383acb",
+        "version" : "1.5.2"
       }
     },
     {

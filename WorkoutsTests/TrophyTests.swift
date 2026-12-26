@@ -15,8 +15,6 @@ import Testing
 
     private let bench = Track(goal: .weight, subject: .lift(.bench))
 
-    @Test func eachStepIsABetterMaterial() { #expect((1...10).map(TrophyMaterial.init(step:)) == TrophyMaterial.allCases) }
-
     @Test func aHeavierSetIsABetterMaterial() {
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(135, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(155, 5)])]),
                                session("2026-12-05", [logged("bench-press", [weighted(225, 5)])])])
@@ -88,10 +86,5 @@ import Testing
         #expect(Lift(own("Meadows Row")) == .row && Lift(own("Chin-Ups", .bodyweight, "pull_up_bar")) == .pullUp && Lift(own("Trail run", .cardio, nil)) == .run)
         // "Row" is not in "throw", a press alone could be on a bench or overhead, and a ride is not a run.
         #expect(Lift(own("Sandbag Throw")) == nil && Lift(own("Hammer Press")) == nil && Lift(own("Spin class", .cardio, nil)) == nil)
-    }
-
-    @Test func everyLiftHasItsOwnStatue() {
-        #expect(Set(Lift.allCases.map(\.statue)).count == Lift.allCases.count)
-        #expect(Lift.allCases.allSatisfy { !$0.goals.isEmpty && !$0.name.isEmpty })
     }
 }

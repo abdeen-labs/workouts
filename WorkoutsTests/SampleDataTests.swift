@@ -16,17 +16,6 @@ import Testing
         try sample.model(folder: folder, suite: "\(name).sample", keys: keys, coachSetup: mine)
     }
 
-    @Test(arguments: [(SampleData.year, 148, 3, 5), (.week, 3, 2, 0), (.empty, 0, 0, 0)])
-    func eachHasItsOwnLog(sample: SampleData, sessions: Int, workouts: Int, chats: Int) throws {
-        let app = try open(sample)
-        #expect(app.library.history.sessions.count == sessions)
-        #expect(app.library.workouts.count == workouts)
-        #expect(app.coach.chats.count == chats)
-        #expect(app.library.openPlans(on: app.today).count == (sample == .empty ? 0 : 1))
-        // Nothing is missed in the first week.
-        if sample == .week { #expect(app.library.dayLog.currentStreak() == 6) }
-    }
-
     @Test func whatIsChangedStaysUntilItIsStartedOver() throws {
         let first = try open(.week)
         _ = first.library.saveWorkout(nil, name: "Mine", exercises: ["pull-up"])

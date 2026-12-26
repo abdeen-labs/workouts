@@ -22,24 +22,6 @@ import Testing
         rewards.standings(for: group, units: units).first { $0.track.goal == goal }?.now.value.rounded()
     }
 
-    @Test func everyGoalHasATrophyInEachMaterial() {
-        for subject in [.training] + Lift.allCases.map(Track.Subject.lift) + Track.Subject.groups {
-            for goal in Goal.allCases {
-                let steps = Steps.of(Track(goal: goal, subject: subject))
-                for numbers in [steps.imperial, steps.metric] {
-                    #expect(numbers.count == TrophyMaterial.allCases.count && numbers == Set(numbers).sorted())
-                }
-            }
-        }
-    }
-
-    @Test(arguments: [(Lift.squat, Steps.squat), (.deadlift, .squat), (.hipThrust, .squat), (.bench, .bench), (.row, .bench), (.olympic, .bench), (.press, .overhead),
-                      (.swing, .hand), (.carry, .hand), (.pullUp, .added), (.dips, .added), (.pulldown, .stack), (.curl, .arm), (.triceps, .arm), (.raise, .raise),
-                      (.lunge, .overhead), (.calfRaise, .bench)])
-    func aLiftHasTheWeightsThatFitIt(lift: Lift, steps: Steps) {
-        #expect(lift.goals.contains(.weight) && Steps.of(Track(goal: .weight, subject: .lift(lift))) == steps)
-    }
-
     @Test func everyRowCountsForRows() {
         // 20 sets of each are 60 sets of rows, and the most weight is the cable's.
         let rewards = rewards([session("2026-12-01", [
@@ -207,10 +189,6 @@ import Testing
         #expect(rewards.standings(for: .region(.chest), units: kg).first?.next?.value == 250_000)
         #expect(now(.volume, of: .region(.chest), rewards, kg) == 112_264)
     }
-
-    @Test(arguments: [("ez_bar" as String?, EquipmentGroup.barbell as EquipmentGroup?), ("smith_machine", .machine), ("leg_press", .machine), ("lat_pulldown_machine", .machine),
-                      ("cable", .cable), (nil, .bodyweight), ("pull_up_bar", .bodyweight), ("resistance_band", nil), ("medicine_ball", nil)])
-    func equipmentGroups(slug: String?, group: EquipmentGroup?) { #expect(EquipmentGroup(slug: slug) == group) }
 
     @Test func whatATrophyIsForIsShort() {
         #expect([10_000.0, 250_000, 2_500_000].map { Format.trophy(Amount(value: $0, weight: .lb), .volume) } == ["10K lb", "250K lb", "2.5M lb"])

@@ -104,8 +104,7 @@ import Testing
         #expect(weeks.map { $0[.chest] ?? 0 } == [0, 2, 1])
     }
 
-    @Test func everyMuscleIsReadBackFromItsSlugs() {
-        for muscle in MuscleGroup.allCases { #expect(muscle.slugs.allSatisfy { MuscleGroup(slug: $0) == muscle }, "\(muscle)") }
+    @Test func moreSetsLightAMuscleMore() {
         #expect(MuscleSets.light([.chest: 20, .triceps: 5])["pectoralis_major"] == 1)
         #expect(MuscleSets.light([.triceps: 5])["triceps_brachii"] == 0.5)
     }

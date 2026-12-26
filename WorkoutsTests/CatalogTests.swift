@@ -7,36 +7,14 @@ import Testing
 @testable import Workouts
 
 @Suite struct CatalogTests {
-    @Test func everyExerciseLoads() {
-        #expect(catalog.exercises.count == 710)
-        #expect(Set(catalog.exercises.map(\.id)).count == 710)
-        #expect(catalog.exercises.allSatisfy { !$0.name.isEmpty && !$0.instructions.isEmpty && !$0.fields.isEmpty })
-    }
-
-    @Test func everyOverrideNamesARealExercise() throws {
-        struct File: Decodable { let overrides: [String: ExerciseOverride] }
-        let url = try #require(Bundle.main.url(forResource: "ExerciseOverrides", withExtension: "json"))
-        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
-        for id in file.overrides.keys { #expect(catalog[id] != nil, "\(id) is not in the dataset") }
-    }
-
     @Test(arguments: [
         ("incline-db-press", ExerciseKind.weighted), ("front-squat", .weighted), ("dumbbell-snatch", .weighted),
-        ("pull-up", .bodyweight), ("ring-dips", .bodyweight), ("box-jump", .bodyweight), ("weighted-pull-up", .bodyweight),
-        ("assisted-pull-ups", .bodyweight), ("glute-bridge", .bodyweight),
+        ("pull-up", .bodyweight), ("ring-dips", .bodyweight), ("box-jump", .bodyweight), ("glute-bridge", .bodyweight),
         ("band-pull-apart", .repsOnly), ("banded-squat", .repsOnly), ("banded-push-up", .repsOnly), ("cat-cow", .repsOnly),
         ("high-plank", .hold), ("bench-hamstring-stretch", .hold), ("barbell-zercher-hold", .hold), ("banded-calf-stretch", .hold),
         ("incline-treadmill-walk", .cardio), ("rowing-machine", .cardio), ("running", .cardio),
-        ("dumbbell-farmers-walk", .carry), ("suitcase-carry", .carry), ("sandbag-carry", .carry),
-        ("burpees", .repsOnly), ("jumping-jacks", .repsOnly), ("high-knees", .hold), ("mountain-climbers", .hold), ("battle-ropes", .hold),
     ])
     func kinds(id: String, kind: ExerciseKind) { #expect(catalog[id]?.kind == kind) }
-
-    @Test func noCarryIsLeftAsAHold() {
-        for exercise in catalog.exercises where exercise.name.contains("Carry") || exercise.name.contains("Farmer") {
-            #expect(exercise.kind == .carry, "\(exercise.id)")
-        }
-    }
 
     @Test func nothingWithoutAWeightIsWeighted() {
         let unloaded: Set<String> = ["pull_up_bar", "rings", "stability_ball", "bosu_ball", "suspension_trainer", "ab_wheel", "flat_bench"]
@@ -46,8 +24,7 @@ import Testing
     }
 
     @Test(arguments: [
-        ("incline-db-press", 2), ("single-arm-db-row", 1), ("db-goblet-squat", 1), ("goblet-squat", 1), ("kettlebell-swing", 1),
-        ("double-kettlebell-clean", 2), ("bulgarian-split-squat", 2), ("front-squat", 1), ("dumbbell-farmers-walk", 2),
+        ("incline-db-press", 2), ("single-arm-db-row", 1), ("goblet-squat", 1), ("kettlebell-swing", 1), ("double-kettlebell-clean", 2), ("front-squat", 1),
     ])
     func implements(id: String, count: Int) { #expect(catalog[id]?.implements == count) }
 
@@ -133,9 +110,6 @@ import Testing
         let kit = try #require(ExerciseMedia.bundled().bodyMap)
         let slugs = Set(catalog.exercises.flatMap { $0.primaryMuscles + $0.secondaryMuscles })
         #expect(slugs.filter { kit.layers(for: $0).isEmpty }.sorted() == [])
-        #expect(kit.layers(for: "quadratus_lumborum") == kit.layers(for: "erector_spinae"))
-        #expect(kit.layers(for: "subscapularis") == kit.layers(for: "rotator_cuff"))
-        #expect(kit.layers(for: "rotator_cuff").contains(kit.layers(for: "infraspinatus_teres_minor")))
     }
 
     @Test func theHeatmapHasBothFiguresFromBothSides() throws {

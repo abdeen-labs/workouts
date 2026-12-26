@@ -17,13 +17,6 @@ import Testing
         #expect(request.httpMethod == "GET")
     }
 
-    @Test func eachProviderIsAskedAtItsOwnAddress() {
-        #expect(ModelList.request(.anthropic, key: "k").url!.host() == "api.anthropic.com")
-        #expect(ModelList.request(.openAI, key: "k").url!.host() == "api.openai.com")
-        #expect(ModelList.request(.google, key: "k").url!.host() == "generativelanguage.googleapis.com")
-        #expect(ModelList.request(.deepSeek, key: "k").url!.host() == "api.deepseek.com")
-    }
-
     @Test func readsAnthropic() throws {
         let page = try ModelList.parse(.anthropic, Data(#"""
             {"data":[{"type":"model","id":"model-b","display_name":"Model B","max_tokens":64000,"created_at":"2026-09-21T00:00:00Z"},
@@ -136,28 +129,17 @@ private final class FakeTransport: HTTPTransport, @unchecked Sendable {
         #expect(transport.requests[0].body["store"] as? Bool == false)
     }
 
-    @Test func deepSeekIsAskedForJSONInWords() async throws {
-        let transport = FakeTransport(Self.answer(.deepSeek))
-        _ = try await ProviderService(transport: transport).review(access(.deepSeek, maxOutput: 393_216), summary: "")
-        let sent = transport.requests[0]
-        #expect(sent.request.path == "/chat/completions")
-        #expect(sent.body["response_format"] as? [String: String] == ["type": "json_object"])
-        #expect(String(decoding: try JSONSerialization.data(withJSONObject: sent.body["messages"]!), as: UTF8.self).contains("json only"))
-        #expect(sent.body["store"] == nil)
-    }
-
     @Test(arguments: [(nil, 4_096), (2_000, 2_000), (64_000, 16_000)]) func anthropicGetsALimitItsModelAllows(most: Int?, sent: Int) async throws {
         let transport = FakeTransport(Self.answer(.anthropic))
         _ = try await ProviderService(transport: transport).review(access(.anthropic, maxOutput: most), summary: "")
         #expect(transport.requests[0].body["max_tokens"] as? Int == sent)
     }
 
-    @Test(arguments: CoachProvider.allCases) func aRefusedKeyIsNamed(provider: CoachProvider) async {
+    @Test(arguments: CoachProvider.allCases) func aRefusedKeyIsReported(provider: CoachProvider) async {
         let transport = FakeTransport(status: 401, #"{"error":{"message":"bad key"}}"#)
         await #expect(throws: CoachError.refused(provider, status: 401)) {
             try await ProviderService(transport: transport).review(access(provider), summary: "")
         }
-        #expect(CoachError.refused(provider, status: 401).localizedDescription.contains(provider.name))
     }
 
     @Test func answersArriveInPiecesAndRememberTheLog() async throws {

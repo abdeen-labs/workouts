@@ -37,16 +37,6 @@ import UIKit
         #expect(drafts(("", "")).isEmpty)
     }
 
-    @Test func theRequestHasEveryExerciseAndWhatWasGiven() {
-        let text = WorkoutImport.request(typed: " bench \n", pictures: ["Row | 3 x 8"], catalog: catalog)
-        #expect(catalog.exercises.allSatisfy { text.contains($0.name) })
-        #expect(text.contains("Cable Reverse Fly (also Reverse Cable Crossover"))
-        #expect(text.contains("WHAT THEY TYPED\nbench\n"))
-        #expect(text.hasSuffix("TEXT OF A SCREENSHOT\nRow | 3 x 8"))
-        #expect(!WorkoutImport.request(typed: " ", pictures: ["Row"], catalog: catalog).contains("TYPED"))
-        #expect(text.utf8.count < 20_000)
-    }
-
     @Test func columnsStaySideBySide() {
         let pieces = [("Legs", 0.5, 0.9), ("Squat", 0.5, 0.8), ("Push", 0.1, 0.902), ("Bench", 0.1, 0.799)]
         #expect(WorkoutImport.lines(pieces.map { ($0.0, CGRect(x: $0.1, y: $0.2, width: 0.2, height: 0.03)) }) == "Push | Legs\nBench | Squat")

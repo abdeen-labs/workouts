@@ -36,6 +36,44 @@
     "%@ cal" : {
 
     },
+    "%@ XP to level %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ XP to level %2$lld"
+          }
+        }
+      }
+    },
+    "1 set" : {
+
+    },
+    "A set is %lld XP, a workout %lld, a new best or a goal of the week %lld, and a trophy %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A set is %1$lld XP, a workout %2$lld, a new best or a goal of the week %3$lld, and a trophy %4$lld."
+          }
+        }
+      }
+    },
+    "Add %@" : {
+
+    },
+    "Add exercises" : {
+
+    },
+    "Add to %@" : {
+
+    },
+    "All exercises" : {
+
+    },
+    "All trophies" : {
+
+    },
     "%@ carbs" : {
 
     },
@@ -48,7 +86,31 @@
     "%@ each" : {
 
     },
+    "Couldn't read your API key from the Keychain. Try adding it again in Settings." : {
+
+    },
+    "Counts toward your streak" : {
+
+    },
+    "day" : {
+
+    },
+    "Do %lld sets" : {
+
+    },
+    "Enter %@" : {
+
+    },
+    "Exercise options" : {
+
+    },
     "%@ fat" : {
+
+    },
+    "Finish workout" : {
+
+    },
+    "Full Body" : {
 
     },
     "%@ g" : {
@@ -69,6 +131,67 @@
           }
         }
       }
+    },
+    "How to do it" : {
+
+    },
+    "%lld-day streak" : {
+
+    },
+    "Log %@" : {
+
+    },
+    "Log %lld reps" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Log %lld rep"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Log %lld reps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Lower Body" : {
+
+    },
+    "Make it a set" : {
+
+    },
+    "Make it a warm-up" : {
+
+    },
+    "Move to" : {
+
+    },
+    "muscle group" : {
+
+    },
+    "muscle groups" : {
+
+    },
+    "Next: %@" : {
+
+    },
+    "Next trophies" : {
+
+    },
+    "Other workouts" : {
+
+    },
+    "Past workouts" : {
+
     },
     "%@ protein" : {
 
@@ -102,20 +225,7 @@
         }
       }
     },
-    "%@ to level %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ to level %2$lld"
-          }
-        }
-      }
-    },
     "%@ today" : {
-
-    },
-    "%@ XP" : {
 
     },
     "%@, %@" : {
@@ -369,9 +479,6 @@
         }
       }
     },
-    "%lld trophies" : {
-
-    },
     "%lld workouts are already in your log." : {
       "localizations" : {
         "en" : {
@@ -425,9 +532,6 @@
     "+%@ XP" : {
 
     },
-    "1 trophy" : {
-
-    },
     "15 seconds less" : {
 
     },
@@ -436,16 +540,6 @@
     },
     "A set counts in full for the muscles an exercise targets, and as half for those that help." : {
 
-    },
-    "A set is %lld XP, a workout %lld, a new best %lld, and a trophy %lld." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "A set is %1$lld XP, a workout %2$lld, a new best %3$lld, and a trophy %4$lld."
-          }
-        }
-      }
     },
     "Abductors" : {
 
@@ -456,16 +550,10 @@
     "Add %lld" : {
 
     },
-    "Add a workout or a rest day." : {
-
-    },
     "Add an API key to get weekly reviews, ask questions, and have your workouts made and planned." : {
 
     },
     "Add another API key" : {
-
-    },
-    "Add another workout to this day." : {
 
     },
     "Add API key" : {
@@ -542,9 +630,6 @@
 
     },
     "Amethyst" : {
-
-    },
-    "Anything else?" : {
 
     },
     "API key" : {
@@ -716,9 +801,6 @@
     "Couldn't read the response." : {
 
     },
-    "Couldn't read your API key from the Keychain. Try adding it again in Profile." : {
-
-    },
     "Couldn't save this photo." : {
 
     },
@@ -880,9 +962,6 @@
 
     },
     "End workout?" : {
-
-    },
-    "Enter a value" : {
 
     },
     "Equipment" : {
@@ -1179,12 +1258,6 @@
     "Make workout" : {
 
     },
-    "Makes it a set" : {
-
-    },
-    "Makes it a warm-up" : {
-
-    },
     "Making your workout…" : {
 
     },
@@ -1374,16 +1447,6 @@
     "Overhead presses" : {
 
     },
-    "Page %lld of %lld" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Page %1$lld of %2$lld"
-          }
-        }
-      }
-    },
     "Paste a list of exercises, or describe the workout you want" : {
 
     },
@@ -1517,9 +1580,6 @@
     "Reorder %@" : {
 
     },
-    "Replace" : {
-
-    },
     "reps" : {
 
     },
@@ -1541,10 +1601,10 @@
     "Rest" : {
 
     },
-    "Rest day" : {
+    "Rest %@" : {
 
     },
-    "Rest days count toward your streak." : {
+    "Rest day" : {
 
     },
     "Rest for %@" : {
@@ -1689,6 +1749,9 @@
         }
       }
     },
+    "Set options" : {
+
+    },
     "sets" : {
 
     },
@@ -1716,7 +1779,7 @@
     "Show nutrition" : {
 
     },
-    "Shows exercise instructions and alternatives" : {
+    "Shows how to do it" : {
 
     },
     "Side delts" : {
@@ -1749,6 +1812,12 @@
     "Start" : {
 
     },
+    "Start %@" : {
+
+    },
+    "Start timer" : {
+
+    },
     "Start ${workout}" : {
 
     },
@@ -1762,9 +1831,6 @@
 
     },
     "Stop" : {
-
-    },
-    "Stop segment" : {
 
     },
     "Stop timer" : {
@@ -1785,7 +1851,13 @@
     "Superset with %@" : {
 
     },
-    "Swap for" : {
+    "Swap %@" : {
+
+    },
+    "Swap exercise" : {
+
+    },
+    "Take a rest day" : {
 
     },
     "Take out of superset" : {
@@ -1825,6 +1897,9 @@
 
     },
     "This week" : {
+
+    },
+    "This week's goals" : {
 
     },
     "This will also remove it from any scheduled days. Your past workout history won't be affected." : {
@@ -1869,6 +1944,15 @@
     "Track heart rate" : {
 
     },
+    "Train %lld muscle groups" : {
+
+    },
+    "Train on 1 day" : {
+
+    },
+    "Train on %lld days" : {
+
+    },
     "Traps" : {
 
     },
@@ -1876,6 +1960,9 @@
 
     },
     "Triceps extensions" : {
+
+    },
+    "Trophies" : {
 
     },
     "Trophies · %@" : {
@@ -1902,10 +1989,10 @@
     "Units" : {
 
     },
-    "Use the Coach" : {
+    "Upper Body" : {
 
     },
-    "View workout" : {
+    "Use the Coach" : {
 
     },
     "Volume per muscle group" : {
@@ -1984,6 +2071,9 @@
 
     },
     "Your saved chats won't be deleted." : {
+
+    },
+    "Your workouts" : {
 
     }
   },

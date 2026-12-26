@@ -19,7 +19,11 @@ struct WorkoutFace: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var textSize
 
-    static let radius: CGFloat = 24
+    static let radius: CGFloat = 24, rowRadius: CGFloat = 20
+    /// How high the figure is in a row.
+    static let thumbnail: CGFloat = 64
+
+    static func thumbnail(_ exercises: [Exercise]) -> BodyMap { BodyMap(exercises: exercises, height: thumbnail, style: .closeUp) }
 
     struct Line: Equatable {
         enum Look { case usual, added, removed }

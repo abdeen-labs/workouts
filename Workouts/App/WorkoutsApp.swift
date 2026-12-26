@@ -50,7 +50,7 @@ struct WorkoutsApp: App {
     }
 
     #if DEBUG
-    /// Shows the log that was just picked in Profile.
+    /// Shows the log that was just picked in Settings.
     private func reopen() {
         // A sheet would stay up without the screen it came from.
         let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }

@@ -7,15 +7,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/workout.png" width="24%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, and the rest timer">
-  <img src="docs/summary.png" width="24%" alt="Workout summary showing duration, total sets, weight lifted, the XP earned, a body map of the muscles worked, and new bests">
-  <img src="docs/progress.png" width="24%" alt="Progress screen with the level and trophies, weekly totals, a body map of the muscles trained this week, and a monthly calendar">
-  <img src="docs/coach.png" width="24%" alt="Coach chat where a request for a push day became a new workout, planned for Saturday, with a body map and an Undo button">
+  <img src="docs/workout.png" width="19%" alt="Active workout screen showing one logged set, two sets from last time as gray placeholders, the rest timer, and the button that logs the next set">
+  <img src="docs/summary.png" width="19%" alt="Workout summary with the level in a ring, the XP earned, the streak, duration, total sets, weight lifted, the goals of the week, and new bests">
+  <img src="docs/profile.png" width="19%" alt="Profile with the level around the photo, streaks, the goals of the week, and the next trophies">
+  <img src="docs/progress.png" width="19%" alt="Progress screen with weekly totals, a body map of the muscles trained this week, and a monthly calendar">
+  <img src="docs/coach.png" width="19%" alt="Coach chat where a request for a push day became a new workout, planned for Saturday, with a body map and an Undo button">
 </p>
 
 ## Features
 
 - Shows your previous sets in gray as placeholders while you train. Sets are only saved and counted once you enter them.
+- Has one main button during a workout that always does the next thing: log the set with last time's numbers, start or stop a timer, go to the next exercise, or finish.
+- Starts any of your workouts in one tap, planned or not.
 - Includes over 700 exercises with fields tailored to each movement, including weight per hand, reps per side, timed holds, distance, and treadmill incline.
 - Lets you add your own exercises when one is missing.
 - Supports supersets, which take turns set by set, and warm-up sets, which do not count toward totals or bests.
@@ -25,7 +28,10 @@
 - Works with Shortcuts and Siri to start a workout, log the next set, or skip rest.
 - Lets you build reusable workouts, schedule them on any day, and mark rest days without breaking your streak.
 - Can remind you of a planned workout, and of your streak on a day that would end it, at times you choose.
+- Lists every past workout, where you can still correct a number.
 - Tracks weekly totals, sets per muscle, monthly consistency, and per-exercise progress with an estimated one-rep max.
+- Sets three goals each week from what you usually do: days to train, sets to do, and muscle groups to cover. Each one gives XP.
+- Shows what a workout earned as soon as you finish it, and your level, streaks, goals, and trophies in Profile.
 - Gives XP, levels, and trophies for the weight, reps, and sets of each kind of lift, the volume of each muscle group, and what you do with barbells, dumbbells, and other equipment, all worked out from your log. Each trophy is a statue that starts in copper and moves up through iron, gold, and diamond to opal.
 - Turns a pasted list or a screenshot into workouts you can check before saving, if you add an API key.
 - Offers an optional AI Coach if you add an API key from Anthropic, OpenAI, Google, or DeepSeek. You can pick any available model for weekly reviews and chats, or turn the Coach off to remove its tab.
@@ -69,7 +75,7 @@ open Workouts.xcodeproj
 - `scripts/fetch-data.sh` downloads the exercise dataset from RepDB, which cannot be redistributed in this repository.
 - When Xcode asks about the macro from AnyLanguageModel, choose Trust & Enable.
 - To run on your iPhone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and add your Apple team ID.
-- Debug builds include sample logs under Profile > Sample data.
+- Debug builds include sample logs under Profile > Settings > Sample data.
 
 See [AGENTS.md](AGENTS.md) for project layout, architecture notes, and testing instructions.
 

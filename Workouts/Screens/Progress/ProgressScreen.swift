@@ -5,7 +5,7 @@
 import SwiftUI
 
 enum ProgressPage: Hashable {
-    case exercise(String), muscles, nutrition, trophies, trophy(Track), lifts, regions, equipment
+    case exercise(String), workouts, muscles, nutrition, trophies, trophy(Track), lifts, regions, equipment
 }
 
 struct ProgressScreen: View {
@@ -19,18 +19,7 @@ struct ProgressScreen: View {
             overview
                 .swipeBack()
                 .toolbarVisibility(.hidden, for: .navigationBar)
-                .navigationDestination(for: Page.self) { page in
-                    switch page {
-                    case .exercise(let id): ExerciseHistoryView(exerciseID: id).swipeBack()
-                    case .muscles: MuscleSetsView().swipeBack()
-                    case .nutrition: NutritionView().swipeBack()
-                    case .trophies: TrophiesView().swipeBack()
-                    case .trophy(let track): TrophyPage(track: track).swipeBack()
-                    case .lifts: LiftTrophiesView().swipeBack()
-                    case .regions: RegionTrophiesView().swipeBack()
-                    case .equipment: EquipmentTrophiesView().swipeBack()
-                    }
-                }
+                .progressPages()
         }
         #if DEBUG
         .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [DebugPages.page(id)] } }
@@ -43,14 +32,6 @@ struct ProgressScreen: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 Text("Progress").type(30, .semibold, em: -0.02).accessibilityAddTraits(.isHeader)
-                if !history.sessions.isEmpty {
-                    let rewards = app.library.rewards, count = rewards.collection.count
-                    NavigationLink(value: Page.trophies) {
-                        LevelRow(level: rewards.level) { RowValue(value: count == 1 ? String(localized: "1 trophy") : String(localized: "\(count) trophies")) }
-                    }
-                    .buttonStyle(.quiet)
-                    .padding(.top, 12)
-                }
                 SectionLabel(String(localized: "This week")).padding(.top, 22).padding(.bottom, 4)
                 HStack(alignment: .top, spacing: 0) {
                     Stat(value: week.workouts.formatted(), label: week.workouts == 1 ? String(localized: "workout") : String(localized: "workouts"), size: 24)
@@ -66,6 +47,20 @@ struct ProgressScreen: View {
                 }
                 SectionLabel(app.today.date().formatted(.dateTime.month(.wide))).padding(.top, 24).padding(.bottom, 4)
                 MonthGrid(today: app.today, log: app.library.dayLog).padding(.top, 10)
+                if !history.sessions.isEmpty {
+                    NavigationLink(value: Page.workouts) {
+                        HStack(spacing: 12) {
+                            Text("Past workouts").type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
+                            RowValue(value: history.sessions.count.formatted())
+                        }
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 52)
+                        .hairline()
+                        .accessibilityElement(children: .combine)
+                    }
+                    .buttonStyle(.quiet)
+                    .padding(.top, 14)
+                }
                 SectionLabel(String(localized: "Exercises")).padding(.top, 24).padding(.bottom, 4)
                 let ids = history.recentExerciseIDs
                 if ids.isEmpty {
@@ -126,6 +121,28 @@ struct ProgressScreen: View {
         .frame(minHeight: 60)
         .hairline()
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// The pages that Progress and Profile open.
+    func progressPages() -> some View {
+        navigationDestination(for: ProgressPage.self) { page in
+            Group {
+                switch page {
+                case .exercise(let id): ExerciseHistoryView(exerciseID: id)
+                case .workouts: PastWorkoutsView()
+                case .muscles: MuscleSetsView()
+                case .nutrition: NutritionView()
+                case .trophies: TrophiesView()
+                case .trophy(let track): TrophyPage(track: track)
+                case .lifts: LiftTrophiesView()
+                case .regions: RegionTrophiesView()
+                case .equipment: EquipmentTrophiesView()
+                }
+            }
+            .swipeBack()
+        }
     }
 }
 

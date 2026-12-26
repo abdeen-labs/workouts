@@ -15,11 +15,12 @@ final class Library {
     @ObservationIgnored let now: () -> Date
 
     /// All exercises there are, with the user's own.
-    private(set) var catalog: Catalog
+    private(set) var catalog: Catalog { didSet { rewarded = nil } }
     /// The user's own, by name.
     private(set) var ownExercises: [CustomExercise] = []
 
-    private(set) var history = History()
+    private(set) var history = History() { didSet { rewarded = nil } }
+    @ObservationIgnored private var rewarded: (log: DayLog, rewards: Rewards)?
     private(set) var workouts: [Workout] = []
     private(set) var plans: [DayKey: [PlanItem]] = [:]
     /// The running session, if there is one.
@@ -86,8 +87,15 @@ final class Library {
                       doneDays: done, activeDay: active?.day, firstDay: firstUse, today: today)
     }
 
-    /// Worked out each time, so read it once for a screen.
-    var rewards: Rewards { Rewards(history: history, catalog: catalog, log: dayLog) }
+    /// Worked out again when the log, the exercises or the days change.
+    var rewards: Rewards {
+        // Reading all three also makes the screen follow them.
+        let history = history, catalog = catalog, log = dayLog
+        if let rewarded, rewarded.log == log { return rewarded.rewards }
+        let rewards = Rewards(history: history, catalog: catalog, log: log)
+        rewarded = (log, rewards)
+        return rewards
+    }
 
     /// Plans for a day that have not been started.
     func openPlans(on day: DayKey) -> [PlanItem] {
@@ -141,6 +149,13 @@ final class Library {
         save()
         reloadPlans()
         return true
+    }
+
+    /// Puts it on another day, and leaves it where it is when that is not possible.
+    @discardableResult
+    func move(_ item: PlanItem, _ workout: Workout, to day: DayKey) -> Bool {
+        guard day != item.day, DayRules.canChangePlan(item.day, today: today), !startedPlanIDs.contains(item.id), plan(workout, on: day) != nil else { return false }
+        return remove(item)
     }
 
     func canSetPlans(_ workouts: [Workout?], on day: DayKey) -> Bool {

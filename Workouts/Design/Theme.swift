@@ -128,6 +128,26 @@ extension ButtonStyle where Self == QuietButton {
     static func quiet(_ haptic: Haptic) -> QuietButton { QuietButton(haptic: haptic) }
 }
 
+/// Three dots that open what can be done with the thing they are next to.
+struct MoreMenu<Items: View>: View {
+    let label: LocalizedStringKey
+    @ViewBuilder var items: Items
+
+    init(_ label: LocalizedStringKey, @ViewBuilder items: () -> Items) {
+        self.label = label
+        self.items = items()
+    }
+
+    var body: some View {
+        Menu { items } label: {
+            Icon("ellipsis", size: 18).foregroundStyle(Palette.secondary).frame(width: Metric.touch, height: Metric.touch, alignment: .trailing)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.quiet)
+        .accessibilityLabel(Text(label))
+    }
+}
+
 struct Icon: View {
     let name: String
     var size: CGFloat = 20

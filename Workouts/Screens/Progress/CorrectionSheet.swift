@@ -64,7 +64,7 @@ struct CorrectionSheet: View {
                 cell(fields[0], row, logged, 38)
                 Text(verbatim: "×").type(20).foregroundStyle(Palette.placeholder).frame(maxWidth: .infinity).accessibilityHidden(true)
                 cell(fields[1], row, logged, 38)
-            case .single, .hold:
+            case .single:
                 cell(fields[0], row, logged, 38)
                 Color.clear.frame(width: 28, height: 1)
             case .many: ForEach(fields, id: \.self) { cell($0, row, logged, 24) }

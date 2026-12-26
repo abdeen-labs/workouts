@@ -17,3 +17,20 @@ struct ProgressLine: View {
         .accessibilityHidden(true)
     }
 }
+
+/// The same as a ring, around something.
+struct ProgressRing: View {
+    let fraction: Double
+    var width: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(Palette.upcoming, lineWidth: width)
+            Circle().inset(by: width / 2).trim(from: 0, to: fraction).stroke(Palette.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                // The round end would show as a dot.
+                .opacity(fraction > 0 ? 1 : 0)
+        }
+        .accessibilityHidden(true)
+    }
+}

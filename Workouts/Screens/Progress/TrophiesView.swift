@@ -4,52 +4,27 @@
 
 import SwiftUI
 
-/// Progress > Level: what comes next, and the trophies as good as they have got.
+/// Profile > All trophies: as good as they have got, and the way to those of each lift, muscle group and kind of equipment.
 struct TrophiesView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
-    /// Lifts that were not done for this long are not suggested.
-    private static var recentDays: Int { 30 }
-    private static var suggested: Int { 3 }
-
     var body: some View {
-        let rewards = app.library.rewards, level = rewards.level, history = app.library.history
-        let recent = Set(history.sessions.filter { $0.day.days(until: app.today) <= Self.recentDays }.flatMap { $0.exercises.map(\.exerciseID) })
-        let done = history.recentExerciseIDs.filter(recent.contains).compactMap { app.catalog[$0] }
-        let groups = Set(done.flatMap(Track.Subject.groups(of:)))
-        let lifts = done.compactMap(Lift.init).reduce(into: [Lift]()) { if !$0.contains($1) { $0.append($1) } }
-        let subjects = lifts.map(Track.Subject.lift) + Track.Subject.groups.filter(groups.contains)
-        let closest = rewards.closest(Self.suggested, among: subjects, units: app.settings.units)
+        let rewards = app.library.rewards, trophies = rewards.collection
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 BackButton { dismiss() }
-                Text("Level \(level.number)").type(28, .semibold, em: -0.02, digits: true).padding(.top, 4).accessibilityAddTraits(.isHeader)
-                ProgressLine(fraction: level.fraction).padding(.top, 16)
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("\(level.xp.formatted()) XP").frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(level.left.formatted()) to level \(level.number + 1)").multilineTextAlignment(.trailing)
-                }
-                .type(13, digits: true).foregroundStyle(Palette.secondary).padding(.top, 10)
-                if !closest.isEmpty {
-                    SectionLabel(String(localized: "Next")).padding(.top, 28).padding(.bottom, 4)
-                    ForEach(closest) { StandingRow(standing: $0, title: $0.track.subject.name ?? $0.track.title, showsNext: true) }
-                }
+                Text("Trophies").type(28, .semibold, em: -0.02).padding(.top, 4).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                 if Lift.allCases.contains(where: { !rewards.standings(for: .lift($0), units: app.settings.units).isEmpty }) {
                     row(String(localized: "Exercises"), .lifts)
                 }
                 let logged = Set(Track.Subject.groups.filter { !rewards.standings(for: $0, units: app.settings.units).isEmpty })
                 if !logged.isDisjoint(with: Track.Subject.regions) { row(String(localized: "Volume per muscle group"), .regions) }
                 if !logged.isSubset(of: Track.Subject.regions) { row(String(localized: "Equipment"), .equipment) }
-                let trophies = rewards.collection
-                if !trophies.isEmpty {
-                    SectionLabel(String(localized: "Trophies · \(trophies.count)")).padding(.top, 28).padding(.bottom, 14)
-                    TrophyGrid(trophies: trophies) { trophy, cell in
-                        NavigationLink(value: ProgressPage.trophy(trophy.track)) { cell }.buttonStyle(.quiet)
-                    }
+                TrophyGrid(trophies: trophies) { trophy, cell in
+                    NavigationLink(value: ProgressPage.trophy(trophy.track)) { cell }.buttonStyle(.quiet)
                 }
-                Explanation("A set is \(Rewards.XP.set) XP, a workout \(Rewards.XP.workout), a new best \(Rewards.XP.best), and a trophy \(Rewards.XP.trophy).")
-                    .padding(.top, 28)
+                .padding(.top, 28)
             }
             .padding(.horizontal, Metric.margin)
             .padding(.bottom, 24)
@@ -172,26 +147,6 @@ extension Standing {
     /// "205 of 225 lb".
     func progress(to amount: Amount) -> String {
         String(localized: "\(Format.number(now, track.goal)) of \(Format.amount(amount, track.goal))")
-    }
-}
-
-/// The level, and how far it is to the next.
-struct LevelRow<Trailing: View>: View {
-    let level: Level
-    var isNew = false
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                (isNew ? Text("You reached level \(level.number)") : Text("Level \(level.number)")).type(16, .medium, digits: true).frame(maxWidth: .infinity, alignment: .leading)
-                trailing
-            }
-            ProgressLine(fraction: level.fraction)
-        }
-        .frame(minHeight: Metric.touch)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
     }
 }
 

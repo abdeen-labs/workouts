@@ -6,7 +6,7 @@
 import SwiftData
 import SwiftUI
 
-/// Made-up logs to try the app with, picked in Profile. Each has a store, settings and a photo of its own, so the user's
+/// Made-up logs to try the app with, picked in Settings. Each has a store, settings and a photo of its own, so the user's
 /// log is never touched. What is changed in one stays until it is started over. Only the Coach's keys and model are the
 /// user's own.
 @MainActor

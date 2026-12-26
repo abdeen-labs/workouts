@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// What was done in one past workout, and the way to delete it. Numbers are corrected from the exercise's own page.
+/// What was done in one past workout. A tap on an exercise corrects its numbers, and the whole workout can be deleted.
 struct SessionSheet: View {
     let id: UUID
     @Environment(AppModel.self) private var app
@@ -12,6 +12,7 @@ struct SessionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isAsking = false
     @State private var isDeleted = false
+    @State private var correcting: ExerciseHistoryView.Entry?
 
     private static let figure: CGFloat = 124
 
@@ -24,8 +25,12 @@ struct SessionSheet: View {
                     ForEach(session.exercises.supersets(\.superset), id: \.first?.id) { group in
                         VStack(spacing: 0) {
                             ForEach(group) { exercise in
-                                LoggedPart(exercise: exercise, name: app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID,
-                                           best: bests[exercise.exerciseID]?.values, units: app.settings.units)
+                                Button { correcting = .init(session: id, exercise: exercise.id) } label: {
+                                    LoggedPart(exercise: exercise, name: app.catalog[exercise.exerciseID]?.name ?? exercise.exerciseID,
+                                               best: bests[exercise.exerciseID]?.values, units: app.settings.units)
+                                }
+                                .buttonStyle(.quiet)
+                                .accessibilityHint(Text("Edit the logged sets for this session"))
                                     .padding(.leading, group.count > 1 ? 14 : 0)
                                     .background {
                                         if group.count > 1 {
@@ -56,6 +61,7 @@ struct SessionSheet: View {
         .defaultScrollAnchor(isAsking ? .bottom : .top, for: .sizeChanges)
         .scrollIndicators(.hidden)
         .sheetStyle([.fraction(0.7), .large])
+        .sheet(item: $correcting) { CorrectionSheet(session: $0.session, exercise: $0.exercise) }
         // Once the sheet is gone, so it does not empty while it closes.
         .onDisappear { if isDeleted { withAnimation(.snappy) { app.delete(session: id) } } }
     }
@@ -118,6 +124,7 @@ private struct LoggedPart: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(name).type(16, .medium).frame(maxWidth: .infinity, alignment: .leading)
                 if let caption { Text(caption).type(13).foregroundStyle(Palette.secondary) }
+                Icon("chevron.right", size: 12).foregroundStyle(Palette.placeholder)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
                 ForEach(exercise.sets) { set(of: $0.values, isWarmUp: $0.isWarmUp, isBest: $0.id == bestSet) }

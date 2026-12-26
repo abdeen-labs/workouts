@@ -129,6 +129,44 @@ final class WorkoutController {
         engine.rest(after: row, of: exercise)
     }
 
+    // MARK: The main button
+
+    /// The one thing to do next. The button at the bottom always does it.
+    enum Step: Equatable {
+        /// With last time's numbers where nothing was typed.
+        case log(row: UUID, SetValues)
+        case enter(row: UUID, SetField)
+        case startClock(row: UUID)
+        case stopClock
+        case go(to: UUID)
+        case finish
+    }
+
+    var step: Step {
+        if engine.runningClock != nil { return .stopClock }
+        let exercise = engine.current
+        if let row = engine.openRow(of: exercise), let i = exercise.rows.firstIndex(where: { $0.id == row.id }) {
+            if exercise.kind.isTimed { return .startClock(row: row.id) }
+            let filled = row.values.filled(from: engine.placeholders(for: exercise)[i])
+            if filled.counts(as: exercise.kind) { return .log(row: row.id, filled) }
+            let fields = engine.info(exercise)?.fields ?? [.reps, .weight]
+            return .enter(row: row.id, fields.first { row.values.number($0) == nil } ?? fields[0])
+        }
+        return engine.unfinished.map { .go(to: $0.id) } ?? .finish
+    }
+
+    /// Does it, apart from the two that move the screen.
+    func perform(_ step: Step) {
+        let exercise = engine.current
+        switch step {
+        case .log(let row, _): engine.logPlaceholder(row: row, of: exercise)
+        case .enter(let row, let field): open(field, row: row, of: exercise)
+        case .startClock(let row): engine.startClock(row: row, of: exercise)
+        case .stopClock: if let clock = engine.runningClock { engine.stopClock(row: clock.row.id, of: clock.exercise) }
+        case .go, .finish: break
+        }
+    }
+
     /// "Last time 9 × 60"
     var hint: String {
         guard let target, let exercise = exercise(target.exercise), let row = exercise.rows.first(where: { $0.id == target.row }) else { return "" }

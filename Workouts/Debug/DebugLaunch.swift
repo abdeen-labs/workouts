@@ -194,13 +194,13 @@ enum DebugLaunch {
     }
 }
 
-/// `-page units|exercises|import|reminders|health|coach|provider|key|model|sources|samples` opens Profile on that page. `-open chat` opens the newest chat
+/// `-page units|exercises|import|reminders|health|coach|provider|key|model|sources|samples` with `-show settings` opens that page. `-open chat` opens the newest chat
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
 enum DebugPages {
     /// `-exercise` with an exercise's ID, a page, or one trophy: `squat:weight`, `chest:volume`, `training:streak`.
     static func page(_ id: String) -> ProgressPage {
-        let pages: [String: ProgressPage] = ["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies, "lifts": .lifts, "regions": .regions,
+        let pages: [String: ProgressPage] = ["muscles": .muscles, "past": .workouts, "nutrition": .nutrition, "trophies": .trophies, "lifts": .lifts, "regions": .regions,
                                              "equipment": .equipment]
         let parts = id.split(separator: ":").map(String.init)
         guard parts.count == 2, let goal = Goal.allCases.first(where: { "\($0)" == parts[1] }) else { return pages[id] ?? .exercise(id) }
@@ -251,9 +251,9 @@ struct DebugStage<Content: View>: View {
         switch screen {
         case "list": if let engine = app.engine { ExerciseListSheet(engine: engine) }
         case "end": if let engine = app.engine { EndSheet(engine: engine) }
+        case "swap": if let engine = app.engine { SwapSheet(exercise: engine.current, engine: engine) }
         case "form": if let engine = app.engine { FormSheet(exercise: engine.current, engine: engine) }
-        case "add": AddSheet(day: day)
-        case "change": if let item = app.library.openPlans(on: day).first { ChangePlanSheet(item: item) {} }
+        case "workout": if let workout = app.library.workouts.first(where: { $0.name == "Lower Body" }) { WorkoutPage(task: WorkoutTask(workout, day: day)) }
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }
         case "picker": PickerSheet { _, _ in }
@@ -261,7 +261,7 @@ struct DebugStage<Content: View>: View {
         case "import": ImportSheet { _ in }
         case "muscle": FilterSheet(title: "Muscle", options: MuscleGroup.allCases.map { ($0, $0.name) }, selection: .constant(.chest))
         case "equipment": FilterSheet(title: "Equipment", options: app.catalog.equipment.map { ($0, Equipment.name($0)) }, selection: .constant(nil))
-        case "profile": ProfileSheet()
+        case "settings": SettingsSheet()
         case "correct":
             if let last = app.library.history.entries(for: UserDefaults.standard.string(forKey: "exercise") ?? "incline-db-press").last {
                 CorrectionSheet(session: last.session.id, exercise: last.exercise.id)

@@ -5,78 +5,111 @@
 import PhotosUI
 import SwiftUI
 
-struct ProfileSheet: View {
+/// Who trains here and what it has earned: the level, the goals of the week, what comes next, and the trophies.
+struct ProfileScreen: View {
     @Environment(AppModel.self) private var app
-    @State private var route = SettingsRoute { $0.path = [.coach] }
+    @State private var path: [ProgressPage] = []
+    @State private var showsSettings = false
     @FocusState private var isNaming: Bool
 
+    private static let shown = 6
+
     var body: some View {
-        SettingsStack(route: route) { profile }
-            #if DEBUG
-            .onAppear { if let page = DebugPages.page { route.path = page } }
-            #endif
+        NavigationStack(path: $path) {
+            profile
+                .swipeBack()
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .progressPages()
+        }
+        .sheet(isPresented: $showsSettings) { SettingsSheet() }
+        .onChange(of: isNaming) { app.isTyping = isNaming }
+        .onDisappear { app.isTyping = false }
+        #if DEBUG
+        .onAppear { if let id = UserDefaults.standard.string(forKey: "exercise") { path = [DebugPages.page(id)] } }
+        #endif
     }
 
     private var profile: some View {
         @Bindable var settings = app.settings
-        let log = app.library.dayLog
+        let rewards = app.library.rewards, level = rewards.level, log = app.library.dayLog
+        let trophies = rewards.collection, next = app.library.nextTrophies(3, units: settings.units)
         return ScrollView {
-            VStack(spacing: 0) {
-                ProfilePhoto().padding(.top, 24)
-                TextField("Name", text: $settings.name, prompt: Text("Name").foregroundStyle(Palette.placeholder))
-                    .type(22, .semibold, em: -0.01)
-                    .multilineTextAlignment(.center)
-                    .textContentType(.name)
-                    .submitLabel(.done)
-                    .focused($isNaming)
-                    .frame(minHeight: Metric.touch)
-                    .padding(.top, 2)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 0) {
+                    ProfilePhoto()
+                    TextField("Name", text: $settings.name, prompt: Text("Name").foregroundStyle(Palette.placeholder))
+                        .type(22, .semibold, em: -0.01)
+                        .multilineTextAlignment(.center)
+                        .textContentType(.name)
+                        .submitLabel(.done)
+                        .focused($isNaming)
+                        .frame(minHeight: Metric.touch)
+                        .padding(.top, 6)
+                    let number = Text("Level \(level.number)").fontWeight(.semibold).foregroundStyle(Palette.primary)
+                    let left = Text("\(level.left.formatted()) XP to level \(level.number + 1)").foregroundStyle(Palette.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { number; left }
+                        VStack(spacing: 2) { number; left }
+                    }
+                    .type(15, digits: true)
+                    .accessibilityElement(children: .combine)
+                }
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    Button { showsSettings = true } label: {
+                        Icon("gearshape", size: 20).frame(width: Metric.touch, height: Metric.touch).background(Palette.control, in: .circle)
+                    }
+                    .buttonStyle(.quiet)
+                    .accessibilityLabel(Text("Settings"))
+                }
+                .padding(.top, 12)
                 HStack(alignment: .top, spacing: 0) {
                     let streak = log.currentStreak(), count = app.library.history.sessions.count
                     Stat(value: streak.formatted(), label: String(localized: "day streak"), alignment: .center)
-                    Stat(value: count.formatted(), label: count == 1 ? String(localized: "workout") : String(localized: "workouts"), alignment: .center)
                     Stat(value: log.bestStreak().formatted(), label: String(localized: "best streak"), alignment: .center)
+                    Stat(value: count.formatted(), label: count == 1 ? String(localized: "workout") : String(localized: "workouts"), alignment: .center)
                 }
-                .padding(.top, 12)
-                SectionLabel(String(localized: "Settings")).padding(.top, 26).padding(.bottom, 4)
-                row("Units", "\(settings.units.weight.rawValue) · \(Format.unit(settings.units.distance))", .units)
-                row("Body", settings.sex.title, .body)
-                row("Your exercises", app.library.ownExercises.isEmpty ? nil : app.library.ownExercises.count.formatted(), .exercises)
-                row("Reminders", reminders, .reminders)
-                row("Apple Health", settings.healthIsOn ? String(localized: "On") : String(localized: "Off"), .health)
-                row("Coach", coach, .coach)
-                ShareLink(item: ExportedLog(library: app.library), preview: SharePreview(String(localized: "Workouts export"))) {
-                    SheetRow(title: String(localized: "Export data")) { RowValue() }
+                .padding(.top, 24)
+                SectionLabel(String(localized: "This week's goals")).padding(.top, 30).padding(.bottom, 4)
+                ForEach(rewards.goals) { WeekGoalRow(goal: $0) }
+                if !next.isEmpty {
+                    SectionLabel(String(localized: "Next trophies")).padding(.top, 30).padding(.bottom, 4)
+                    ForEach(next) { StandingRow(standing: $0, title: $0.track.subject.name ?? $0.track.title, showsNext: true) }
                 }
-                .buttonStyle(.quiet)
-                row("Import data", nil, .importing)
-                row("Credits and licenses", nil, .sources)
-                #if DEBUG
-                Button { route.path.append(.samples) } label: { SheetRow(title: "Sample data") { RowValue(value: SampleData.current?.title ?? "Off") } }
+                if !trophies.isEmpty {
+                    SectionLabel(String(localized: "Trophies · \(trophies.count)")).padding(.top, 30).padding(.bottom, 14)
+                    TrophyGrid(trophies: Array(trophies.prefix(Self.shown))) { trophy, cell in
+                        NavigationLink(value: ProgressPage.trophy(trophy.track)) { cell }.buttonStyle(.quiet)
+                    }
+                    NavigationLink(value: ProgressPage.trophies) {
+                        SheetRow(title: String(localized: "All trophies"), minHeight: 52) { RowValue() }
+                    }
                     .buttonStyle(.quiet)
-                #endif
+                    .padding(.top, 12)
+                }
+                Explanation("A set is \(Rewards.XP.set) XP, a workout \(Rewards.XP.workout), a new best or a goal of the week \(Rewards.XP.best), and a trophy \(Rewards.XP.trophy).")
+                    .padding(.top, 28)
             }
             .padding(.horizontal, Metric.margin)
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(Palette.sheet.onTapGesture { isNaming = false })
+        .background(Palette.background.ignoresSafeArea().onTapGesture { isNaming = false })
     }
+}
 
-    private var reminders: String {
-        let isOn = !app.notificationsAreDenied && (app.settings.workoutReminder.isOn || app.settings.streakReminder.isOn)
-        return isOn ? String(localized: "On") : String(localized: "Off")
-    }
+extension Library {
+    /// Lifts that were not done for this long are not suggested.
+    private static var recentDays: Int { 30 }
 
-    private var coach: String {
-        if !app.settings.coachIsOn { return String(localized: "Off") }
-        return app.coach.choice?.model.name ?? (app.coach.providers.isEmpty ? String(localized: "No API key") : String(localized: "Choose a model"))
-    }
-
-    private func row(_ title: LocalizedStringResource, _ value: String?, _ page: SettingsPage) -> some View {
-        Button { route.path.append(page) } label: { SheetRow(title: String(localized: title)) { RowValue(value: value) } }
-            .buttonStyle(.quiet)
+    /// The trophies that are closest, of what was done lately.
+    func nextTrophies(_ count: Int, units: UnitPreference) -> [Standing] {
+        let recent = Set(history.sessions.filter { $0.day.days(until: today) <= Self.recentDays }.flatMap { $0.exercises.map(\.exerciseID) })
+        let done = history.recentExerciseIDs.filter(recent.contains).compactMap { catalog[$0] }
+        let groups = Set(done.flatMap(Track.Subject.groups(of:)))
+        let lifts = done.compactMap(Lift.init).reduce(into: [Lift]()) { if !$0.contains($1) { $0.append($1) } }
+        return rewards.closest(count, among: lifts.map(Track.Subject.lift) + Track.Subject.groups.filter(groups.contains), units: units)
     }
 }
 
@@ -121,7 +154,7 @@ private struct ProfilePhoto: View {
     }
 
     private var avatar: some View {
-        Avatar(size: 96)
+        LevelAvatar(size: 128, level: app.library.rewards.level, width: 5)
             .opacity(loading == nil ? 1 : 0.35)
             // A photo that is only in iCloud takes a while.
             .overlay { if loading != nil { ProgressView().tint(Palette.primary) } }
@@ -175,17 +208,14 @@ private struct PhotoPicker: UIViewControllerRepresentable {
     }
 }
 
-/// The export, written only when the user picks where it goes.
-private struct ExportedLog: Transferable {
-    let library: Library
+/// The photo in a ring that fills up to the next level.
+struct LevelAvatar: View {
+    let size: CGFloat
+    let level: Level
+    var width: CGFloat = 3
 
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .json) { item in
-            let (data, day) = try await MainActor.run { (try item.library.export().data(), item.library.today) }
-            let file = URL.temporaryDirectory.appending(path: "Workouts \(day).json")
-            try data.write(to: file, options: .atomic)
-            return SentTransferredFile(file)
-        }
+    var body: some View {
+        Avatar(size: size - 4 * width).padding(2 * width).overlay { ProgressRing(fraction: level.fraction, width: width) }
     }
 }
 

@@ -17,7 +17,7 @@ enum Goal: Hashable, Sendable, CaseIterable {
 /// The ten numbers a goal has trophies for, one in each material, lowest first. Someone who trains four times a week takes a month or two to
 /// the first, more for each one after it, and about ten years to the last, unless that is a lift few people ever do.
 /// A weight or a distance is compared in the unit it was entered in, so 225 lb and 100 kg are the same trophy, and picking other units in
-/// Profile changes nothing.
+/// Settings changes nothing.
 struct Steps: Sendable, Equatable {
     /// lb, mi or ft.
     var imperial: [Double]
@@ -200,16 +200,18 @@ struct Level: Sendable, Equatable {
     var fraction: Double { Double(xp - Self.start(of: number)) / Double(Self.start(of: number + 1) - Self.start(of: number)) }
 }
 
-/// Trophies and XP. Both are worked out from the log and never stored, so a corrected number or a deleted workout corrects them too, and
+/// Trophies, XP and the goals of the week. All are worked out from the log and never stored, so a corrected number or a deleted workout corrects them too, and
 /// imported workouts count.
 struct Rewards: Sendable {
     enum XP {
-        static let set = 10, workout = 50, best = 50, trophy = 100
+        static let set = 10, workout = 50, best = 50, goal = 50, trophy = 100
     }
 
     /// Oldest first.
     private(set) var trophies: [Trophy] = []
     private(set) var xp = 0
+    /// Of the week that today is in.
+    private(set) var goals: [WeekGoal] = []
     private var sessions: [UUID: Int] = [:]
     private var tallies: [Track: Tally] = [:]
 
@@ -242,6 +244,12 @@ struct Rewards: Sendable {
             streaks.append((day, streaks.last.map { $0.day.adding(1, calendar: calendar) == day ? $0.days + 1 : 1 } ?? 1))
         }
         var open = streaks[...]
+        var weeks: [TrainingWeek] = []
+        // There from the start, so that someone new sees what comes first.
+        for goal in Track.Subject.training.goals {
+            let track = Track(goal: goal)
+            tallies[track] = Tally(steps: .of(track))
+        }
         // Which lift an exercise is takes reading its name, and the same few come back in every workout.
         var lifts: [String: Lift?] = [:]
         func streak(through day: DayKey, _ session: UUID?) {
@@ -256,9 +264,13 @@ struct Rewards: Sendable {
             raise(Track(goal: .workouts), to: Double(i + 1), Amount(value: Double(i + 1)), day: session.day, session: session.id)
             addLifts(of: session, catalog, &lifts)
             addGroups(of: session, catalog)
-            give(XP.workout + session.setCount * XP.set + bests[i].count * XP.best, to: session.id)
+            if weeks.last?.contains(session.day) != true { weeks.append(TrainingWeek(of: session.day, after: weeks, calendar: calendar)) }
+            let reached = weeks[weeks.count - 1].add(session, catalog)
+            give(XP.workout + session.setCount * XP.set + bests[i].count * XP.best + reached * XP.goal, to: session.id)
         }
         streak(through: log.today, nil)
+        let isUnderWay = weeks.last?.contains(log.today) == true
+        goals = (isUnderWay ? weeks.last : TrainingWeek(of: log.today, after: weeks, calendar: calendar))?.goals ?? []
     }
 
     private mutating func give(_ xp: Int, to session: UUID?) {

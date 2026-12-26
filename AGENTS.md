@@ -51,6 +51,18 @@ These win over convenience. If one seems wrong, ask.
 7. Whatever the Coach can do, the user can do in the app too, because the Coach is a shortcut and never the only way. A new Coach tool needs its
    place on a screen first.
 
+## Flow
+
+- Everything about training is on Today: the day that is picked, what is planned or done on it, and below it the user's workouts. On today
+  their button starts one, on a later day it adds it, so that nobody has to plan a workout before they can start it.
+- A tap on a workout shows what is in it, and never opens the editor, because most taps are to look or to start. Edit is on its page.
+- In a running workout, the button at the bottom always does the next thing. `WorkoutController.step` says what that is. It never moves and
+  nothing else gets a wide button there, because it is pressed without looking.
+- Profile is the home of what was earned: the level, streaks, the goals of the week and the trophies. Progress has the training itself, so that each
+  thing has one place. Settings are behind the gear in Profile.
+- What can be done with something is behind the three dots next to it, `MoreMenu`, or behind a set's number. Never put an action behind a long
+  press alone, because nobody finds it there.
+
 ## Look and words
 
 - Colors come from `Palette`, sizes from `Metric`, text from `.type(size, weight)`, which follows Dynamic Type.
@@ -63,6 +75,7 @@ These win over convenience. If one seems wrong, ask.
   label.
 - American English, through the string catalogs. Texts in `Workouts/Debug` are plain strings, so they are not translated.
 - No text that explains what the reader already knows.
+- Add only what was asked for, because features for their own sake clutter the app. That something is missing is no reason to build it. Suggest it.
 - When something that was reported turns out not to be a bug, explain it and leave the screen as it is, because an addition nobody asked for is unwelcome
   even when it is meant to help. Suggest it instead of building it.
 - The workout reminder sounds like a training partner: "Upper Body today", never a count of exercises. Nobody thinks of their workout
@@ -98,8 +111,10 @@ These win over convenience. If one seems wrong, ask.
   log itself stays out of the app group: SwiftData would move it there on its own, which `Store.configuration` prevents.
 - Reminders are worked out, never stored: `Reminder.upcoming` reads them from the log and the plans, and `ReminderWriter` hands them to iOS
   again whenever those change. A reminder that is no longer true must not appear.
-- Trophies, XP and the level are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
+- Trophies, XP, the level and the goals of the week are worked out, never stored: `Rewards` reads them from the log, so a corrected number corrects them too. A trophy
   belongs to the unit a set was entered in, because picking other units must not take one away.
+- The goals of a week, `WeekGoal`, ask for a usual week of the last four and never for more than five days, because goals that keep growing push
+  people to skip their rest days. They are what pays off within days, since trophies take months.
 - A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from copper to opal. `Rewards.collection` has the
   one each goal has got to, `Rewards.ladder` all of them.
 - Trophies are for a kind of lift, a `Lift`, and never for one exercise: every row counts for Rows. An exercise is a `Lift` only if the statue shows
@@ -127,7 +142,7 @@ Tests and demos run inside the real app, with the same container and the same Ke
 
 ## Looking at a screen
 
-Profile > Sample data swaps the log for a year of training, a first week or nothing, and back. Each has a store of its own.
+Profile > Settings > Sample data swaps the log for a year of training, a first week or nothing, and back. Each has a store of its own.
 
 For one screen, use launch arguments. That data stays in memory.
 
@@ -138,12 +153,12 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 | Argument | Values |
 |---|---|
 | `-demo` | `today`, `empty` |
-| `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `lifts`, `regions` and `equipment` the trophies of those, `squat:weight`, `chest:volume` or `training:streak` one trophy in every material |
+| `-tab` | `today`, `progress`, `coach`, `profile` |
+| `-exercise` | An exercise's ID opens its history in Progress, `past` the past workouts, `muscles` the sets per muscle, `nutrition` the meals, `trophies` all trophies, `lifts`, `regions` and `equipment` the trophies of those, `squat:weight`, `chest:volume` or `training:streak` one trophy in every material |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-heart` | Stands in for a heart rate monitor: about how fast the heart beats, in the running workout and in past ones |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
-| `-show`, `-page` | One sheet, or one page of Profile. `-file` with a path opens that file on the page `import` |
+| `-show`, `-page` | One sheet. `-show settings` with `-page` opens one page of Settings, and `-file` with a path opens that file on the page `import` |
 | `-art none` | The app without the preview art, as in Release builds |
 
 `Workouts/Debug/DebugLaunch.swift` has the rest.

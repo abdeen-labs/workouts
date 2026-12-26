@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// The pages behind Profile's rows. The Coach tab opens the Coach ones by themselves.
+/// The pages behind the rows of Settings. The Coach tab opens the Coach ones by themselves.
 enum SettingsPage: Hashable {
     case units, body, exercises, importing, reminders, health, coach, provider, key(CoachProvider), model, sources, license(String)
     #if DEBUG

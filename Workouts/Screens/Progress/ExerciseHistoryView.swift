@@ -122,7 +122,7 @@ extension Headline {
     }
 }
 
-private extension String {
+extension String {
     /// Keeps "10 × 60" on one line when a list of sets wraps.
     var joinedByHardSpaces: String { replacingOccurrences(of: " ", with: "\u{00A0}") }
 }

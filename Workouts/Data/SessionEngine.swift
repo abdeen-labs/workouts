@@ -79,6 +79,13 @@ final class SessionEngine {
         return exercises[i + 1]
     }
 
+    /// Where there is something left to do, when this exercise is done: after it if possible, or else one that was skipped.
+    var unfinished: SessionExercise? {
+        if let partner { return partner }
+        let index = currentIndex
+        return (exercises[(index + 1)...] + exercises[..<index]).first(where: \.hasSetsLeft)
+    }
+
     /// The other exercise of this superset that is next, when it has sets left.
     var partner: SessionExercise? { others(after: current).first(where: \.hasSetsLeft) }
 
@@ -142,14 +149,14 @@ final class SessionEngine {
         finish(&rows, at: i, of: exercise, wasCounted: counted, isMidSet: isMidSet)
     }
 
-    /// Enters last time's numbers for a row in one go: the Live Activity's Log button.
+    /// Enters a row in one go, with last time's numbers where nothing was typed: the Log buttons in the app and on the Lock Screen.
     @discardableResult
     func logPlaceholder(row rowID: UUID, of exercise: SessionExercise) -> Bool {
         var rows = exercise.rows
-        guard let i = rows.firstIndex(where: { $0.id == rowID }), rows[i].values.isEmpty else { return false }
-        let grey = placeholders(for: exercise)[i]
-        guard grey.counts(as: exercise.kind) else { return false }
-        rows[i].values = grey
+        guard let i = rows.firstIndex(where: { $0.id == rowID }), !rows[i].values.counts(as: exercise.kind) else { return false }
+        let filled = rows[i].values.filled(from: placeholders(for: exercise)[i])
+        guard filled.counts(as: exercise.kind) else { return false }
+        rows[i].values = filled
         finish(&rows, at: i, of: exercise, wasCounted: false)
         moveOn(after: rowID, of: exercise)
         return true
@@ -208,6 +215,14 @@ final class SessionEngine {
         GreyValues.toggleWarmUp(&rows, at: i, last: library.history.lastSets(for: exercise.exerciseID))
         exercise.rows = rows
         saved()
+    }
+
+    /// Takes all numbers out of a row again. A set that is gone needs no rest.
+    func clear(row rowID: UUID, of exercise: SessionExercise) {
+        guard let i = exercise.rows.firstIndex(where: { $0.id == rowID }), !exercise.rows[i].values.isEmpty else { return }
+        exercise.rows[i].values = SetValues()
+        exercise.rows[i].enteredAt = nil
+        if rest.exerciseID == exercise.id { clearRest() } else { saved() }
     }
 
     func addRow(to exercise: SessionExercise) {
@@ -276,6 +291,13 @@ final class SessionEngine {
         let length = RestTimer.adjusted(rest.length, by: delta)
         library.setRestLength(length, for: restExercise.exerciseID)
         rest.length = length
+        saved()
+    }
+
+    /// What this exercise rests from now on, also in the rest that is running.
+    func setRestLength(_ seconds: Int, for exercise: SessionExercise) {
+        library.setRestLength(seconds, for: exercise.exerciseID)
+        if restExercise.id == exercise.id { rest.length = seconds }
         saved()
     }
 

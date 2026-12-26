@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// Progress > Level > Exercises: what was done of each kind of lift so far.
+/// Profile > All trophies > Exercises: what was done of each kind of lift so far.
 struct LiftTrophiesView: View {
     @Environment(AppModel.self) private var app
 
@@ -22,7 +22,7 @@ struct LiftTrophiesView: View {
     }
 }
 
-/// Progress > Level > Volume per muscle group: what was lifted with each part of the body so far.
+/// Profile > All trophies > Volume per muscle group: what was lifted with each part of the body so far.
 struct RegionTrophiesView: View {
     @Environment(AppModel.self) private var app
 
@@ -39,7 +39,7 @@ struct RegionTrophiesView: View {
     }
 }
 
-/// Progress > Level > Equipment: what was done with each kind so far.
+/// Profile > All trophies > Equipment: what was done with each kind so far.
 struct EquipmentTrophiesView: View {
     @Environment(AppModel.self) private var app
 

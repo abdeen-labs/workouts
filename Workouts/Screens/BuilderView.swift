@@ -32,6 +32,8 @@ struct BuilderView: View {
     @State private var firstSaved: Workout?
     @State private var saves = 0
     @State private var deleting: DoomedWorkout?
+    /// The name the app came up with. It follows the exercises until the user types another.
+    @State private var suggestion = ""
     @FocusState private var nameIsFocused: Bool
 
     init(workout: Workout?, onSave: @escaping (Workout) -> Void) {
@@ -102,8 +104,15 @@ struct BuilderView: View {
                             .buttonStyle(.quiet)
                         }
                     }
-                    addButton("plus", "Add exercise") { isPicking = true }
-                    if entries.isEmpty, app.coach.isReady { addButton("sparkles", "From a list or screenshot") { isImporting = true } }
+                    if entries.isEmpty {
+                        VStack(spacing: 10) {
+                            Button("Add exercises") { isPicking = true }.buttonStyle(.wide)
+                            if app.coach.isReady { Button("From a list or screenshot") { isImporting = true }.buttonStyle(.wide(.outline)) }
+                        }
+                        .padding(.top, 24)
+                    } else {
+                        addButton
+                    }
                     if let workout {
                         Button { deleting = DoomedWorkout(workout) } label: {
                             Text("Delete workout").type(16, .medium).foregroundStyle(Palette.secondary).frame(maxWidth: .infinity, minHeight: 54)
@@ -126,8 +135,8 @@ struct BuilderView: View {
         .haptic(on: draftCount) { $1 > 0 ? .success : nil }
         .onAppear {
             if let workout, groups.isEmpty { show(workout.exercises) }
-            if workout == nil { nameIsFocused = true }
         }
+        .onChange(of: entries.map(\.exercise.id)) { suggestName() }
         .sheet(isPresented: $isPicking) {
             PickerSheet { exercises, asSuperset in
                 let new = exercises.map { Entry(exercise: $0) }
@@ -154,9 +163,9 @@ struct BuilderView: View {
         }
     }
 
-    private func addButton(_ icon: String, _ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) { Icon(icon, size: 14).frame(width: 20); Text(title).type(16, .medium) }
+    private var addButton: some View {
+        Button { isPicking = true } label: {
+            HStack(spacing: 10) { Icon("plus", size: 14).frame(width: 20); Text("Add exercise").type(16, .medium) }
                 .foregroundStyle(Palette.secondary)
                 .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
         }
@@ -186,6 +195,13 @@ struct BuilderView: View {
             .pickerStyle(.menu)
             Button("Remove", systemImage: "trash") { remove(entry) }
         }
+    }
+
+    /// So that a new workout can be saved as soon as it has exercises. What the user typed is left alone, also when it is empty again.
+    private func suggestName() {
+        guard workout == nil, draftCount == 0, !nameIsFocused, trimmed == suggestion else { return }
+        suggestion = WorkoutName.suggested(for: entries.map(\.exercise), taken: app.library.workouts.map(\.name)) ?? ""
+        name = suggestion
     }
 
     private func remove(_ entry: Entry) {

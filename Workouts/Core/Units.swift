@@ -54,7 +54,7 @@ enum DistanceUnit: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// What the user picked in Profile.
+/// What the user picked in Settings.
 struct UnitPreference: Codable, Sendable, Equatable {
     var weight: WeightUnit
     var distance: DistanceUnit

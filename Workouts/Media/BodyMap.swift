@@ -5,7 +5,7 @@
 import SwiftUI
 import Synchronization
 
-/// The body chosen in Profile with a workout's muscles lit. Cropped from head to hands unless something below the hips is lit.
+/// The body chosen in Settings with a workout's muscles lit. Cropped from head to hands unless something below the hips is lit.
 struct BodyMap: View {
     /// Which part of the figure is shown.
     enum Crop {
@@ -29,8 +29,8 @@ struct BodyMap: View {
         case closeUp
     }
 
-    /// How high it is on a day's card, for this week in Progress, and in the summary of a workout.
-    static let card: CGFloat = 290, week: CGFloat = 210, summary: CGFloat = 260
+    /// How high it is on a day's card, for this week in Progress, in the summary of a workout, and on a workout's own page.
+    static let card: CGFloat = 250, week: CGFloat = 210, summary: CGFloat = 260, page: CGFloat = 190
 
     let exercises: [Exercise]
     /// Dataset muscle slugs and how strongly each is lit.
@@ -192,7 +192,8 @@ final class BodyMapPictures: Sendable {
             library.history.sessions(on: day).map { exercises($0.exercises.map(\.exerciseID)) } + library.openPlans(on: day).map { exercises($0.exerciseIDs) }
         }
         let week = MuscleSets.light(MuscleSets.weeks(1, history: library.history, catalog: library.catalog, today: app.today)[0])
-        return workouts.map { WorkoutFace.map($0) } + (days + [[]]).map { BodyMap(exercises: $0, height: BodyMap.card) }
-            + [BodyMap(light: week, height: BodyMap.week)] + workouts.map { WorkoutFace.map($0, isCompact: true) }
+        return (days + [[]]).map { BodyMap(exercises: $0, height: BodyMap.card) } + workouts.map { WorkoutFace.thumbnail($0) }
+            + [BodyMap(light: week, height: BodyMap.week)] + workouts.map { BodyMap(exercises: $0, height: BodyMap.page) }
+            + workouts.flatMap { [WorkoutFace.map($0, isCompact: true), WorkoutFace.map($0)] }
     }
 }

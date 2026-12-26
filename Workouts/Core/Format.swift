@@ -138,6 +138,11 @@ enum Format {
         return day.date().formatted(needsYear(day, today: today) ? style.year() : style)
     }
 
+    /// "Saturday" for the coming days, then "Jan 9", because there is more than one Saturday.
+    static func weekday(_ day: DayKey, today: DayKey) -> String {
+        (0..<7).contains(today.days(until: day)) ? day.date().formatted(.dateTime.weekday(.wide)) : dayAndMonth(day, today: today)
+    }
+
     /// "Dec 19", or "Dec 19, 2025" when that could be taken for this year's.
     private static func date(_ day: DayKey, today: DayKey) -> Date.FormatStyle {
         let style = Date.FormatStyle.dateTime.day().month(.abbreviated)

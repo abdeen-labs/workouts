@@ -42,9 +42,9 @@ struct RootView: View {
             Group {
                 switch app.tab {
                 case .today: TodayView()
-                case .workouts: WorkoutsScreen()
                 case .progress: ProgressScreen()
                 case .coach: CoachScreen()
+                case .profile: ProfileScreen()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,9 +59,9 @@ private struct TabBar: View {
     var body: some View {
         HStack(spacing: 0) {
             tab(.today, "Today", "calendar")
-            tab(.workouts, "Workouts", "dumbbell")
             tab(.progress, "Progress", "chart.xyaxis.line")
             if app.settings.coachIsOn { tab(.coach, "Coach", "sparkles") }
+            tab(.profile, "Profile", "person.crop.circle")
         }
         .padding(.horizontal, Metric.margin)
         .padding(.top, 10)
@@ -73,7 +73,8 @@ private struct TabBar: View {
     }
 
     private func tab(_ tab: AppTab, _ title: LocalizedStringKey, _ icon: String) -> some View {
-        Button { app.tab = tab } label: {
+        // Today is also the way back from another day.
+        Button { if tab == .today, app.tab == .today { app.showToday() } else { app.tab = tab } } label: {
             VStack(spacing: 4) {
                 Icon(icon, size: 22).frame(height: 24)
                 Text(title).type(11, .medium)

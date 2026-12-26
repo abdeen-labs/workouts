@@ -63,6 +63,19 @@ struct SetValues: Codable, Sendable, Equatable {
         }
     }
 
+    /// These numbers, with the ones that are missing taken from others.
+    func filled(from other: SetValues) -> SetValues {
+        var copy = self
+        if weight == nil { (copy.weight, copy.weightUnit) = (other.weight, other.weightUnit) }
+        if distance == nil { (copy.distance, copy.distanceUnit) = (other.distance, other.distanceUnit) }
+        if speed == nil { (copy.speed, copy.speedUnit) = (other.speed, other.speedUnit) }
+        copy.reps = reps ?? other.reps
+        copy.seconds = seconds ?? other.seconds
+        copy.incline = incline ?? other.incline
+        copy.level = level ?? other.level
+        return copy
+    }
+
     /// The same numbers in the units now in use, for grey placeholders only.
     func shown(in units: UnitPreference) -> SetValues {
         var copy = self

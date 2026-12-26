@@ -4,12 +4,10 @@
 
 import SwiftUI
 
-/// How an exercise is done, and what to swap it for.
+/// How an exercise is done.
 struct FormSheet: View {
     let exercise: SessionExercise
     let engine: SessionEngine
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -28,17 +26,6 @@ struct FormSheet: View {
                         }
                     }
                     .padding(.top, 16)
-                    let swaps = app.catalog.swaps(for: info, excluding: Set(engine.currentList.ids))
-                    if !swaps.isEmpty {
-                        SectionLabel(String(localized: "Swap for")).padding(.top, 22).padding(.bottom, 4)
-                        ForEach(swaps) { other in
-                            Button {
-                                engine.swap(exercise, for: other)
-                                dismiss()
-                            } label: { SheetRow(title: other.name) }
-                                .buttonStyle(.quiet)
-                        }
-                    }
                 }
                 .padding(.horizontal, Metric.margin)
                 .padding(.bottom, 24)
@@ -52,5 +39,40 @@ struct FormSheet: View {
         let primary = MuscleGroup.list(info.primaryMuscles)
         guard !info.secondaryMuscles.isEmpty else { return primary }
         return "\(primary) · \(MuscleGroup.list(info.secondaryMuscles).lowercased())"
+    }
+}
+
+/// What to do instead of an exercise: the ones that are most like it, or any other.
+struct SwapSheet: View {
+    let exercise: SessionExercise
+    let engine: SessionEngine
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var isPicking = false
+
+    var body: some View {
+        ScrollView {
+            if let info = engine.info(exercise) {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Text("Swap \(info.name)").type(22, .semibold, em: -0.01).padding(.top, 18).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                    ForEach(app.catalog.swaps(for: info, excluding: Set(engine.currentList.ids))) { other in
+                        Button { swap(for: other) } label: { SheetRow(title: other.name, detail: other.summaryWithEquipment) }.buttonStyle(.quiet)
+                    }
+                    Button { isPicking = true } label: { SheetRow(icon: "magnifyingglass", title: String(localized: "All exercises"), isQuiet: true) }
+                        .buttonStyle(.quiet)
+                }
+                .padding(.horizontal, Metric.margin)
+                .padding(.bottom, 24)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .sheetStyle([.fraction(0.7), .large])
+        .sheet(isPresented: $isPicking) { PickerSheet(picksOne: true) { picked, _ in if let first = picked.first { swap(for: first) } } }
+    }
+
+    private func swap(for other: Exercise) {
+        dismiss()
+        withAnimation(.snappy) { engine.swap(exercise, for: other) }
     }
 }

@@ -4,11 +4,12 @@
 
 import SwiftUI
 
-/// One exercise: its name, its rows, Add set.
+/// One exercise: its name with everything that can be done to it, its rows, Add set.
 struct ExercisePage: View {
     let exercise: SessionExercise
     let controller: WorkoutController
     let showInfo: () -> Void
+    let swap: () -> Void
 
     private var engine: SessionEngine { controller.engine }
 
@@ -17,27 +18,28 @@ struct ExercisePage: View {
         let fields = info?.fields ?? [.reps, .weight]
         let grey = engine.placeholders(for: exercise)
         let rows = exercise.rows
+        // What the main button is about.
+        let open = rows.first { $0.clockStartedAt != nil }?.id ?? engine.openRow(of: exercise)?.id
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Button(action: showInfo) {
-                        HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        Button(action: showInfo) {
                             Text(info?.name ?? exercise.exerciseID).type(28, .semibold, em: -0.02)
                                 .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Icon("info.circle", size: 20).frame(width: 24).foregroundStyle(Palette.placeholder)
+                                .frame(maxWidth: .infinity, minHeight: Metric.touch, alignment: .leading)
                         }
-                        .frame(minHeight: Metric.touch)
+                        .buttonStyle(.quiet)
+                        .accessibilityHint(Text("Shows how to do it"))
+                        MoreMenu("Exercise options") { menu }
                     }
-                    .buttonStyle(.quiet)
-                    .accessibilityHint(Text("Shows exercise instructions and alternatives"))
                     .padding(.horizontal, Metric.margin)
 
                     SetHeader(kind: exercise.kind, fields: fields, implements: exercise.implements, isPerSide: exercise.isPerSide, units: engine.units)
                         .padding(.top, 26).padding(.horizontal, Metric.margin)
                     let numbers = rows.numbers
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        SetRowView(number: numbers[index], name: rows.spokenNumber(index, exercise.kind), row: row, grey: index < grey.count ? grey[index] : SetValues(),
+                        SetRowView(number: numbers[index], name: rows.spokenNumber(index, exercise.kind), isNext: row.id == open, row: row, grey: index < grey.count ? grey[index] : SetValues(),
                                    exercise: exercise, fields: fields, controller: controller)
                             .swipeToDelete("Delete set") { withAnimation(.snappy) { controller.deleteRow(row.id, of: exercise) } }
                             .hairline()
@@ -58,10 +60,6 @@ struct ExercisePage: View {
                     }
                     .buttonStyle(.quiet(.press))
                     .padding(.horizontal, Metric.margin)
-                    if exercise.kind == .cardio, let running = rows.first(where: { $0.clockStartedAt != nil }) {
-                        Button("Stop segment") { engine.stopClock(row: running.id, of: exercise) }
-                            .buttonStyle(.wide(.active)).padding(.top, 20).padding(.horizontal, Metric.margin)
-                    }
                 }
                 .padding(.bottom, 16)
             }
@@ -77,6 +75,20 @@ struct ExercisePage: View {
         .onTapGesture { controller.close() }
     }
 
+    @ViewBuilder private var menu: some View {
+        Button("How to do it", systemImage: "info.circle", action: showInfo)
+        if !exercise.wasSwappedOut { Button("Swap exercise", systemImage: "arrow.left.arrow.right", action: swap) }
+        let rest = engine.restExercise.id == exercise.id ? engine.rest.length : engine.library.restLength(for: exercise.exerciseID)
+        Picker("Rest \(Format.clock(rest))", systemImage: "timer", selection: Binding { rest } set: { engine.setRestLength($0, for: exercise) }) {
+            ForEach(RestTimer.choices(with: rest), id: \.self) { Text(verbatim: Format.clock($0)) }
+        }
+        .pickerStyle(.menu)
+        if engine.runningClock == nil { Button("Start rest", systemImage: "play") { withAnimation(.snappy) { engine.startRest() } } }
+        if engine.exercises.count > 1 {
+            Button("Remove", systemImage: "trash") { withAnimation(.snappy) { engine.remove(exercise) } }
+        }
+    }
+
     /// While a clock hides a hold's grey time, say what it was.
     private func lastTimeNote(_ rows: [SetRow]) -> String? {
         guard exercise.kind == .hold, let row = rows.first(where: { $0.clockStartedAt != nil }),
@@ -87,13 +99,13 @@ struct ExercisePage: View {
 
 /// How wide the columns are. The header and the rows share it so they line up.
 struct SetColumns: Layout {
-    enum Kind { case pair, single, hold, many }
+    enum Kind { case pair, single, many }
     let kind: Kind
 
     /// Number, then the fields with their separators, then what is on the right.
     static func kind(_ fields: [SetField], _ exercise: ExerciseKind) -> Kind {
         switch exercise {
-        case .hold: fields.count == 1 ? .hold : .many
+        case .hold: fields.count == 1 ? .single : .many
         case .cardio: .many
         default: fields.count == 1 ? .single : .pair
         }
@@ -104,7 +116,6 @@ struct SetColumns: Layout {
         switch kind {
         case .pair: return [28, (rest - 24) / 2, 24, (rest - 24) / 2]
         case .single: return [28, rest - 28, 28]
-        case .hold: return [28, rest - 96, 96]
         case .many: return [28] + Array(repeating: rest / CGFloat(count - 1), count: count - 1)
         }
     }
@@ -140,7 +151,7 @@ struct SetHeader: View {
                 label(title(fields[0]))
                 label("")
                 label(title(fields[1]))
-            case .single, .hold:
+            case .single:
                 label(title(fields[0]))
                 label("")
             case .many: ForEach(fields, id: \.self) { label(title($0)) }
@@ -175,10 +186,12 @@ struct SetHeader: View {
 /// The number of a set, or W for a warm-up.
 struct SetNumber: View {
     let number: Int?
+    /// The one that is being done.
+    var isNext = false
 
     var body: some View {
         Text(number?.formatted() ?? String(localized: "W", comment: "Short for warm-up, in place of a set's number"))
-            .type(15, .medium, digits: true).foregroundStyle(Palette.placeholder)
+            .type(15, isNext ? .bold : .medium, digits: true).foregroundStyle(isNext ? Palette.accent : Palette.placeholder)
     }
 }
 
@@ -194,6 +207,7 @@ private struct SetRowView: View {
     /// Nil for a warm-up.
     let number: Int?
     let name: String
+    let isNext: Bool
     let row: SetRow
     let grey: SetValues
     let exercise: SessionExercise
@@ -205,7 +219,7 @@ private struct SetRowView: View {
 
     var body: some View {
         SetColumns(kind: kind) {
-            if exercise.kind == .cardio { SetNumber(number: number).accessibilityHidden(true) } else { warmUp }
+            options
             switch kind {
             case .pair:
                 cell(fields[0])
@@ -214,9 +228,6 @@ private struct SetRowView: View {
             case .single:
                 cell(fields[0])
                 Color.clear.frame(width: 28, height: 1)
-            case .hold:
-                cell(fields[0])
-                if row.clockStartedAt != nil { stop } else { Color.clear.frame(width: 96, height: 1) }
             case .many: ForEach(fields, id: \.self) { cell($0) }
             }
         }
@@ -224,23 +235,28 @@ private struct SetRowView: View {
         .background(Palette.background)
     }
 
-    /// A tap on the number makes a warm-up of the set, and back. It can be hit from the edge of the screen.
-    private var warmUp: some View {
-        Button { withAnimation(.snappy) { engine.toggleWarmUp(row: row.id, of: exercise) } } label: {
-            SetNumber(number: number).frame(width: 28, height: 60, alignment: .leading)
+    /// What can be done with the whole set, behind its number. It can be hit from the edge of the screen.
+    private var options: some View {
+        Menu {
+            if exercise.kind != .cardio {
+                Button(number == nil ? "Make it a set" : "Make it a warm-up", systemImage: number == nil ? "number" : "thermometer.medium") {
+                    withAnimation(.snappy) { engine.toggleWarmUp(row: row.id, of: exercise) }
+                }
+            }
+            if !row.values.isEmpty {
+                Button("Clear", systemImage: "arrow.uturn.backward") {
+                    controller.close()
+                    withAnimation(.snappy) { engine.clear(row: row.id, of: exercise) }
+                }
+            }
+            Button("Delete", systemImage: "trash") { withAnimation(.snappy) { controller.deleteRow(row.id, of: exercise) } }
+        } label: {
+            SetNumber(number: number, isNext: isNext).frame(width: 28, height: 60, alignment: .leading)
                 .padding(.leading, 20).contentShape(.rect).padding(.leading, -20)
         }
-        .buttonStyle(.quiet(.press))
-        .accessibilityLabel(Text(name))
-        .accessibilityHint(number == nil ? Text("Makes it a set") : Text("Makes it a warm-up"))
-    }
-
-    private var stop: some View {
-        Button { engine.stopClock(row: row.id, of: exercise) } label: {
-            Text("Stop").type(15, .semibold).foregroundStyle(Palette.background)
-                .frame(width: 96, height: Metric.touch).background(Palette.accent, in: .capsule)
-        }
         .buttonStyle(.quiet)
+        .accessibilityLabel(Text(name))
+        .accessibilityHint(Text("Set options"))
     }
 
     @ViewBuilder private func cell(_ field: SetField) -> some View {
@@ -268,23 +284,11 @@ private struct SetRowView: View {
                     }
                 }
                 .contentShape(.rect)
-                .onTapGesture { tap(field, hasValue: entered != nil) }
-                .onLongPressGesture { controller.open(field, row: row.id, of: exercise) }
+                .onTapGesture { controller.open(field, row: row.id, of: exercise) }
                 .accessibilityElement()
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(Text("\(name), \(field.spoken)"))
                 .accessibilityValue(spoken(entered, placeholder))
-                .accessibilityAction(named: Text("Enter a value")) { controller.open(field, row: row.id, of: exercise) }
-        }
-    }
-
-    /// A time that is not there yet is measured. Everything else is typed.
-    private func tap(_ field: SetField, hasValue: Bool) {
-        if field == .time, !hasValue, controller.target == nil {
-            controller.close()
-            engine.startClock(row: row.id, of: exercise)
-        } else {
-            controller.open(field, row: row.id, of: exercise)
         }
     }
 

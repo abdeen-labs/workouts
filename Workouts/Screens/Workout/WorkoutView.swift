@@ -6,8 +6,8 @@ import SwiftUI
 
 /// The running workout. It covers the app until it is ended or discarded.
 struct WorkoutView: View {
-    private enum Sheet: Identifiable { case list, info(SessionExercise), end
-        var id: String { switch self { case .list: "list"; case .info(let e): e.id.uuidString; case .end: "end" } }
+    private enum Sheet: Identifiable { case list, info(SessionExercise), swap(SessionExercise), end
+        var id: String { switch self { case .list: "list"; case .info(let e): "info \(e.id)"; case .swap(let e): "swap \(e.id)"; case .end: "end" } }
     }
 
     /// Felt as one, because the last number of a set also opens the next one.
@@ -28,6 +28,8 @@ struct WorkoutView: View {
     @State private var drag: CGFloat = 0
     @State private var width: CGFloat = 400
     @State private var isAdjusting = false
+    /// Right after the main button did something, so that a second tap by accident does not log the next set.
+    @State private var isSettling = false
     /// Goes up each time a rest runs out with the app in front.
     @State private var restsOver = 0
 
@@ -55,6 +57,7 @@ struct WorkoutView: View {
             switch sheet {
             case .list: ExerciseListSheet(engine: engine)
             case .info(let exercise): FormSheet(exercise: exercise, engine: engine)
+            case .swap(let exercise): SwapSheet(exercise: exercise, engine: engine)
             case .end: EndSheet(engine: engine)
             }
         }
@@ -87,19 +90,20 @@ struct WorkoutView: View {
                     }
                 }
                 Spacer()
+                Button { open(.list) } label: {
+                    Icon("list.bullet", size: 17).frame(width: Metric.touch, height: Metric.touch).background(Palette.control, in: .circle)
+                }
+                .buttonStyle(.quiet)
+                .accessibilityLabel(Text("Exercise \(engine.currentIndex + 1) of \(engine.exercises.count), open list"))
                 Button {
-                    controller.close()
-                    sheet = .end
+                    open(.end)
                 } label: {
                     Text("End").type(15, .semibold).padding(.horizontal, 18).frame(minHeight: Metric.touch)
                         .background(Capsule().strokeBorder(Palette.placeholder, lineWidth: 1.5))
                 }
                 .buttonStyle(.quiet)
             }
-            Button {
-                controller.close()
-                sheet = .list
-            } label: {
+            Button { open(.list) } label: {
                 HStack(spacing: 0) {
                     let index = engine.currentIndex
                     ForEach(Array(engine.exercises.enumerated()), id: \.element.id) { i, exercise in
@@ -113,8 +117,13 @@ struct WorkoutView: View {
                 .padding(.top, 16).padding(.bottom, 20)
             }
             .buttonStyle(.quiet)
-            .accessibilityLabel(Text("Exercise \(engine.currentIndex + 1) of \(engine.exercises.count), open list"))
+            .accessibilityHidden(true)
         }
+    }
+
+    private func open(_ next: Sheet) {
+        controller.close()
+        sheet = next
     }
 
     // MARK: Pages
@@ -124,10 +133,7 @@ struct WorkoutView: View {
         return ZStack {
             ForEach(nearby, id: \.self) { i in
                 let exercise = engine.exercises[i]
-                ExercisePage(exercise: exercise, controller: controller) {
-                    controller.close()
-                    sheet = .info(exercise)
-                }
+                ExercisePage(exercise: exercise, controller: controller, showInfo: { open(.info(exercise)) }, swap: { open(.swap(exercise)) })
                 .frame(width: width)
                 .offset(x: CGFloat(i - index) * width + drag)
                 .id(exercise.id)
@@ -178,26 +184,70 @@ struct WorkoutView: View {
     // MARK: Bottom
 
     private var footer: some View {
-        VStack(spacing: 0) {
-            if engine.runningClock == nil {
-                RestBar(engine: engine, isAdjusting: $isAdjusting).padding(.bottom, 12)
-            }
-            if let next = engine.next {
-                Button { go(to: next) } label: {
-                    HStack {
-                        Text(engine.partner == nil ? "Next" : "Superset").type(15).foregroundStyle(Palette.secondary)
-                        Spacer(minLength: 16)
-                        HStack(spacing: 6) {
-                            Text(engine.info(next)?.name ?? "").type(15, .medium).lineLimit(1)
-                            Icon("chevron.right", size: 11).frame(width: 18).foregroundStyle(Palette.placeholder)
-                        }
-                    }
-                    .frame(minHeight: 56)
-                    .hairline(.top)
+        let step = controller.step
+        return VStack(spacing: 0) {
+            TimelineView(.periodic(from: engine.rest.startedAt ?? .distantPast, by: 1)) { _ in
+                if engine.runningClock == nil, isAdjusting || engine.rest.phase(at: app.now()) != .idle {
+                    RestBar(engine: engine, isAdjusting: $isAdjusting).padding(.bottom, 16)
                 }
-                .buttonStyle(.quiet)
             }
+            Button { perform(step) } label: { Text(title(step)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 12) }
+                .buttonStyle(.wide(step == .stopClock ? .active : .filled))
+            upNext(step)
         }
-        .padding(.bottom, engine.next == nil ? 12 : 0)
+        .animation(.snappy(duration: 0.22), value: engine.rest.startedAt == nil)
+    }
+
+    private func title(_ step: WorkoutController.Step) -> String {
+        switch step {
+        case .log(_, let values):
+            let kind = engine.current.kind, set = Format.set(values, kind: kind, units: engine.units)
+            let isReps = kind == .repsOnly || kind == .bodyweight && (values.weight ?? 0) == 0
+            return isReps ? String(localized: "Log \(values.reps ?? 0) reps") : String(localized: "Log \(set)")
+        case .enter(_, let field): return String(localized: "Enter \(field.spoken.lowercased())")
+        case .startClock: return String(localized: "Start timer")
+        case .stopClock: return String(localized: "Stop")
+        case .go(let id): return String(localized: "Next: \(engine.exercises.first { $0.id == id }.flatMap(engine.info)?.name ?? "")")
+        case .finish: return String(localized: "Finish workout")
+        }
+    }
+
+    private func perform(_ step: WorkoutController.Step) {
+        guard !isSettling else { return }
+        isSettling = true
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            isSettling = false
+        }
+        switch step {
+        case .go(let id): if let next = engine.exercises.first(where: { $0.id == id }) { go(to: next) }
+        case .finish: open(.end)
+        default: withAnimation(.snappy) { controller.perform(step) }
+        }
+    }
+
+    /// The way on for someone who leaves sets out. Its place stays when it has nothing to say, so that the main button never moves.
+    @ViewBuilder private func upNext(_ step: WorkoutController.Step) -> some View {
+        if let next = engine.next, !step.leaves {
+            Button { go(to: next) } label: {
+                HStack(spacing: 6) {
+                    Text(engine.partner == nil ? "Next" : "Superset").foregroundStyle(Palette.secondary)
+                    Text(engine.info(next)?.name ?? "").fontWeight(.medium).lineLimit(1)
+                    Icon("chevron.right", size: 11).frame(width: 14).foregroundStyle(Palette.placeholder)
+                }
+                .type(15)
+                .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.quiet)
+        } else {
+            Color.clear.frame(height: 52)
+        }
+    }
+}
+
+private extension WorkoutController.Step {
+    /// The button already goes on.
+    var leaves: Bool {
+        switch self { case .go, .finish: true; default: false }
     }
 }

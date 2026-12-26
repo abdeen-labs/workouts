@@ -177,15 +177,26 @@ simulator, because made-up answers hide what a real model gets wrong. Opening it
 
 ## Trophies
 
-An image model draws each statue alone on a transparent ground, and a script puts it on our own plinth. They are 2D illustrations and must not look
-like 3D renders. The prompts, the drawings and the scripts are in `build/trophies/options`, which is not in the repository.
+OpenAI's image model draws each statue alone on a transparent ground, and `place.py` puts it on our own plinth. They are 2D illustrations and must
+not look like 3D renders.
 
-- Do not run `scripts/trophies/draw.sh`. It has the statues that these replaced, and writes them over the ones in the app.
-- A statue is drawn in one material first, and the other nine are made from that drawing, because its pose and outline must be the same in all ten.
+```bash
+python3.13 -m venv scripts/trophies/.venv
+scripts/trophies/.venv/bin/python -m pip install -r scripts/trophies/requirements.txt
+scripts/trophies/.venv/bin/python scripts/trophies/draw.py change squat "The bar is lower on the back."
+scripts/trophies/.venv/bin/python scripts/trophies/draw.py materials squat build/trophies/tries/squat-2.png
+scripts/trophies/.venv/bin/python scripts/trophies/place.py squat
+```
+
+- `draw.py` costs money and needs the user's `OPENAI_API_KEY`, so the user runs it. `--dry` shows what it would send.
+- The drawings are in `build/trophies/drawings`, which is not in the repository. Keep them: `place.py` needs them, and a statue cannot be drawn the
+  same way twice.
+- A statue is drawn in emerald first, and the other nine materials are made from that drawing, because its pose and outline must be the same in all
+  ten.
 - New or redrawn art is chosen by the user before it goes into the app, next to the picture it would replace.
 - A figure's chest is flat and squared, and no highlight on it is round, because two round, shiny shapes on a chest read as breasts.
 - A new statue needs a case in `Statue` with the name that its pictures have, and `TrophyTests` checks that they exist. `Statue.height` is how much
-  of the picture it takes up.
+  of the picture it takes up, which `place.py` prints.
 - Every plinth is in the same place in its picture, so that trophies next to each other stand on one line. Nothing is written on it: the words are
   under the picture.
 

@@ -27,6 +27,7 @@ struct BuilderView: View {
     @State private var draftCount = 0
     @State private var missing: [String] = []
     @State private var editing: EditorTask?
+    @State private var shown: Exercise?
     /// Chosen here and not saved yet, by exercise.
     @State private var rests: [String: Int] = [:]
     @State private var firstSaved: Workout?
@@ -154,6 +155,7 @@ struct BuilderView: View {
                 }
             }
         }
+        .sheet(item: $shown) { FormSheet(exercise: $0) }
         .sheet(isPresented: $isImporting) {
             ImportSheet {
                 drafts = $0
@@ -175,6 +177,7 @@ struct BuilderView: View {
     /// What can be done with an exercise besides dragging and swiping it.
     @ViewBuilder private func menu(for entry: Entry) -> some View {
         if let i = groups.firstIndex(where: { $0.contains { $0.id == entry.id } }), let member = groups[i].firstIndex(where: { $0.id == entry.id }) {
+            if entry.exercise.hasForm { Button("How to do it", systemImage: "info.circle") { shown = entry.exercise } }
             SupersetButtons(above: i > 0 ? groups[i - 1].last?.exercise.name : nil, below: i + 1 < groups.count ? groups[i + 1].first?.exercise.name : nil,
                             isInSuperset: groups[i].count > 1) { change in
                 withAnimation(.snappy) {

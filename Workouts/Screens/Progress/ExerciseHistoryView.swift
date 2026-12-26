@@ -10,6 +10,7 @@ struct ExerciseHistoryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var correcting: Entry?
+    @State private var shown: Exercise?
 
     struct Entry: Identifiable {
         let session: UUID
@@ -27,8 +28,19 @@ struct ExerciseHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 BackButton { dismiss() }
-                Text(app.catalog[exerciseID]?.name ?? exerciseID).type(28, .semibold, em: -0.02).padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 4) {
+                    Text(app.catalog[exerciseID]?.name ?? exerciseID).type(28, .semibold, em: -0.02)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    if let exercise = app.catalog[exerciseID], exercise.hasForm {
+                        Button { shown = exercise } label: {
+                            Icon("info.circle", size: 20).foregroundStyle(Palette.secondary).frame(width: Metric.touch, height: Metric.touch, alignment: .trailing)
+                        }
+                        .buttonStyle(.quiet)
+                        .accessibilityLabel(Text("How to do it"))
+                    }
+                }
+                .padding(.top, 4)
                 HStack(alignment: .top, spacing: 12) {
                     if let best = history.best(for: exerciseID) {
                         let implements = entries.last?.exercise.implements ?? 1, unit = units.weight.rawValue
@@ -84,6 +96,7 @@ struct ExerciseHistoryView: View {
         .background(Palette.background)
         .foregroundStyle(Palette.primary)
         .toolbarVisibility(.hidden, for: .navigationBar)
+        .sheet(item: $shown) { FormSheet(exercise: $0) }
         .sheet(item: $correcting) { CorrectionSheet(session: $0.session, exercise: $0.exercise) }
     }
 

@@ -252,7 +252,7 @@ struct DebugStage<Content: View>: View {
         case "list": if let engine = app.engine { ExerciseListSheet(engine: engine) }
         case "end": if let engine = app.engine { EndSheet(engine: engine) }
         case "swap": if let engine = app.engine { SwapSheet(exercise: engine.current, engine: engine) }
-        case "form": if let engine = app.engine { FormSheet(exercise: engine.current, engine: engine) }
+        case "form": if let engine = app.engine, let exercise = engine.info(engine.current) { FormSheet(exercise: exercise) }
         case "workout": if let workout = app.library.workouts.first(where: { $0.name == "Lower Body" }) { WorkoutPage(task: WorkoutTask(workout, day: day)) }
         case "builder": BuilderView(workout: app.library.workouts.first) { _ in }
         case "newbuilder": BuilderView(workout: nil) { _ in }

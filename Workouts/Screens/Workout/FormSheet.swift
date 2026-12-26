@@ -6,40 +6,43 @@ import SwiftUI
 
 /// How an exercise is done.
 struct FormSheet: View {
-    let exercise: SessionExercise
-    let engine: SessionEngine
+    let exercise: Exercise
 
     var body: some View {
         ScrollView {
-            if let info = engine.info(exercise) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ExerciseArtView(exercise: info).padding(.top, 12)
-                    Text(info.name).type(22, .semibold, em: -0.01).padding(.top, 18).accessibilityAddTraits(.isHeader)
-                    Text(muscles(info)).type(14).foregroundStyle(Palette.secondary).padding(.top, 4)
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(info.instructions.enumerated()), id: \.offset) { index, step in
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Text((index + 1).formatted()).type(15, .semibold, digits: true).foregroundStyle(Palette.placeholder)
-                                Text(step).type(15).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 0) {
+                ExerciseArtView(exercise: exercise).padding(.top, 12)
+                Text(exercise.name).type(22, .semibold, em: -0.01).padding(.top, 18).accessibilityAddTraits(.isHeader)
+                Text(muscles).type(14).foregroundStyle(Palette.secondary).padding(.top, 4)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(exercise.instructions.enumerated()), id: \.offset) { index, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text((index + 1).formatted()).type(15, .semibold, digits: true).foregroundStyle(Palette.placeholder)
+                            Text(step).type(15).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                         }
+                        .accessibilityElement(children: .combine)
                     }
-                    .padding(.top, 16)
                 }
-                .padding(.horizontal, Metric.margin)
-                .padding(.bottom, 24)
+                .padding(.top, 16)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metric.margin)
+            .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .sheetStyle()
     }
 
-    private func muscles(_ info: Exercise) -> String {
-        let primary = MuscleGroup.list(info.primaryMuscles)
-        guard !info.secondaryMuscles.isEmpty else { return primary }
-        return "\(primary) · \(MuscleGroup.list(info.secondaryMuscles).lowercased())"
+    private var muscles: String {
+        let primary = MuscleGroup.list(exercise.primaryMuscles)
+        guard !exercise.secondaryMuscles.isEmpty else { return primary }
+        return "\(primary) · \(MuscleGroup.list(exercise.secondaryMuscles).lowercased())"
     }
+}
+
+extension Exercise {
+    /// Whether there is anything to read about it. One the user made has no steps and no pictures.
+    var hasForm: Bool { !instructions.isEmpty }
 }
 
 /// What to do instead of an exercise: the ones that are most like it, or any other.

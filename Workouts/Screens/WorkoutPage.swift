@@ -29,6 +29,7 @@ struct WorkoutPage: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var building: BuilderTask?
+    @State private var shown: Exercise?
 
     private var library: Library { app.library }
 
@@ -53,7 +54,7 @@ struct WorkoutPage: View {
                     BodyMap(exercises: list.ids.compactMap { app.catalog[$0] }, height: BodyMap.page).padding(.top, 18).padding(.bottom, 14)
                     ForEach(Array(list.filter { app.catalog[$0] != nil }.groups.enumerated()), id: \.offset) { _, group in
                         ForEach(Array(group.enumerated()), id: \.offset) { i, id in
-                            row(id).padding(.leading, group.count > 1 ? 14 : 0)
+                            entry(id).padding(.leading, group.count > 1 ? 14 : 0)
                                 .background {
                                     if group.count > 1 {
                                         let isLast = i == group.count - 1
@@ -70,24 +71,38 @@ struct WorkoutPage: View {
             action(workout).padding(.horizontal, Metric.margin).padding(.top, 8).padding(.bottom, 8)
         }
         .sheetStyle()
+        .sheet(item: $shown) { FormSheet(exercise: $0) }
         .fullScreenCover(item: $building) { BuilderView(workout: $0.workout) { _ in } }
         // It was deleted while it was edited.
         .onChange(of: workout == nil) { if workout == nil { dismiss() } }
     }
 
-    private func row(_ id: String) -> some View {
+    @ViewBuilder private func entry(_ id: String) -> some View {
+        if let exercise = app.catalog[id], exercise.hasForm {
+            Button { shown = exercise } label: { row(id, opens: true) }.buttonStyle(.quiet).accessibilityHint(Text("Shows how to do it"))
+        } else {
+            row(id, opens: false)
+        }
+    }
+
+    private func row(_ id: String, opens: Bool) -> some View {
         let last = library.history.lastSets(for: id).filter { !$0.isWarmUp }
         let kind = library.history.entries(for: id).last?.exercise.kind
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(app.catalog[id]?.name ?? id).type(16, .medium)
-            if let kind, !last.isEmpty {
-                Text(last.map { Format.set($0.values, kind: kind, units: app.settings.units).joinedByHardSpaces }.joined(separator: " · "))
-                    .type(14, digits: true).foregroundStyle(Palette.secondary)
-                    .accessibilityLabel(Text("Last time \(last.map { Format.set($0.values, kind: kind, units: app.settings.units) }.joined(separator: ", "))"))
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(app.catalog[id]?.name ?? id).type(16, .medium)
+                if let kind, !last.isEmpty {
+                    Text(last.map { Format.set($0.values, kind: kind, units: app.settings.units).joinedByHardSpaces }.joined(separator: " · "))
+                        .type(14, digits: true).foregroundStyle(Palette.secondary)
+                        .accessibilityLabel(Text("Last time \(last.map { Format.set($0.values, kind: kind, units: app.settings.units) }.joined(separator: ", "))"))
+                }
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if opens { Icon("chevron.right", size: 12).foregroundStyle(Palette.placeholder) }
         }
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .frame(minHeight: 56)
         .hairline()
         .accessibilityElement(children: .combine)
     }

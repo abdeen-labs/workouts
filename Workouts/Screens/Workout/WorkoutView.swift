@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The running workout. It covers the app until it is ended or discarded.
 struct WorkoutView: View {
-    private enum Sheet: Identifiable { case list, info(SessionExercise), swap(SessionExercise), end
+    private enum Sheet: Identifiable { case list, info(Exercise), swap(SessionExercise), end
         var id: String { switch self { case .list: "list"; case .info(let e): "info \(e.id)"; case .swap(let e): "swap \(e.id)"; case .end: "end" } }
     }
 
@@ -56,7 +56,7 @@ struct WorkoutView: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .list: ExerciseListSheet(engine: engine)
-            case .info(let exercise): FormSheet(exercise: exercise, engine: engine)
+            case .info(let exercise): FormSheet(exercise: exercise)
             case .swap(let exercise): SwapSheet(exercise: exercise, engine: engine)
             case .end: EndSheet(engine: engine)
             }
@@ -133,7 +133,7 @@ struct WorkoutView: View {
         return ZStack {
             ForEach(nearby, id: \.self) { i in
                 let exercise = engine.exercises[i]
-                ExercisePage(exercise: exercise, controller: controller, showInfo: { open(.info(exercise)) }, swap: { open(.swap(exercise)) })
+                ExercisePage(exercise: exercise, controller: controller, showInfo: { if let info = engine.info(exercise) { open(.info(info)) } }, swap: { open(.swap(exercise)) })
                 .frame(width: width)
                 .offset(x: CGFloat(i - index) * width + drag)
                 .id(exercise.id)

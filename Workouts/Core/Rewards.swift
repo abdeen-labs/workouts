@@ -6,23 +6,12 @@ import Foundation
 
 /// What a trophy is for.
 enum Goal: Hashable, Sendable, CaseIterable {
-    /// The most in one set. For a bodyweight exercise, the weight is what was added.
+    /// The most in one set. For a lift that moves the body, the weight is what was added.
     case weight, reps, time, distance
     /// Everything together.
     case volume, totalReps, sets
-    /// Of training as a whole, not of one exercise.
+    /// Of training as a whole, not of one lift.
     case workouts, streak
-
-    static func of(_ kind: ExerciseKind) -> [Goal] {
-        switch kind {
-        case .weighted: [.weight, .totalReps, .sets]
-        case .bodyweight: [.reps, .weight, .totalReps, .sets]
-        case .repsOnly: [.reps, .totalReps, .sets]
-        case .hold: [.time, .sets]
-        case .cardio: [.time, .distance]
-        case .carry: [.weight, .distance, .sets]
-        }
-    }
 }
 
 /// The ten numbers a goal has trophies for, one in each material, lowest first. Someone who trains four times a week takes a month or two to
@@ -45,63 +34,56 @@ struct Steps: Sendable, Equatable {
 
     // MARK: The most weight in one set
 
-    /// Squats, deadlifts, hip thrusts and calf raises.
-    static let squat = Steps([225, 275, 315, 365, 405, 455, 495, 545, 635, 725], [100, 120, 140, 160, 180, 200, 220, 250, 290, 330])
-    /// Everything else with a bar that is not lighter, such as bench presses and rows.
+    /// Squats, deadlifts and hip thrusts.
+    static let squat = Steps([95, 135, 185, 225, 275, 315, 405, 495, 585, 725], [40, 60, 80, 100, 120, 140, 180, 220, 260, 330])
+    /// Bench presses, rows, cleans, snatches and calf raises.
     static let bench = Steps([135, 155, 185, 205, 225, 275, 315, 365, 405, 495], [60, 70, 80, 90, 100, 120, 140, 160, 180, 220])
+    /// Overhead presses and lunges.
     static let overhead = Steps([95, 115, 135, 155, 185, 205, 225, 275, 315, 365], [40, 50, 60, 70, 80, 90, 100, 120, 140, 160])
-    static let barCurl = Steps([65, 75, 95, 105, 115, 135, 155, 185, 205, 225], [30, 35, 40, 45, 50, 60, 70, 80, 90, 100])
-    /// One dumbbell or kettlebell.
+    /// One dumbbell or kettlebell: swings and carries.
     static let hand = Steps([40, 50, 60, 70, 80, 90, 100, 120, 150, 200], [18, 22, 26, 32, 36, 40, 45, 55, 70, 90])
-    static let handCurl = Steps([20, 25, 30, 35, 40, 50, 60, 70, 85, 100], [10, 12, 14, 16, 18, 22, 26, 32, 38, 45])
-    static let legPress = Steps([270, 360, 450, 540, 630, 720, 810, 900, 1080, 1260], [120, 160, 200, 240, 280, 320, 360, 400, 480, 560])
-    /// Cables and machines.
-    static let stack = Steps([100, 120, 140, 160, 180, 200, 230, 260, 300, 400], [45, 55, 65, 75, 80, 90, 105, 120, 135, 180])
-    static let stackCurl = Steps([40, 50, 60, 70, 80, 100, 120, 140, 170, 200], [20, 25, 30, 35, 40, 45, 55, 65, 75, 90])
+    /// Curls and triceps extensions.
+    static let arm = Steps([50, 60, 70, 80, 95, 115, 135, 155, 185, 225], [22, 27, 32, 36, 43, 52, 60, 70, 85, 100])
+    /// Shoulder raises, with both dumbbells together.
+    static let raise = Steps([30, 40, 50, 60, 70, 80, 90, 100, 120, 150], [14, 18, 22, 27, 32, 36, 40, 45, 55, 70])
     /// On top of the body.
     static let added = Steps([25, 45, 60, 70, 90, 115, 135, 160, 180, 225], [10, 20, 25, 30, 40, 50, 60, 70, 80, 100])
+    /// The stack of a cable: lat pulldowns. Few stacks go further.
+    static let stack = Steps([100, 120, 140, 160, 180, 200, 225, 250, 275, 300], [45, 55, 65, 70, 80, 90, 100, 110, 125, 135])
 
-    /// Lifts differ too much for one ladder: 100 lb is a light bench press and a curl that hardly anybody does.
-    private static func weight(_ exercise: Exercise?) -> Steps {
-        guard let exercise else { return stack }
-        let lift = Statue(exercise)
-        let isCurl = [.curl, .triceps, .arms, .raise].contains(lift)
-            || exercise.mechanic == "isolation" && ["chest", "shoulders"].contains(exercise.bodyPart) && !exercise.id.contains("shrug")
-        switch exercise.equipment {
-        case "barbell", "ez_bar", "trap_bar", "smith_machine", "hack_squat":
-            return switch lift {
-            case .squat, .deadlift, .hipthrust, .legs, .calves: squat
-            case .press: overhead
-            case _ where isCurl: barCurl
-            default: bench
-            }
-        case "leg_press", "sled", "hip_thrust_machine": return legPress
-        case _ where lift == .calves && EquipmentGroup(slug: exercise.equipment) == .machine: return squat
-        default:
-            if [.cable, .machine].contains(EquipmentGroup(slug: exercise.equipment)) { return isCurl ? stackCurl : stack }
-            return isCurl ? handCurl : hand
+    /// Lifts differ too much for one ladder: 225 lb is a deadlift for the first months and a press overhead that few people ever do.
+    private static func weight(_ lift: Lift?) -> Steps {
+        switch lift {
+        case .squat, .deadlift, .hipThrust: squat
+        case .press, .lunge: overhead
+        case .curl, .triceps: arm
+        case .raise: raise
+        case .swing, .carry: hand
+        case .pullUp, .dips: added
+        case .pulldown: stack
+        default: bench
         }
     }
 
     // MARK: All of them
 
-    static func of(_ goal: Goal, kind: ExerciseKind?, exercise: Exercise?, isGroup: Bool = false) -> Steps {
-        /// Moving or holding the whole body with the arms.
-        let isHanging = ["pull_up_bar", "dip_station", "rings"].contains(exercise?.equipment)
-        switch goal {
-        case .weight: return kind == .bodyweight ? added : weight(exercise)
-        case .reps: return Steps(isHanging ? [8, 10, 12, 15, 18, 20, 25, 30, 40, 50] : [20, 30, 40, 50, 60, 75, 100, 125, 150, 200])
+    static func of(_ track: Track) -> Steps {
+        let lift: Lift? = if case .lift(let lift) = track.subject { lift } else { nil }
+        let isGroup = Track.Subject.groups.contains(track.subject)
+        switch track.goal {
+        case .weight: return weight(lift)
+        case .reps: return Steps(lift?.isOnBars == true ? [8, 10, 12, 15, 18, 20, 25, 30, 40, 50] : [20, 30, 40, 50, 60, 75, 100, 125, 150, 200])
         case .time:
-            let minutes: [Double] = kind == .cardio ? [30, 45, 60, 75, 90, 120, 150, 180, 240, 300]
-                : isHanging ? [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5] : [1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20]
+            let minutes: [Double] = lift == .run ? [30, 45, 60, 75, 90, 120, 150, 180, 240, 300]
+                : lift?.isOnBars == true ? [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5] : [1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20]
             return Steps(minutes.map { $0 * 60 })
         case .distance:
-            return kind == .cardio ? Steps([3, 6, 10, 13.1, 18, 26.2, 35, 50, 75, 100], [5, 10, 15, 21.1, 30, 42.2, 60, 80, 120, 160])
+            return lift == .run ? Steps([3, 6, 10, 13.1, 18, 26.2, 35, 50, 75, 100], [5, 10, 15, 21.1, 30, 42.2, 60, 80, 120, 160])
                 : Steps([100, 150, 200, 300, 400, 500, 650, 800, 1000, 1300], [30, 45, 60, 90, 120, 150, 200, 250, 300, 400])
         case .volume:
             return Steps([100_000, 250_000, 500_000, 1_000_000, 2_000_000, 3_500_000, 5_000_000, 7_500_000, 10_000_000, 15_000_000],
                          [50_000, 100_000, 250_000, 500_000, 1_000_000, 1_500_000, 2_500_000, 3_500_000, 5_000_000, 7_500_000])
-        // A group gets the sets of many exercises, so it takes more of them.
+        // A group gets the sets of many lifts, so it takes more of them.
         case .totalReps:
             return Steps(isGroup ? [2500, 5000, 10_000, 17_500, 25_000, 40_000, 60_000, 80_000, 110_000, 150_000]
                 : [500, 1000, 2000, 3500, 5000, 7500, 10_000, 15_000, 25_000, 40_000])
@@ -124,10 +106,10 @@ struct Amount: Sendable, Equatable {
     func with(_ value: Double) -> Amount { Amount(value: value, weight: weight, distance: distance) }
 }
 
-/// One goal of one exercise, of a group of them, or of training as a whole.
+/// One goal of a kind of lift, of a group of them, or of training as a whole.
 struct Track: Hashable, Sendable {
     enum Subject: Hashable, Sendable {
-        case training, exercise(String), region(BodyRegion), equipment(EquipmentGroup)
+        case training, lift(Lift), region(BodyRegion), equipment(EquipmentGroup)
     }
 
     var goal: Goal
@@ -147,13 +129,14 @@ extension Track.Subject {
             .compactMap { $0 }.filter(groups.contains)
     }
 
-    /// What a group is followed by.
+    /// What it has trophies for, in the order they are shown.
     fileprivate var goals: [Goal] {
         switch self {
+        case .training: [.workouts, .streak]
+        case .lift(let lift): lift.goals
         case .region: [.volume]
         case .equipment(.bodyweight): [.totalReps, .sets]
         case .equipment: [.volume, .totalReps, .sets]
-        case .training, .exercise: []
         }
     }
 }
@@ -162,7 +145,6 @@ struct Trophy: Sendable, Identifiable, Equatable {
     struct ID: Hashable, Sendable { var track: Track; var step: Int }
 
     var id: ID
-    var kind: ExerciseKind?
     var material: TrophyMaterial
     var amount: Amount
     var day: DayKey
@@ -174,7 +156,6 @@ struct Trophy: Sendable, Identifiable, Equatable {
 /// How far a goal is on the way to its next trophy.
 struct Standing: Sendable, Identifiable, Equatable {
     var track: Track
-    var kind: ExerciseKind?
     var now: Amount
     /// Nil once every trophy is earned.
     var next: Amount?
@@ -233,7 +214,6 @@ struct Rewards: Sendable {
     private var tallies: [Track: Tally] = [:]
 
     private struct Tally {
-        var kind: ExerciseKind?
         var steps: Steps
         var reached = 0
         /// In kg, meters, seconds, or a count.
@@ -262,22 +242,19 @@ struct Rewards: Sendable {
             streaks.append((day, streaks.last.map { $0.day.adding(1, calendar: calendar) == day ? $0.days + 1 : 1 } ?? 1))
         }
         var open = streaks[...]
+        // Which lift an exercise is takes reading its name, and the same few come back in every workout.
+        var lifts: [String: Lift?] = [:]
         func streak(through day: DayKey, _ session: UUID?) {
             while let next = open.first, next.day <= day {
-                raise(Track(goal: .streak), to: Double(next.days), Amount(value: Double(next.days)), kind: nil, exercise: nil,
-                      day: next.day, session: next.day == day ? session : nil)
+                raise(Track(goal: .streak), to: Double(next.days), Amount(value: Double(next.days)), day: next.day, session: next.day == day ? session : nil)
                 open.removeFirst()
             }
         }
 
         for (i, session) in history.sessions.enumerated() {
             streak(through: session.day, session.id)
-            raise(Track(goal: .workouts), to: Double(i + 1), Amount(value: Double(i + 1)), kind: nil, exercise: nil, day: session.day, session: session.id)
-            var seen: Set<String> = []
-            for exercise in session.exercises where !exercise.workingSets.isEmpty && seen.insert(exercise.exerciseID).inserted {
-                let all = session.exercises.filter { $0.exerciseID == exercise.exerciseID }
-                add(all.flatMap(\.workingSets).map(\.values), of: exercise, catalog[exercise.exerciseID], in: session)
-            }
+            raise(Track(goal: .workouts), to: Double(i + 1), Amount(value: Double(i + 1)), day: session.day, session: session.id)
+            addLifts(of: session, catalog, &lifts)
             addGroups(of: session, catalog)
             give(XP.workout + session.setCount * XP.set + bests[i].count * XP.best, to: session.id)
         }
@@ -289,39 +266,60 @@ struct Rewards: Sendable {
         if let session { sessions[session, default: 0] += xp }
     }
 
-    private mutating func add(_ sets: [SetValues], of exercise: LoggedExercise, _ info: Exercise?, in session: LoggedSession) {
-        for goal in Goal.of(exercise.kind) {
-            let track = Track(goal: goal, subject: .exercise(exercise.exerciseID))
-            func raise(_ value: Double, _ amount: Amount) {
-                self.raise(track, to: value, amount, kind: exercise.kind, exercise: info, day: session.day, session: session.id)
+    /// A workout adds to each lift once, after all of its exercises, so that it earns at most one trophy for each goal.
+    private mutating func addLifts(of session: LoggedSession, _ catalog: Catalog, _ lifts: inout [String: Lift?]) {
+        var done: [(lift: Lift, exercise: Exercise, sets: [SetValues], implements: Int)] = []
+        for exercise in session.exercises where !exercise.workingSets.isEmpty {
+            guard let info = catalog[exercise.exerciseID] else { continue }
+            if lifts[info.id] == nil { lifts[info.id] = .some(Lift(info)) }
+            guard let lift = lifts[info.id] ?? nil else { continue }
+            done.append((lift, info, exercise.workingSets.map(\.values), lift.countsOneHand ? 1 : exercise.implements))
+        }
+        var seen: Set<Lift> = []
+        for lift in done.map(\.lift) where seen.insert(lift).inserted {
+            for goal in lift.goals {
+                let sets = done.filter { $0.lift == lift && lift.counts(goal, of: $0.exercise) }.flatMap { one in
+                    // Two dumbbells of 100 lb are 200 lb.
+                    one.sets.map { set in
+                        var set = set
+                        set.weight = set.weight.map { $0 * Double(one.implements) }
+                        return set
+                    }
+                }
+                if !sets.isEmpty { add(sets, to: Track(goal: goal, subject: .lift(lift)), in: session) }
             }
-            switch goal {
-            case .totalReps, .sets:
-                let more = goal == .sets ? sets.count : sets.reduce(0) { $0 + ($1.reps ?? 0) }
-                let total = (tallies[track]?.value ?? 0) + Double(more)
-                raise(total, Amount(value: total))
-            case .weight:
-                let weights = sets.compactMap { set in set.weight.map { Amount(value: $0, weight: set.weightUnit ?? .kg) } }
-                if let most = weights.max(by: { $0.weight!.toKg($0.value) < $1.weight!.toKg($1.value) }), most.value > 0 {
-                    raise(most.weight!.toKg(most.value), most)
-                }
-            case .distance:
-                let isShort = exercise.kind == .carry
-                let distances = sets.compactMap { set -> Amount? in
-                    guard let value = set.distance, let entered = set.distanceUnit else { return nil }
-                    let long: DistanceUnit = entered == .mi || entered == .ft ? .mi : .km, unit = isShort ? long.short : long
-                    return Amount(value: entered.toMeters(value) / unit.meters, distance: unit)
-                }
-                if let most = distances.max(by: { $0.distance!.toMeters($0.value) < $1.distance!.toMeters($1.value) }), most.value > 0 {
-                    raise(most.distance!.toMeters(most.value), most)
-                }
-            case .reps:
-                // With help it is another exercise.
-                if let most = sets.filter({ ($0.weight ?? 0) >= 0 }).compactMap(\.reps).max() { raise(Double(most), Amount(value: Double(most))) }
-            case .time:
-                if let most = sets.compactMap(\.seconds).max() { raise(Double(most), Amount(value: Double(most))) }
-            case .volume, .workouts, .streak: break
+        }
+    }
+
+    private mutating func add(_ sets: [SetValues], to track: Track, in session: LoggedSession) {
+        func raise(_ value: Double, _ amount: Amount) { self.raise(track, to: value, amount, day: session.day, session: session.id) }
+        switch track.goal {
+        case .totalReps, .sets:
+            let more = track.goal == .sets ? sets.count : sets.reduce(0) { $0 + ($1.reps ?? 0) }
+            guard more > 0 else { return }
+            let total = (tallies[track]?.value ?? 0) + Double(more)
+            raise(total, Amount(value: total))
+        case .weight:
+            let weights = sets.compactMap { set in set.weight.map { Amount(value: $0, weight: set.weightUnit ?? .kg) } }
+            if let most = weights.max(by: { $0.weight!.toKg($0.value) < $1.weight!.toKg($1.value) }), most.value > 0 {
+                raise(most.weight!.toKg(most.value), most)
             }
+        case .distance:
+            let isShort = track.subject == .lift(.carry)
+            let distances = sets.compactMap { set -> Amount? in
+                guard let value = set.distance, let entered = set.distanceUnit else { return nil }
+                let long: DistanceUnit = entered == .mi || entered == .ft ? .mi : .km, unit = isShort ? long.short : long
+                return Amount(value: entered.toMeters(value) / unit.meters, distance: unit)
+            }
+            if let most = distances.max(by: { $0.distance!.toMeters($0.value) < $1.distance!.toMeters($1.value) }), most.value > 0 {
+                raise(most.distance!.toMeters(most.value), most)
+            }
+        case .reps:
+            // With help it is another exercise.
+            if let most = sets.filter({ ($0.weight ?? 0) >= 0 }).compactMap(\.reps).max() { raise(Double(most), Amount(value: Double(most))) }
+        case .time:
+            if let most = sets.compactMap(\.seconds).max() { raise(Double(most), Amount(value: Double(most))) }
+        case .volume, .workouts, .streak: break
         }
     }
 
@@ -349,20 +347,20 @@ struct Rewards: Sendable {
                 guard more > 0 else { continue }
                 let track = Track(goal: goal, subject: subject), total = (tallies[track]?.value ?? 0) + more
                 let amount = goal == .volume ? Amount(value: (sum.unit ?? .kg).fromKg(total), weight: sum.unit ?? .kg) : Amount(value: total)
-                raise(track, to: total, amount, kind: nil, exercise: nil, day: session.day, session: session.id)
+                raise(track, to: total, amount, day: session.day, session: session.id)
             }
         }
     }
 
     /// Gives the trophy when a step is reached. Several at once are one trophy, the highest: a first bench press with 225 lb is not four.
-    private mutating func raise(_ track: Track, to value: Double, _ amount: Amount, kind: ExerciseKind?, exercise: Exercise?, day: DayKey, session: UUID?) {
-        var tally = tallies[track] ?? Tally(kind: kind, steps: .of(track.goal, kind: kind, exercise: exercise, isGroup: Track.Subject.groups.contains(track.subject)))
+    private mutating func raise(_ track: Track, to value: Double, _ amount: Amount, day: DayKey, session: UUID?) {
+        var tally = tallies[track] ?? Tally(steps: .of(track))
         tally.value = max(tally.value, value)
         let reached = tally.steps.reached(amount.value, isMetric: amount.isMetric)
         if reached > tally.reached {
             tally.reached = reached
             let numbers = tally.steps.numbers(isMetric: amount.isMetric)
-            let trophy = Trophy(id: .init(track: track, step: reached), kind: kind, material: TrophyMaterial(step: reached),
+            let trophy = Trophy(id: .init(track: track, step: reached), material: TrophyMaterial(step: reached),
                                 amount: amount.with(numbers[reached - 1]), day: day, session: session)
             tally.last = trophy
             trophies.append(trophy)
@@ -373,18 +371,18 @@ struct Rewards: Sendable {
 
     // MARK: What comes next
 
-    /// The goals of an exercise, of a group, or of training as a whole, that something was logged for.
+    /// The goals of a lift, of a group, or of training as a whole, that something was logged for.
     func standings(for subject: Track.Subject, units: UnitPreference) -> [Standing] {
-        Goal.allCases.compactMap { standing(Track(goal: $0, subject: subject), units: units) }
+        subject.goals.compactMap { standing(Track(goal: $0, subject: subject), units: units) }
     }
 
-    /// The trophies that are closest, one for each exercise and group.
+    /// The trophies that are closest, one for each lift and group.
     func closest(_ count: Int, among subjects: [Track.Subject], units: UnitPreference) -> [Standing] {
         let best = ([.training] + subjects).compactMap { subject in
             standings(for: subject, units: units).filter { $0.next != nil }.max { $0.closeness < $1.closeness }
         }
         let sorted = best.enumerated().sorted { ($1.element.closeness, $0.offset) < ($0.element.closeness, $1.offset) }.map(\.element)
-        // A group with a single exercise counts the same as that exercise, which is enough to show.
+        // A group with a single lift counts the same as that lift, which is enough to show.
         return Array(sorted.enumerated().filter { i, one in !sorted[..<i].contains { $0.track.goal == one.track.goal && $0.now == one.now } }
             .map(\.element).prefix(count))
     }
@@ -406,10 +404,10 @@ struct Rewards: Sendable {
         let numbers = tally.steps.numbers(isMetric: now.isMetric)
         let material = TrophyMaterial(step: reached + 1)
         guard reached < numbers.count else {
-            return Standing(track: track, kind: tally.kind, now: now, next: nil, material: material, last: tally.last, closeness: 1)
+            return Standing(track: track, now: now, next: nil, material: material, last: tally.last, closeness: 1)
         }
         let next = numbers[reached], from = reached > 0 ? numbers[reached - 1] : 0
-        return Standing(track: track, kind: tally.kind, now: now, next: now.with(next), material: material, last: tally.last,
+        return Standing(track: track, now: now, next: now.with(next), material: material, last: tally.last,
                         closeness: min(1, max(0, (now.value - from) / (next - from))))
     }
 
@@ -420,7 +418,7 @@ struct Rewards: Sendable {
         switch track.goal {
         case .weight, .volume: now = Amount(value: units.weight.fromKg(tally.value), weight: units.weight)
         case .distance:
-            let unit = tally.kind == .carry ? units.distance.short : units.distance
+            let unit = track.subject == .lift(.carry) ? units.distance.short : units.distance
             now = Amount(value: tally.value / unit.meters, distance: unit)
         default: now = Amount(value: tally.value)
         }

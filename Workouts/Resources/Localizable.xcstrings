@@ -587,6 +587,9 @@
     "Barbells" : {
 
     },
+    "Bench presses" : {
+
+    },
     "Best %@" : {
 
     },
@@ -629,6 +632,9 @@
     "Cables" : {
 
     },
+    "Calf raises" : {
+
+    },
     "calories" : {
 
     },
@@ -642,6 +648,9 @@
 
     },
     "Cardio" : {
+
+    },
+    "Carries" : {
 
     },
     "Change" : {
@@ -728,6 +737,12 @@
     "Credits and licenses" : {
 
     },
+    "Crunches" : {
+
+    },
+    "Curls" : {
+
+    },
     "Current" : {
 
     },
@@ -747,6 +762,9 @@
 
     },
     "days" : {
+
+    },
+    "Deadlifts" : {
 
     },
     "Delete" : {
@@ -777,6 +795,9 @@
 
     },
     "Diamond" : {
+
+    },
+    "Dips" : {
 
     },
     "Discard this workout?" : {
@@ -976,6 +997,9 @@
     "Hip flexors" : {
 
     },
+    "Hip thrusts" : {
+
+    },
     "hours" : {
 
     },
@@ -1037,6 +1061,9 @@
     "Kept" : {
 
     },
+    "Kettlebell swings" : {
+
+    },
     "Kettlebells" : {
 
     },
@@ -1073,7 +1100,13 @@
     "Last week %@" : {
 
     },
+    "Lat pulldowns" : {
+
+    },
     "Lats" : {
+
+    },
+    "Leg raises" : {
 
     },
     "less volume than last week" : {
@@ -1132,6 +1165,9 @@
 
     },
     "lowest" : {
+
+    },
+    "Lunges" : {
 
     },
     "m" : {
@@ -1314,6 +1350,9 @@
     "Off" : {
 
     },
+    "Olympic lifts" : {
+
+    },
     "On" : {
 
     },
@@ -1330,6 +1369,9 @@
 
     },
     "Open Workouts first." : {
+
+    },
+    "Overhead presses" : {
 
     },
     "Page %lld of %lld" : {
@@ -1361,6 +1403,9 @@
 
     },
     "Plan changed" : {
+
+    },
+    "Planks" : {
 
     },
     "Planned" : {
@@ -1415,7 +1460,13 @@
     "Pull-up bar" : {
 
     },
+    "Pull-ups" : {
+
+    },
     "Pull-ups, dips, push-ups and other bodyweight exercises count your body weight in the weight lifted." : {
+
+    },
+    "Push-ups" : {
 
     },
     "Quads" : {
@@ -1521,6 +1572,9 @@
 
     },
     "Rowing machine" : {
+
+    },
+    "Rows" : {
 
     },
     "Ruby" : {
@@ -1653,6 +1707,9 @@
     "Shins" : {
 
     },
+    "Shoulder raises" : {
+
+    },
     "Shoulders" : {
 
     },
@@ -1681,6 +1738,9 @@
 
     },
     "speed %@" : {
+
+    },
+    "Squats" : {
 
     },
     "Stair Climbing" : {
@@ -1714,6 +1774,9 @@
 
     },
     "Strength Training" : {
+
+    },
+    "Stretching" : {
 
     },
     "Superset" : {
@@ -1812,7 +1875,10 @@
     "Triceps" : {
 
     },
-    "Trophies" : {
+    "Triceps extensions" : {
+
+    },
+    "Trophies · %@" : {
 
     },
     "Trophies · %lld" : {

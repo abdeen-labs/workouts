@@ -198,13 +198,14 @@ enum DebugLaunch {
 /// in the Coach tab, `-open chats` the list of them too.
 @MainActor
 enum DebugPages {
-    /// `-exercise` with an exercise's ID, a page, or one trophy: `front-squat:weight`, `chest:volume`, `training:streak`.
+    /// `-exercise` with an exercise's ID, a page, or one trophy: `squat:weight`, `chest:volume`, `training:streak`.
     static func page(_ id: String) -> ProgressPage {
-        let pages: [String: ProgressPage] = ["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies, "regions": .regions, "equipment": .equipment]
+        let pages: [String: ProgressPage] = ["muscles": .muscles, "nutrition": .nutrition, "trophies": .trophies, "lifts": .lifts, "regions": .regions,
+                                             "equipment": .equipment]
         let parts = id.split(separator: ":").map(String.init)
         guard parts.count == 2, let goal = Goal.allCases.first(where: { "\($0)" == parts[1] }) else { return pages[id] ?? .exercise(id) }
-        let subject = parts[0] == "training" ? .training : BodyRegion(rawValue: parts[0]).map(Track.Subject.region)
-            ?? EquipmentGroup(rawValue: parts[0]).map(Track.Subject.equipment) ?? .exercise(parts[0])
+        let subject = BodyRegion(rawValue: parts[0]).map(Track.Subject.region) ?? EquipmentGroup(rawValue: parts[0]).map(Track.Subject.equipment)
+            ?? Lift(rawValue: parts[0]).map(Track.Subject.lift) ?? .training
         return .trophy(Track(goal: goal, subject: subject))
     }
 

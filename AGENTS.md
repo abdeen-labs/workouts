@@ -28,7 +28,7 @@ Run the tests before every commit. After changing a screen, look at it, also at 
 | `Workouts/Debug` | Sample data. Debug builds only |
 | `Workouts/Resources/ExerciseOverrides.json` | Corrections where the dataset does not say how an exercise is logged, and other names for the search |
 | `Workouts/Resources/OwnExercises.json` | Exercises the dataset does not have, in its format and in our own words |
-| `Workouts/Resources/Trophies` | A picture of every statue in every material, drawn by `scripts/trophies` and never by hand |
+| `Workouts/Resources/Trophies` | A picture of every statue in every material. See Trophies below |
 | `Shared` | What the app and its widgets both need: colors, days, the streak, the Live Activity, `WidgetSnapshot` |
 | `WorkoutsWidget` | The Live Activity and the widgets for the Home and Lock Screen |
 
@@ -102,6 +102,11 @@ These win over convenience. If one seems wrong, ask.
   belongs to the unit a set was entered in, because picking other units must not take one away.
 - A trophy is one `Statue` for each goal, and a `TrophyMaterial` that gets better with each step, from copper to opal. `Rewards.collection` has the
   one each goal has got to, `Rewards.ladder` all of them.
+- Trophies are for a kind of lift, a `Lift`, and never for one exercise: every row counts for Rows. An exercise is a `Lift` only if the statue shows
+  it, because a trophy with another lift on it looks like a mistake. A leg press is none, and counts for its muscle group and its equipment.
+- Every exercise that counts for a lift counts for its most weight in one set too, whatever it is done with, because nobody expects a dumbbell
+  bench press to be left out. Two dumbbells are one weight, as in the volume, so that they compare with a bar. A carry goes by one hand, and pull-ups
+  and dips by what was added to the body.
 - Every goal has ten trophies, one in each material, and `Steps` has the numbers. They are paced in months of training for the first ones and years for
   the last, and so is `Level`, because a trophy that a few workouts earn is worth nothing. Weights depend on the lift.
 - The volume that trophies are given for leaves out the body's own weight, unlike the weight lifted elsewhere in the app. It is only known from Apple
@@ -134,7 +139,7 @@ xcrun simctl launch booted com.abdeen.workouts -demo today -tab coach -chats 5
 |---|---|
 | `-demo` | `today`, `empty` |
 | `-tab` | `today`, `workouts`, `progress`, `coach` |
-| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `regions` and `equipment` the trophies of those groups, `front-squat:weight`, `chest:volume` or `training:streak` one trophy in every material |
+| `-exercise` | An exercise's ID opens its history in Progress, `muscles` the sets per muscle, `nutrition` the meals, `trophies` the level, `lifts`, `regions` and `equipment` the trophies of those, `squat:weight`, `chest:volume` or `training:streak` one trophy in every material |
 | `-weight`, `-nutrition` | Stand in for Apple Health: a weight in kg, and how many days have meals |
 | `-heart` | Stands in for a heart rate monitor: about how fast the heart beats, in the running workout and in past ones |
 | `-live` | A running workout: `weighted`, `paused`, `over`, `bodyweight`, `hold`, `carry`, `warmup`, `superset`, `summary` |
@@ -172,19 +177,15 @@ simulator, because made-up answers hide what a real model gets wrong. Opening it
 
 ## Trophies
 
-`scripts/trophies` draws them. `statues.py` poses a figure, Blender only works out where its surfaces are, and `paint.py` draws flat tones, ink lines
-and the material on top. They are 2D illustrations and must not look like 3D renders.
+An image model draws each statue alone on a transparent ground, and a script puts it on our own plinth. They are 2D illustrations and must not look
+like 3D renders. The prompts, the drawings and the scripts are in `build/trophies/options`, which is not in the repository.
 
-```bash
-python3.13 -m venv scripts/trophies/.venv
-scripts/trophies/.venv/bin/python -m pip install -r scripts/trophies/requirements.txt
-PYTHON="$PWD/scripts/trophies/.venv/bin/python" scripts/trophies/draw.sh squat bench
-```
-
-- Without names it draws all of them, which takes a few minutes. `build/trophies/sheet.png` shows what was drawn.
-- The arm, the chest and the bust are modeled from simple shapes with `clay`, because a body that is cut off looks like an accident. Hands are blocks,
-  and lines are only drawn where large muscles meet: anything smaller turns into scratches.
-- A new statue needs a function in `statues.py` and a case with the same name in `Statue`, and `TrophyTests` checks that its pictures exist.
+- Do not run `scripts/trophies/draw.sh`. It has the statues that these replaced, and writes them over the ones in the app.
+- A statue is drawn in one material first, and the other nine are made from that drawing, because its pose and outline must be the same in all ten.
+- New or redrawn art is chosen by the user before it goes into the app, next to the picture it would replace.
+- A figure's chest is flat and squared, and no highlight on it is round, because two round, shiny shapes on a chest read as breasts.
+- A new statue needs a case in `Statue` with the name that its pictures have, and `TrophyTests` checks that they exist. `Statue.height` is how much
+  of the picture it takes up.
 - Every plinth is in the same place in its picture, so that trophies next to each other stand on one line. Nothing is written on it: the words are
   under the picture.
 

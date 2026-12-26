@@ -23,26 +23,64 @@ import Testing
     }
 
     @Test func everyGoalHasATrophyInEachMaterial() {
-        for goal in Goal.allCases {
-            for kind in ExerciseKind.allCases {
-                for id in [nil, "front-squat", "bench-press", "ohp", "barbell-curl", "db-shrug", "lateral-raise", "leg-press", "lat-pulldown", "tricep-pushdown", "pull-up"] {
-                    for isGroup in [false, true] {
-                        let steps = Steps.of(goal, kind: kind, exercise: id.flatMap { catalog[$0] }, isGroup: isGroup)
-                        for numbers in [steps.imperial, steps.metric] {
-                            #expect(numbers.count == TrophyMaterial.allCases.count && numbers == Set(numbers).sorted())
-                        }
-                    }
+        for subject in [.training] + Lift.allCases.map(Track.Subject.lift) + Track.Subject.groups {
+            for goal in Goal.allCases {
+                let steps = Steps.of(Track(goal: goal, subject: subject))
+                for numbers in [steps.imperial, steps.metric] {
+                    #expect(numbers.count == TrophyMaterial.allCases.count && numbers == Set(numbers).sorted())
                 }
             }
         }
     }
 
-    @Test(arguments: [("front-squat", Steps.squat), ("romanian-deadlift", .squat), ("bench-press", .bench), ("barbell-row", .bench), ("ohp", .overhead), ("barbell-curl", .barCurl),
-                      ("incline-db-press", .hand), ("db-shrug", .hand), ("lateral-raise", .handCurl), ("bicep-curl", .handCurl), ("db-fly", .handCurl), ("leg-press", .legPress),
-                      ("lat-pulldown", .stack), ("leg-extension", .stack), ("standing-calf-raise", .squat), ("tricep-pushdown", .stackCurl), ("pec-deck", .stackCurl)])
-    func aLiftHasTheWeightsThatFitIt(id: String, steps: Steps) throws {
-        let exercise = try #require(catalog[id])
-        #expect(Steps.of(.weight, kind: exercise.kind, exercise: exercise) == steps)
+    @Test(arguments: [(Lift.squat, Steps.squat), (.deadlift, .squat), (.hipThrust, .squat), (.bench, .bench), (.row, .bench), (.olympic, .bench), (.press, .overhead),
+                      (.swing, .hand), (.carry, .hand), (.pullUp, .added), (.dips, .added), (.pulldown, .stack), (.curl, .arm), (.triceps, .arm), (.raise, .raise),
+                      (.lunge, .overhead), (.calfRaise, .bench)])
+    func aLiftHasTheWeightsThatFitIt(lift: Lift, steps: Steps) {
+        #expect(lift.goals.contains(.weight) && Steps.of(Track(goal: .weight, subject: .lift(lift))) == steps)
+    }
+
+    @Test func everyRowCountsForRows() {
+        // 20 sets of each are 60 sets of rows, and the most weight is the cable's.
+        let rewards = rewards([session("2026-12-01", [
+            logged("one-arm-kettlebell-row", Array(repeating: weighted(50, 10), count: 20)), logged("seated-cable-row", Array(repeating: weighted(200, 10), count: 20)),
+            logged("barbell-row", Array(repeating: weighted(135, 5), count: 20)),
+        ])])
+        #expect(now(.sets, of: .lift(.row), rewards) == 60 && now(.weight, of: .lift(.row), rewards) == 200)
+        #expect(earned(.sets, rewards) == ["50"] && earned(.weight, rewards) == ["185 lb"])
+        #expect(now(.sets, of: .equipment(.kettlebell), rewards) == 20)
+    }
+
+    @Test(arguments: [("incline-db-press", 70.0, "135 lb"), ("chest-press-machine", 160, "155 lb"), ("hack-squat", 320, "315 lb"), ("db-goblet-squat", 100, "95 lb"),
+                      ("barbell-curl", 95, "95 lb"), ("tricep-pushdown", 60, "60 lb"), ("cable-lateral-raise", 30, "30 lb"), ("db-lunge", 50, "95 lb")])
+    func whateverItIsLiftedWithCountsForTheWeight(id: String, weight: Double, trophy: String) {
+        // Two dumbbells are one weight: 70 lb in each hand are 140.
+        #expect(earned(.weight, rewards([session("2026-12-01", [logged(id, [weighted(weight, 8)])])])) == [trophy])
+    }
+
+    @Test func aLiftCountsAllOfItsExercisesForTheWeight() {
+        for exercise in catalog.exercises where exercise.kind == .weighted {
+            guard let lift = Lift(exercise), !lift.addsWeight, lift.goals.contains(.weight) else { continue }
+            #expect(lift.counts(.weight, of: exercise), "\(exercise.id)")
+        }
+    }
+
+    @Test func whatIsNoLiftCountsForItsGroupsAlone() {
+        // A leg press is not a squat, and a walk is not a run.
+        let rewards = rewards([session("2026-12-01", [
+            logged("leg-press", Array(repeating: weighted(150, 10), count: 70)), logged("incline-treadmill-walk", [SetValues(seconds: 3600, distance: 5, distanceUnit: .km)]),
+        ])])
+        #expect(rewards.trophies.map(\.track.subject) == [.region(.lowerBody), .equipment(.machine)])
+        #expect(Lift.allCases.allSatisfy { rewards.standings(for: .lift($0), units: lb).isEmpty })
+    }
+
+    @Test func pulldownsCountWhatIsOnTheCable() {
+        // With straight arms it is a pullover, another lift, however much is on the cable.
+        let rewards = rewards([session("2026-12-01", [
+            logged("lat-pulldown", [weighted(150, 8)]), logged("v-bar-lat-pulldown", [weighted(165, 6)]), logged("straight-arm-pulldown", [weighted(250, 10)]),
+        ])])
+        #expect(now(.weight, of: .lift(.pulldown), rewards) == 165 && now(.sets, of: .lift(.pulldown), rewards) == 2)
+        #expect(earned(.weight, rewards) == ["160 lb"])
     }
 
     /// Twelve weeks of the same two workouts, twice a week each.
@@ -95,10 +133,10 @@ import Testing
         #expect(earned(.weight, rewards) == ["45 lb"])
     }
 
-    @Test func holdsWalksAndCarries() {
+    @Test func holdsRunsAndCarries() {
         let rewards = rewards([session("2026-12-01", [
             logged("high-plank", [SetValues(seconds: 95)]),
-            logged("incline-treadmill-walk", [SetValues(seconds: 1900, distance: 5, distanceUnit: .km)]),
+            logged("treadmill-running", [SetValues(seconds: 1900, distance: 5, distanceUnit: .km)]),
             logged("dumbbell-farmers-walk", [SetValues(weight: 70, weightUnit: .lb, distance: 100, distanceUnit: .ft)]),
         ])])
         #expect(earned(.time, rewards) == ["1:30", "30:00"])
@@ -107,10 +145,14 @@ import Testing
     }
 
     @Test func setsAndRepsAddUp() {
-        let sessions = (1...9).map { session("2026-12-0\($0)", [logged("bench-press", Array(repeating: weighted(95, 10), count: 7))]) }
+        // Of every bench press and every push-up together.
+        let sessions = (1...9).map {
+            session("2026-12-0\($0)", [logged($0 % 2 == 0 ? "bench-press" : "incline-db-press", Array(repeating: weighted(95, 10), count: 7)),
+                                       logged($0 % 2 == 0 ? "push-up" : "diamond-push-ups", Array(repeating: weighted(nil, 10), count: 7))])
+        }
         let rewards = rewards(sessions)
         #expect(earned(.totalReps, rewards) == ["500"] && earned(.sets, rewards) == ["50"])
-        let standing = rewards.standings(for: .exercise("bench-press"), units: lb).first { $0.track.goal == .totalReps }
+        let standing = rewards.standings(for: .lift(.pushUp), units: lb).first { $0.track.goal == .totalReps }
         #expect(standing?.now.value == 630 && standing?.next?.value == 1000)
         #expect(abs((standing?.fraction ?? 0) - 630.0 / 1000) < 1e-9 && abs((standing?.closeness ?? 0) - 130.0 / 500) < 1e-9)
     }
@@ -174,22 +216,25 @@ import Testing
         #expect([10_000.0, 250_000, 2_500_000].map { Format.trophy(Amount(value: $0, weight: .lb), .volume) } == ["10K lb", "250K lb", "2.5M lb"])
         #expect(Format.trophy(Amount(value: 1800), .time) == "30 min" && Format.trophy(Amount(value: 30), .time) == "0:30 min")
         #expect(Format.trophy(Amount(value: 1), .workouts) == "1 workout" && Format.trophy(Amount(value: 1000), .totalReps) == "1,000 reps")
+        #expect(Format.trophy(Amount(value: 1300, distance: .ft), .distance) == "1,300 ft" && Format.trophy(Amount(value: 13.1, distance: .mi), .distance) == "13.1 mi")
         // Never rounded up to the trophy.
         #expect(Format.amount(Amount(value: 9999.7, weight: .lb), .volume) == "9,999 lb")
+        #expect(Format.amount(Amount(value: 224.96, weight: .lb), .weight) == "224.9 lb")
+        // Kept in kilograms, pounds come back a hair short, which is not a tenth less.
+        #expect([75.0, 150, 300].map { Format.amount(Amount(value: WeightUnit.lb.fromKg(WeightUnit.lb.toKg($0)), weight: .lb), .weight) } == ["75 lb", "150 lb", "300 lb"])
     }
 
     @Test func theClosestIsMeasuredFromTheLastTrophy() {
         // 190 of 205 lb is far along, but only a quarter of the way from 185. The first of 25 workouts is less.
-        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(190, 1)]), logged("one-arm-kettlebell-row", [weighted(38, 1)])])])
-        let closest = rewards.closest(3, among: [.exercise("bench-press"), .exercise("one-arm-kettlebell-row")], units: lb)
-        #expect(closest.map(\.track) == [Track(goal: .weight, subject: .exercise("one-arm-kettlebell-row")),
-                                         Track(goal: .weight, subject: .exercise("bench-press")), Track(goal: .workouts)])
+        let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(190, 1)]), logged("ohp", [weighted(90, 1)])])])
+        let closest = rewards.closest(3, among: [.lift(.bench), .lift(.press)], units: lb)
+        #expect(closest.map(\.track) == [Track(goal: .weight, subject: .lift(.press)), Track(goal: .weight, subject: .lift(.bench)), Track(goal: .workouts)])
     }
 
-    @Test func aGroupWithOneExerciseIsNotSuggestedTwice() {
-        let rewards = rewards([session("2026-12-01", [logged("pull-up", Array(repeating: weighted(nil, 1), count: 40))])])
-        let subjects: [Track.Subject] = [.exercise("pull-up"), .equipment(.bodyweight)]
-        #expect(rewards.closest(3, among: subjects, units: lb).map(\.track.subject) == [.exercise("pull-up"), .training])
+    @Test func aGroupWithOneLiftIsNotSuggestedTwice() {
+        let rewards = rewards([session("2026-12-01", [logged("bench-press", Array(repeating: weighted(95, 1), count: 40))])])
+        let subjects: [Track.Subject] = [.lift(.bench), .equipment(.barbell)]
+        #expect(rewards.closest(3, among: subjects, units: lb).map(\.track.subject) == [.lift(.bench), .training])
     }
 
     @Test func aRestDayCanFinishAStreak() {
@@ -222,7 +267,7 @@ import Testing
 
     @Test func otherUnitsChangeNothingThatWasEarned() {
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(185, 5)])])])
-        let pounds = rewards.standings(for: .exercise("bench-press"), units: lb)[0], kilos = rewards.standings(for: .exercise("bench-press"), units: kg)[0]
+        let pounds = rewards.standings(for: .lift(.bench), units: lb)[0], kilos = rewards.standings(for: .lift(.bench), units: kg)[0]
         #expect(pounds.next.map { Format.amount($0, .weight) } == "205 lb")
         #expect(kilos.next.map { Format.amount($0, .weight) } == "90 kg")
         #expect(pounds.last == kilos.last)

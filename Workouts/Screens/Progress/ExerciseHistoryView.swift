@@ -49,10 +49,13 @@ struct ExerciseHistoryView: View {
                     SectionLabel(isGuess ? String(localized: "Added weight and reps") : title(measure)).padding(.top, 26).padding(.bottom, 4)
                     TrendChart(points: Array(headlines.suffix(Self.charted)), units: units, showsScale: !isGuess).padding(.top, 8)
                 }
-                let standings = app.library.rewards.standings(for: .exercise(exerciseID), units: units)
-                if !standings.isEmpty {
-                    SectionLabel(String(localized: "Trophies")).padding(.top, 22).padding(.bottom, 4)
-                    ForEach(standings) { StandingRow(standing: $0, title: $0.track.goal.title($0.kind)) }
+                // Those of its kind of lift that it counts for: a bench dip adds to the reps of all dips, but not to the most in one set.
+                if let exercise = app.catalog[exerciseID], let lift = Lift(exercise) {
+                    let standings = app.library.rewards.standings(for: .lift(lift), units: units).filter { lift.counts($0.track.goal, of: exercise) }
+                    if !standings.isEmpty {
+                        SectionLabel(String(localized: "Trophies · \(lift.name)")).padding(.top, 22).padding(.bottom, 4)
+                        ForEach(standings) { StandingRow(standing: $0, title: $0.track.title) }
+                    }
                 }
                 SectionLabel(String(localized: "Recent")).padding(.top, 22).padding(.bottom, 4)
                 ForEach(Array(entries.suffix(Self.listed).reversed()), id: \.exercise.id) { entry in

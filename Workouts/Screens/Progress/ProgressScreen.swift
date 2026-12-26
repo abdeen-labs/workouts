@@ -5,7 +5,7 @@
 import SwiftUI
 
 enum ProgressPage: Hashable {
-    case exercise(String), muscles, nutrition, trophies, trophy(Track), regions, equipment
+    case exercise(String), muscles, nutrition, trophies, trophy(Track), lifts, regions, equipment
 }
 
 struct ProgressScreen: View {
@@ -26,6 +26,7 @@ struct ProgressScreen: View {
                     case .nutrition: NutritionView().swipeBack()
                     case .trophies: TrophiesView().swipeBack()
                     case .trophy(let track): TrophyPage(track: track).swipeBack()
+                    case .lifts: LiftTrophiesView().swipeBack()
                     case .regions: RegionTrophiesView().swipeBack()
                     case .equipment: EquipmentTrophiesView().swipeBack()
                     }

@@ -9,15 +9,17 @@ struct TrophiesView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
-    /// Exercises that were not done for this long are not suggested.
+    /// Lifts that were not done for this long are not suggested.
     private static var recentDays: Int { 30 }
     private static var suggested: Int { 3 }
 
     var body: some View {
         let rewards = app.library.rewards, level = rewards.level, history = app.library.history
         let recent = Set(history.sessions.filter { $0.day.days(until: app.today) <= Self.recentDays }.flatMap { $0.exercises.map(\.exerciseID) })
-        let groups = Set(recent.compactMap { app.catalog[$0] }.flatMap(Track.Subject.groups(of:)))
-        let subjects = history.recentExerciseIDs.filter(recent.contains).map(Track.Subject.exercise) + Track.Subject.groups.filter(groups.contains)
+        let done = history.recentExerciseIDs.filter(recent.contains).compactMap { app.catalog[$0] }
+        let groups = Set(done.flatMap(Track.Subject.groups(of:)))
+        let lifts = done.compactMap(Lift.init).reduce(into: [Lift]()) { if !$0.contains($1) { $0.append($1) } }
+        let subjects = lifts.map(Track.Subject.lift) + Track.Subject.groups.filter(groups.contains)
         let closest = rewards.closest(Self.suggested, among: subjects, units: app.settings.units)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -31,7 +33,10 @@ struct TrophiesView: View {
                 .type(13, digits: true).foregroundStyle(Palette.secondary).padding(.top, 10)
                 if !closest.isEmpty {
                     SectionLabel(String(localized: "Next")).padding(.top, 28).padding(.bottom, 4)
-                    ForEach(closest) { StandingRow(standing: $0, title: $0.track.subject.name(app.catalog) ?? $0.track.goal.title(nil), showsNext: true) }
+                    ForEach(closest) { StandingRow(standing: $0, title: $0.track.subject.name ?? $0.track.title, showsNext: true) }
+                }
+                if Lift.allCases.contains(where: { !rewards.standings(for: .lift($0), units: app.settings.units).isEmpty }) {
+                    row(String(localized: "Exercises"), .lifts)
                 }
                 let logged = Set(Track.Subject.groups.filter { !rewards.standings(for: $0, units: app.settings.units).isEmpty })
                 if !logged.isDisjoint(with: Track.Subject.regions) { row(String(localized: "Volume per muscle group"), .regions) }
@@ -97,11 +102,10 @@ struct TrophyCell: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let goal = trophy.track.goal.title(trophy.kind), subject = trophy.track.subject.name(app.catalog)
+        let goal = trophy.track.title, subject = trophy.track.subject.name
         let day = Format.dayAndMonth(trophy.day, today: app.today)
-        let statue = trophy.track.statue(app.catalog)
         VStack(spacing: 0) {
-            TrophyArt(statue: statue, material: trophy.material, isTrimmed: isAlone, size: size)
+            TrophyArt(statue: trophy.track.statue, material: trophy.material, isTrimmed: isAlone, size: size)
             Text(subject ?? goal).type(13, .medium).lineLimit(2).padding(.top, 8)
             Text(Format.trophy(trophy.amount, trophy.track.goal)).type(12, digits: true).foregroundStyle(Palette.secondary).padding(.top, 2)
         }
@@ -117,7 +121,6 @@ struct StandingRow: View {
     let standing: Standing
     let title: String
     var showsNext = false
-    @Environment(AppModel.self) private var app
 
     var body: some View {
         NavigationLink(value: ProgressPage.trophy(standing.track)) { label }.buttonStyle(.quiet)
@@ -125,7 +128,7 @@ struct StandingRow: View {
 
     private var label: some View {
         let earned = showsNext ? nil : standing.last
-        return StandingLabel(statue: standing.track.statue(app.catalog), material: earned?.material ?? standing.material, isEarned: earned != nil,
+        return StandingLabel(statue: standing.track.statue, material: earned?.material ?? standing.material, isEarned: earned != nil,
                              title: title, detail: detail, fraction: standing.fraction)
             .hairline()
     }
@@ -133,7 +136,7 @@ struct StandingRow: View {
     /// With the goal in front of it where goals are mixed and the title does not say it.
     private var detail: String {
         let text = standing.next.map(standing.progress(to:)) ?? Format.amount(standing.now, standing.track.goal)
-        let name = standing.track.goal.title(standing.kind)
+        let name = standing.track.title
         return !showsNext || name == title ? text : "\(name) · \(text)"
     }
 }
@@ -209,10 +212,11 @@ extension TrophyMaterial {
     }
 }
 
-extension Goal {
-    func title(_ kind: ExerciseKind?) -> String {
-        switch self {
-        case .weight: kind == .bodyweight ? String(localized: "Added weight") : String(localized: "Weight")
+extension Track {
+    /// What it counts.
+    var title: String {
+        switch goal {
+        case .weight: if case .lift(let lift) = subject, lift.addsWeight { String(localized: "Added weight") } else { String(localized: "Weight") }
         case .reps: String(localized: "Reps in a set")
         case .time: String(localized: "Time")
         case .distance: String(localized: "Distance")
@@ -229,9 +233,9 @@ extension Format {
     /// "205", "1,250", "1:30", "3.1".
     static func number(_ amount: Amount, _ goal: Goal) -> String {
         switch goal {
-        case .weight: plain((amount.value * 10).rounded(.down) / 10)
-        // Rounded down, so it never says the next trophy is there when it is not.
-        case .distance: plain((amount.value * 100 + 1e-6).rounded(.down) / 100)
+        // Rounded down, so it never says the next trophy is there when it is not. A weight is kept in kilograms, and 300 lb comes back a hair short.
+        case .weight: plain((amount.value * 10 + 1e-6).rounded(.down) / 10)
+        case .distance: ((amount.value * 100 + 1e-6).rounded(.down) / 100).formatted(.number.precision(.fractionLength(0...2)))
         case .time: clock(Int(amount.value))
         case .volume: grouped((amount.value + 1e-6).rounded(.down))
         case .reps, .totalReps, .sets, .workouts, .streak: grouped(amount.value)

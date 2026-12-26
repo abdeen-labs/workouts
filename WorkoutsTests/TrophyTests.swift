@@ -13,7 +13,7 @@ import Testing
                 log: DayLog(restDays: [], doneDays: Set(sessions.map(\.day)), firstDay: day("2026-01-01"), today: day("2026-12-24")))
     }
 
-    private let bench = Track(goal: .weight, subject: .exercise("bench-press"))
+    private let bench = Track(goal: .weight, subject: .lift(.bench))
 
     @Test func eachStepIsABetterMaterial() { #expect((1...10).map(TrophyMaterial.init(step:)) == TrophyMaterial.allCases) }
 
@@ -26,13 +26,13 @@ import Testing
 
     @Test func theCollectionHasTheBestOfEachGoal() {
         let rewards = rewards([session("2026-12-01", [logged("bench-press", [weighted(135, 5)])]), session("2026-12-03", [logged("bench-press", [weighted(185, 5)])]),
-                               session("2026-12-04", [logged("ohp", [weighted(95, 5)])]), session("2026-12-05", [logged("front-squat", [weighted(225, 5)])])])
+                               session("2026-12-04", [logged("ohp", [weighted(95, 5)])]), session("2026-12-05", [logged("front-squat", [weighted(95, 5)])])])
         let collection = rewards.collection
         #expect(collection.count == Set(rewards.trophies.map(\.track)).count)
         #expect(collection.first?.track == bench && collection.first?.material == .bronze)
         #expect(collection.map(\.material) == collection.map(\.material).sorted(by: >))
         // Of two in the same material, the newer one comes first.
-        #expect(collection.dropFirst().first?.track == Track(goal: .weight, subject: .exercise("front-squat")))
+        #expect(collection.dropFirst().first?.track == Track(goal: .weight, subject: .lift(.squat)))
     }
 
     @Test func theLadderCountsStepsThatWereSkipped() {
@@ -65,21 +65,33 @@ import Testing
     }
 
     @Test(arguments: [
-        ("bench-press", Statue.bench), ("incline-db-press", .bench), ("front-squat", .squat), ("romanian-deadlift", .deadlift), ("pull-up", .pullup),
-        ("kneeling-cable-row", .row), ("one-arm-kettlebell-row", .row), ("bulgarian-split-squat", .lunge), ("reverse-plank-dips", .dips), ("high-plank", .plank), ("glute-bridge", .hipthrust),
-        ("dumbbell-farmers-walk", .carry), ("incline-treadmill-walk", .run), ("rowing-machine", .row), ("cycling", .legs), ("crow-pose", .stretch),
-        ("bench-hamstring-stretch", .stretch), ("kettlebell-swing", .swing), ("dumbbell-snatch", .snatch), ("machine-preacher-curl", .curl), ("barbell-wrist-curl", .arms),
-        ("cable-lateral-raise", .raise), ("landmine-press", .press), ("ring-dips", .dips), ("hollow-body-hold", .plank), ("l-sit", .vsit), ("dead-hang", .back), ("jumping-jacks", .run),
-        ("mountain-climbers", .plank), ("battle-ropes", .victory),
+        ("bench-press", Lift.bench), ("incline-db-press", .bench), ("chest-press-machine", .bench), ("front-squat", .squat), ("romanian-deadlift", .deadlift), ("pull-up", .pullUp),
+        ("kneeling-cable-row", .row), ("one-arm-kettlebell-row", .row), ("bulgarian-split-squat", .lunge), ("ring-dips", .dips), ("high-plank", .plank), ("glute-bridge", .hipThrust),
+        ("dumbbell-farmers-walk", .carry), ("treadmill-running", .run), ("crow-pose", .stretch), ("bench-hamstring-stretch", .stretch), ("kettlebell-swing", .swing),
+        ("dumbbell-snatch", .olympic), ("machine-preacher-curl", .curl), ("cable-lateral-raise", .raise), ("landmine-press", .press), ("ohp", .press), ("l-sit", .legRaise),
+        ("lat-pulldown", .pulldown), ("behind-the-neck-lat-pulldown", .pulldown),
+        ("hack-squat-calf-raise", .calfRaise), ("tricep-pushdown", .triceps), ("ez-bar-overhead-extension", .triceps), ("sit-ups", .crunch), ("diamond-push-ups", .pushUp),
     ])
-    func statues(id: String, statue: Statue) throws { #expect(Statue(try #require(catalog[id])) == statue) }
+    func lifts(id: String, lift: Lift) throws { #expect(Lift(try #require(catalog[id])) == lift) }
 
-    @Test func anExerciseOfTheUsersStandsForThePartItTrains() {
-        func own(_ bodyPart: String, _ kind: ExerciseKind) -> Exercise {
-            Exercise(id: "3F2504E0", name: "Mine", category: "strength", equipment: nil, bodyPart: bodyPart, primaryMuscles: [], secondaryMuscles: [], met: 4,
-                     isPerSide: false, kind: kind, implements: 1)
+    /// A statue that does not show an exercise is not its trophy.
+    @Test(arguments: ["straight-arm-pulldown", "leg-press", "leg-curl", "banded-standing-curl", "barbell-wrist-curl", "upright-row", "medicine-ball-side-throw", "rowing-machine", "cycling",
+                      "incline-treadmill-walk", "assisted-pull-ups", "squat-hold", "sled-push", "db-fly", "hollow-body-hold", "mountain-climbers", "battle-ropes", "dead-hang",
+                      "jumping-jacks", "thruster", "good-morning"])
+    func whatIsNoLift(id: String) throws { #expect(Lift(try #require(catalog[id])) == nil) }
+
+    @Test func anExerciseOfTheUsersIsTheLiftInItsName() {
+        func own(_ name: String, _ kind: ExerciseKind = .weighted, _ equipment: String? = "cable") -> Exercise {
+            Exercise(id: "own-3f2504e0", name: name, category: kind == .cardio ? "cardio" : "strength", equipment: equipment, bodyPart: "back", primaryMuscles: [],
+                     secondaryMuscles: [], met: 4, isPerSide: false, kind: kind, implements: 1)
         }
-        #expect(Statue(own("chest", .weighted)) == .chest && Statue(own("core", .hold)) == .plank)
-        #expect(Statue(own("full_body", .cardio)) == .run && Statue(own("full_body", .carry)) == .carry)
+        #expect(Lift(own("Meadows Row")) == .row && Lift(own("Chin-Ups", .bodyweight, "pull_up_bar")) == .pullUp && Lift(own("Trail run", .cardio, nil)) == .run)
+        // "Row" is not in "throw", a press alone could be on a bench or overhead, and a ride is not a run.
+        #expect(Lift(own("Sandbag Throw")) == nil && Lift(own("Hammer Press")) == nil && Lift(own("Spin class", .cardio, nil)) == nil)
+    }
+
+    @Test func everyLiftHasItsOwnStatue() {
+        #expect(Set(Lift.allCases.map(\.statue)).count == Lift.allCases.count)
+        #expect(Lift.allCases.allSatisfy { !$0.goals.isEmpty && !$0.name.isEmpty })
     }
 }

@@ -14,7 +14,7 @@ struct TrophyPage: View {
     var body: some View {
         let units = app.settings.units, rewards = app.library.rewards
         let rungs = rewards.ladder(track, units: units), standing = rewards.standing(track, units: units)
-        let goal = track.goal.title(standing?.kind), subject = track.subject.name(app.catalog)
+        let goal = track.title, subject = track.subject.name
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 BackButton { dismiss() }
@@ -26,7 +26,7 @@ struct TrophyPage: View {
                 if let best = rungs.last(where: \.isEarned) { hero(best) }
                 if let standing, let next = standing.next {
                     SectionLabel(String(localized: "Next")).padding(.top, 28).padding(.bottom, 4)
-                    StandingLabel(statue: track.statue(app.catalog), material: standing.material, isEarned: false, title: standing.material.name,
+                    StandingLabel(statue: track.statue, material: standing.material, isEarned: false, title: standing.material.name,
                                   detail: standing.progress(to: next), fraction: standing.fraction)
                 }
                 if !rungs.isEmpty {
@@ -46,7 +46,7 @@ struct TrophyPage: View {
     private func hero(_ rung: Rung) -> some View {
         let detail = [amount(rung), rung.day.map { Format.dayAndMonth($0, today: app.today) }].compactMap { $0 }.joined(separator: " · ")
         return VStack(spacing: 0) {
-            TrophyArt(statue: track.statue(app.catalog), material: rung.material, isTrimmed: true, size: 230)
+            TrophyArt(statue: track.statue, material: rung.material, isTrimmed: true, size: 230)
             Text(rung.material.name).type(22, .semibold, em: -0.01).padding(.top, 14)
             Text(detail).type(15, digits: true).foregroundStyle(Palette.secondary).padding(.top, 2)
         }
@@ -58,7 +58,7 @@ struct TrophyPage: View {
 
     private func cell(_ rung: Rung) -> some View {
         VStack(spacing: 0) {
-            TrophyArt(statue: track.statue(app.catalog), material: rung.material, isEarned: rung.isEarned, isTrimmed: true, size: 160)
+            TrophyArt(statue: track.statue, material: rung.material, isEarned: rung.isEarned, isTrimmed: true, size: 160)
             Text(Format.trophy(rung.amount, track.goal)).type(13, .medium, digits: true).padding(.top, 8)
             Text(rung.material.name).type(12).foregroundStyle(Palette.secondary).padding(.top, 2)
         }
